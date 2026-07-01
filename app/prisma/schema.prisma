@@ -1,0 +1,34 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  hashedPassword String
+  approved       Boolean   @default(false)
+  approvalToken  String?   @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Session {
+  id              String   @id @default(cuid())
+  name            String
+  status          String   @default("active") // active, ended
+  sourceLanguage  String   @default("en")
+  domain          String   @default("general")
+  customTerms     String?  @db.Text
+  transcript      String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  endedAt         DateTime?
+
+  @@index([status])
+}

@@ -1,0 +1,120 @@
+from fastapi import APIRouter, UploadFile, File, Form
+import time
+
+from audio import save_uploaded_file, delete_temp_file
+from cleanup import clean_transcript, is_hallucination
+from transcriber import transcribe_file
+from whisper_service import get_model, is_loaded
+
+from config import (
+    DEVICE,
+    MODEL_NAME,
+    COMPUTE_TYPE,
+    BEAM_SIZE,
+    TEMPERATURE,
+    VAD_ENABLED,
+)
+
+router = APIRouter()
+
+
+# --------------------------------------------------
+# Health
+# --------------------------------------------------
+
+@router.get("/health")
+def health():
+
+    return {
+        "success": True,
+        "data": {
+            "status": "healthy",
+            "device": DEVICE,
+            "model_loaded": is_loaded(),
+        },
+    }
+
+
+# --------------------------------------------------
+# Engine Configuration
+# --------------------------------------------------
+
+@router.get("/config")
+def config():
+
+    return {
+        "success": True,
+        "data": {
+            "model": MODEL_NAME,
+            "device": DEVICE,
+            "compute_type": COMPUTE_TYPE,
+            "beam_size": BEAM_SIZE,
+            "temperature": TEMPERATURE,
+            "vad_enabled": VAD_ENABLED,
+        },
+    }
+
+
+# --------------------------------------------------
+# Load Model
+# --------------------------------------------------
+
+@router.get("/load")
+def load():
+
+    get_model()
+
+    return {
+        "success": True,
+        "data": {
+            "status": "loaded",
+        },
+    }
+
+
+# --------------------------------------------------
+# Live Transcription
+# --------------------------------------------------
+
+@router.post("/transcribe")
+async def transcribe(
+    audio: UploadFile = File(...),
+    language: str = Form("pt"),
+):
+
+    start = time.perf_counter()
+
+    temp_path = save_uploaded_file(audio)
+
+    try:
+
+        result = transcribe_file(
+            temp_path,
+            language,
+        )
+
+        transcript = clean_transcript(
+            result["transcript"]
+        )
+
+        if is_hallucination(transcript):
+            transcript = ""
+
+        total_time = int(
+            (time.perf_counter() - start) * 1000
+        )
+
+        return {
+            "success": True,
+            "data": {
+                "transcript": transcript,
+                "processing_ms": result["processing_ms"],
+                "total_ms": total_time,
+                "language": result["language"],
+                "language_probability": result["language_probability"],
+            },
+        }
+
+    finally:
+
+        delete_temp_file(temp_path)
