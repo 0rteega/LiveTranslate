@@ -1,82 +1,286 @@
-# Architecture Decisions
+# LiveTranslate Platform
+
+# Architecture Decision Records (ADR)
+
+This document records the major architectural decisions made during the development of LiveTranslate.
+
+Each decision explains:
+
+- What was decided
+- Why it was decided
+- The long-term impact on the platform
+
+These decisions should only change when there is a strong architectural reason.
 
 ---
 
-## ADR-001
+# ADR-001 — Local-First AI
 
-### Local-first AI
+## Status
 
-Decision
+✅ Accepted
 
-Use local AI whenever practical.
+## Decision
 
-Reason
+Whenever practical, AI workloads should execute locally instead of relying on cloud providers.
 
-- Privacy
+This includes:
+
+- Speech Recognition
+- Translation
+- Text-to-Speech
+
+## Reason
+
 - Lower latency
+- Better privacy
 - No API costs
 - Offline capability
+- Complete control over AI models
 
 ---
 
-## ADR-002
+# ADR-002 — Modular AI Services
 
-### Modular AI Services
+## Status
 
-Speech
+✅ Accepted
 
-Translation
+## Decision
 
-TTS
+Each AI capability is implemented as an independent service.
 
-run as independent services.
+Current services:
 
-Reason
+- Speech Service
+- Translation Service
+- Voice Service
+
+Each service exposes its own API.
+
+## Reason
 
 - Easier maintenance
-- Easier upgrades
+- Independent deployment
 - Better scalability
+- Easier testing
+- Clear separation of responsibilities
 
 ---
 
-## ADR-003
+# ADR-003 — Faster Whisper
 
-### Faster Whisper
+## Status
 
-Decision
+✅ Accepted
 
-Use Faster Whisper instead of cloud transcription.
+## Decision
 
-Reason
+Speech recognition uses Faster Whisper.
 
+## Reason
+
+- High transcription quality
 - GPU acceleration
-- Better latency
-- High accuracy
+- Local execution
+- Excellent performance
+- No cloud dependency
 
 ---
 
-## ADR-004
+# ADR-004 — AI Console
 
-### AI Console
+## Status
 
-Developer Tools renamed to AI Console.
+✅ Accepted
 
-Reason
+## Decision
 
-It represents an operational dashboard rather than a developer-only page.
+The platform includes a dedicated AI Console.
+
+The AI Console is responsible for:
+
+- AI Health Monitoring
+- Diagnostics
+- Performance Metrics
+- Configuration
+- Logs
+- GPU Monitoring
+
+## Reason
+
+Managing AI infrastructure through a graphical interface is significantly more efficient than editing configuration files manually.
+
+The AI Console becomes the operational center of the platform.
 
 ---
 
-## ADR-005
+# ADR-005 — Monorepo
 
-### Monorepo
+## Status
 
-Decision
+✅ Accepted
 
-Maintain a single repository for the complete platform.
+## Decision
 
-Reason
+The entire platform is maintained as a single monorepo.
 
-- Easier versioning
-- Unified releases
+Repository structure:
+
+- app/
+- ai-services/
+- docs/
+
+## Reason
+
+- Unified version history
+- Easier deployment
 - Shared documentation
+- Better dependency management
+- Cleaner project organization
+
+---
+
+# ADR-006 — Role-Based Platform Architecture
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+LiveTranslate defines three independent user roles.
+
+---
+
+## Super Admin
+
+Responsible for managing the platform.
+
+Permissions include:
+
+- AI Console
+- Speech Engine
+- Translation Engine
+- Voice Engine
+- GPU Monitoring
+- Logs
+- System Configuration
+- User Management
+- Operator Management
+
+There should normally be only one Super Admin.
+
+---
+
+## Operator
+
+Responsible for operating live conferences.
+
+Permissions include:
+
+- Create Sessions
+- Start Recording
+- Stop Recording
+- Generate QR Codes
+- Monitor Listeners
+- View Live Transcript
+- Download Transcript
+
+Operators do not have access to AI infrastructure.
+
+---
+
+## Listener
+
+Responsible only for consuming translations.
+
+Permissions include:
+
+- Join Session
+- Select Language
+- Listen to Audio
+- Receive Live Translation
+
+---
+
+## Reason
+
+Separating platform administration from conference operation simplifies the user experience, improves security, and allows the platform to scale to multiple operators while maintaining centralized platform control.
+
+---
+
+# ADR-007 — Console Separation
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+The platform contains two independent consoles.
+
+---
+
+## AI Console
+
+Accessible only by the Super Admin.
+
+Purpose:
+
+- Platform Management
+- AI Monitoring
+- AI Configuration
+- Diagnostics
+- System Health
+
+---
+
+## Operator Console
+
+Accessible by Operators.
+
+Purpose:
+
+- Session Management
+- Conference Operation
+- Recording
+- Audience Management
+- Live Transcript
+
+---
+
+## Reason
+
+Operating conferences and managing AI infrastructure are fundamentally different responsibilities.
+
+Separating these interfaces keeps each console focused, easier to use, and easier to maintain.
+
+---
+
+# ADR-008 — Design System Consistency
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+Every new screen must reuse the LiveTranslate Design System.
+
+The following visual components should remain consistent throughout the platform:
+
+- Header
+- Cards
+- Buttons
+- Typography
+- Colors
+- Spacing
+- Icons
+- Layout
+
+The AI Console, Operator Console, and future modules must feel like one unified application.
+
+## Reason
+
+A consistent design system improves usability, reduces development effort, and reinforces the LiveTranslate identity.

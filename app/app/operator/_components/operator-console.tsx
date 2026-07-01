@@ -19,7 +19,7 @@ interface Session {
   endedAt: string | null;
 }
 
-export function AdminPanel() {
+export function OperatorConsole() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -369,7 +369,7 @@ export function AdminPanel() {
             <span className="font-display text-lg sm:text-xl font-bold tracking-tight">LiveTranslate</span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-4">
-            <span className="text-xs sm:text-sm text-white/50 hidden sm:inline">Admin Panel</span>
+            <span className="text-xs sm:text-sm text-white/50 hidden sm:inline">Operator Console</span>
             <button
               onClick={() => { setShowPasswordModal(true); setPasswordError(''); setPasswordSuccess(false); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); }}
               className="flex items-center gap-1.5 text-xs sm:text-sm text-white/50 hover:text-white transition-colors"

@@ -310,7 +310,7 @@ Defined in: `lib/constants.ts`
 - Email normalization (lowercase, trim) on submit
 - Dark gradient theme matching the rest of the app
 
-### 8.3 Admin Panel (`app/admin/_components/admin-panel.tsx`)
+### 8.3 Operator Console (`app/admin/_components/operator-console.tsx`)
 - **Session Management:** Create, resume, end, and delete translation sessions
 - **Source Language Selection:** Choose presenter's language from supported languages
 - **Audio Recording:**

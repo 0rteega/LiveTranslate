@@ -109,7 +109,7 @@ export default function LoginPage() {
               {isSignup ? 'Create Account' : 'Admin Login'}
             </h1>
             <p className="text-white/60 text-center mb-8 text-sm">
-              {isSignup ? 'Sign up to manage translation sessions' : 'Sign in to access the admin panel'}
+              {isSignup ? 'Sign up to manage translation sessions' : 'Sign in to access the Operator Console'}
             </p>
 
             <form onSubmit={isSignup ? handleSignup : handleLogin} className="space-y-4">

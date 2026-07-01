@@ -10,7 +10,7 @@ import {
 
 import SpeechEngineCard from "./speech-engine-card";
 
-export default function SpeechDeveloperPage() {
+export default function SpeechConsolePage() {
   const [health, setHealth] = useState<any>(null);
   const [config, setConfig] = useState<any>(null);
 

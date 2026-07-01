@@ -152,3 +152,22 @@ Additional documentation is available in the `docs/` folder.
 - Design Decisions
 - Project Documentation
 - Changelog
+
+## Current Development Status
+
+Current milestone: **v0.2.0 – AI Console & Speech Engine**
+
+Current priorities:
+
+- ✅ Monorepo architecture
+- ✅ Local Speech Service (FastAPI + Faster Whisper)
+- ✅ Operator Console
+- ✅ AI Console foundation
+- 🚧 Audio Test (next milestone)
+- ⏳ Live microphone transcription
+- ⏳ Local translation engine
+- ⏳ Listener end-to-end flow
+
+Primary goal:
+
+Deliver a conference-ready local MVP for November before focusing on UI refinements and additional platform features.
