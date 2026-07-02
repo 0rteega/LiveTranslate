@@ -1,5 +1,7 @@
 'use client';
 
+import { transcribeAudio } from "@/lib/transcribe";
+import { toSpeechLanguage } from "@/lib/languages";
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Mic, MicOff, Radio, Square, QrCode, Languages, Users, Plus, Clock, AlertCircle, Volume2, Copy, Check, Loader2, Download, FileText, BookOpen, X, Tag, Trash2, LogOut, KeyRound } from 'lucide-react';
 import Link from 'next/link';
@@ -285,38 +287,26 @@ export function OperatorConsole() {
     if (blob.size < 500) return; // Skip very small chunks (likely silence)
 
     try {
-      // Convert to base64
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = (reader.result as string)?.split(',')?.[1];
-          result ? resolve(result) : reject(new Error('No data'));
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
 
-      // Use ref to get latest session (avoids stale closure from setInterval)
-      const session = activeSessionRef.current;
+      //source language is the language of the speaker, which is set when creating the session
 
-      // Step 1: Transcribe
-      const transcribeRes = await fetch('/api/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audio: base64,
-          mimeType: 'audio/webm',
-          sourceLanguage: session?.sourceLanguage ?? 'en',
-        }),
-      });
+const session = activeSessionRef.current;
 
-      if (!transcribeRes.ok) {
-        console.error('Transcribe API returned', transcribeRes.status);
-        return;
-      }
+if (!session) {
+    throw new Error("No active session.");
+}
 
-      const transcribeData = await transcribeRes.json();
-      const text = transcribeData?.transcript?.trim();
+// Convert LiveTranslate language code to Faster Whisper language code
+const speechLanguage = toSpeechLanguage(
+    session.sourceLanguage
+);
+
+const text = (
+    await transcribeAudio(
+        blob,
+        speechLanguage
+    )
+).trim();
 
       // Filter out noise
       if (!text || text.length < 3 || /^[\s.…,;:!?\-–—]+$/.test(text)) return;
@@ -337,7 +327,10 @@ export function OperatorConsole() {
         fetch(`/api/sessions/${session.id}/translate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, sourceLanguage: session?.sourceLanguage ?? 'en' }),
+          body: JSON.stringify({
+                text,
+                 sourceLanguage: session.sourceLanguage,
+}),
         })
           .catch((err: any) => console.error('Translation broadcast error:', err))
           .finally(() => setIsTranslating(false));

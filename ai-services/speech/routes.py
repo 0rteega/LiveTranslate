@@ -1,3 +1,4 @@
+from metrics import metrics
 from fastapi import APIRouter, UploadFile, File, Form
 import time
 
@@ -93,6 +94,8 @@ async def transcribe(
             language,
         )
 
+        metrics.add(result["processing_ms"])
+
         transcript = clean_transcript(
             result["transcript"]
         )
@@ -118,3 +121,22 @@ async def transcribe(
     finally:
 
         delete_temp_file(temp_path)
+
+        
+# --------------------------------------------------
+# Metrics
+# --------------------------------------------------
+
+@router.get("/metrics")
+def speech_metrics():
+
+    return {
+        "success": True,
+        "data": {
+            "requests": metrics.requests,
+            "last_processing_ms": metrics.last_processing_ms,
+            "average_processing_ms": metrics.average_processing_ms,
+            "fastest_ms": metrics.fastest_ms,
+            "slowest_ms": metrics.slowest_ms,
+        },
+    }

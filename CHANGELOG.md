@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+# v0.5.0 — Unified Speech Pipeline
+
+Release Date: 2026-07-02
+
+## Added
+
+- Unified Speech Engine pipeline through the Next.js API proxy.
+- Live transcription now uses multipart FormData instead of Base64 audio.
+- Centralized language mapping between LiveTranslate language codes and Faster Whisper language codes.
+- Speech Engine performance metrics endpoint (`/metrics`).
+- AI Console integration with live Speech Engine metrics.
+- Improved Operator Console live transcription pipeline.
+
+## Changed
+
+- Removed direct browser dependency on the Speech Service.
+- Operator Console now uses the shared Speech Service API.
+- Speech language selection now maps UI languages to Faster Whisper language codes.
+
+## Performance
+
+- Reduced average live transcription latency to approximately 664 ms per chunk.
+- Eliminated unnecessary Base64 encoding and FileReader conversions.
+- Improved end-to-end transcription responsiveness.
+
+## Architecture
+
+- Established a unified Browser → Next.js → Speech Service → Faster Whisper pipeline.
+- Introduced reusable language abstraction for future Speech, Translation, and TTS engines.
+
+---
+
 # v0.4.0 - Live Microphone MVP
 
 ## Added

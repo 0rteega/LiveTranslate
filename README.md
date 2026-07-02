@@ -8,12 +8,25 @@ The platform captures live speech, transcribes it using AI, translates it into m
 
 ---
 
+# 🚀 Latest Release
+
+## v0.5.0 – Unified Speech Pipeline
+
+LiveTranslate v0.5.0 introduces the unified local Speech Engine architecture.
+
+Live microphone transcription now flows through a centralized Next.js API into the local Faster Whisper service, eliminating the previous Base64 pipeline and significantly improving responsiveness.
+
+This release also introduces centralized language mapping, live performance metrics, and lays the architectural foundation for a fully local multilingual conference translation platform.
+
+---
+
 ## ✨ Features
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
 - 🌍 Real-time AI Translation
 - 🔊 Local Text-to-Speech (planned)
 - 🖥 AI Console for monitoring and diagnostics
+- 📊 Live AI performance metrics
 - ⚡ Low-latency architecture
 - 🔒 Local-first deployment
 - 🐳 Docker support
@@ -27,20 +40,22 @@ The platform captures live speech, transcribes it using AI, translates it into m
                 Browser
                     │
                     ▼
-           Next.js Frontend
+             Next.js Frontend
                     │
                     ▼
-          FastAPI AI Services
-     ┌──────────┬──────────┬──────────┐
-     │ Speech   │Translate │   TTS    │
-     └──────────┴──────────┴──────────┘
+             Next.js API Layer
                     │
+        ┌───────────┴───────────┐
+        ▼                       ▼
+  Speech Service         Translation Service
+ (FastAPI)                  (FastAPI)
+        │                       │
+        ▼                       ▼
+ Faster Whisper             Ollama (Qwen)
+        │                       │
+        └───────────┬───────────┘
                     ▼
-              Local AI Models
-      Faster Whisper • Qwen • Piper
-                    │
-                    ▼
-                  NVIDIA GPU
+               NVIDIA GPU
 ```
 
 ---
@@ -50,11 +65,12 @@ The platform captures live speech, transcribes it using AI, translates it into m
 ```
 LiveTranslate/
 │
-├── app/                  # Next.js frontend
-├── ai-services/          # Python AI services
-│   ├── speech/
-│   ├── translation/
-│   ├── tts/
+├── app/                      # Next.js application
+│
+├── ai-services/
+│   ├── speech/               # Faster Whisper Service
+│   ├── translation/          # Qwen Translation Service
+│   ├── tts/                  # Future Piper Service
 │   ├── models/
 │   └── shared/
 │
@@ -72,11 +88,11 @@ LiveTranslate/
 
 ## 🚀 Current Status
 
-**Current Version:** **v0.4.0 – Live Microphone MVP**
+**Current Version:** **v0.5.0 – Unified Speech Pipeline**
 
 ### ✅ Completed
 
-#### Platform
+### Platform
 
 - ✅ Monorepo architecture
 - ✅ Next.js frontend
@@ -85,7 +101,7 @@ LiveTranslate/
 - ✅ AI Console
 - ✅ Docker configuration
 
-#### Speech Engine
+### Speech Engine
 
 - ✅ Faster Whisper (large-v3)
 - ✅ CUDA acceleration
@@ -94,18 +110,28 @@ LiveTranslate/
 - ✅ Audio upload testing
 - ✅ End-to-end transcription
 - ✅ Live microphone transcription
-- ✅ Continuous 5-second audio chunking
+- ✅ Continuous audio chunking
+- ✅ Unified Speech API
+- ✅ Language mapping layer
+- ✅ Live performance metrics
+
+### Translation Engine
+
+- ✅ Dedicated Translation Service
+- ✅ Ollama integration
+- ✅ Qwen3 support
+- ✅ REST API
+- ✅ Multi-language translation
 
 ### 🚧 In Progress
 
-- 🌍 Live Translation Engine (Qwen)
+- 📊 Translation performance metrics
+- 📱 Listener experience
 - 🔊 Local Text-to-Speech
-- 📱 Listener Experience
 
 ### 🎯 Next Milestone
 
-**v0.5.0 – Live Translation**
-
+**v0.5.1 – Translation Metrics & AI Dashboard**
 
 ---
 
@@ -116,20 +142,27 @@ LiveTranslate/
 - Monorepo architecture
 - AI Console
 - Operator Console
-- Speech Engine
-- Live Microphone
+- Local Speech Service
+- Local Translation Service
+- Live microphone transcription
+- Unified Speech Pipeline
+- Speech performance metrics
 
 ### 🚧 Current
 
-- Live Translation
+- Translation metrics
+- AI performance dashboard
+- Listener experience
 
 ### ⏳ Planned
 
-- Listener streaming
-- Local Text-to-Speech
+- Local Text-to-Speech (Piper)
+- Listener audio streaming
 - Conference mode
-- Performance dashboard
+- Session recording
 - ProPresenter integration
+- Performance benchmarking
+- Docker deployment
 
 ---
 
@@ -152,7 +185,7 @@ LiveTranslate/
 
 - Faster Whisper
 - Ollama
-- Qwen
+- Qwen3
 - CUDA
 
 ### Database
@@ -188,13 +221,27 @@ The project is guided by four principles:
 
 ---
 
+## 🧩 Design Principles
+
+LiveTranslate follows a service-oriented architecture.
+
+Each AI capability is implemented as an independent service behind a centralized Next.js API layer.
+
+Current services include:
+
+- Speech Service (Faster Whisper)
+- Translation Service (Qwen / Ollama)
+- Text-to-Speech Service (planned)
+
+This architecture allows AI engines to be replaced or upgraded without affecting the user interface or conference workflow.
+
+---
+
 ## 📄 Documentation
 
 Additional documentation is available in the `docs/` folder.
 
-- Architecture
-- Design Decisions
-- Project Documentation
-- Changelog
-
----
+- Architecture Decision Records (ADR)
+- Project Architecture
+- Development Roadmap
+- CHANGELOG
