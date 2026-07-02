@@ -1,80 +1,71 @@
 # Changelog
 
-All significant changes to LiveTranslate are documented here.
+All notable changes to this project will be documented in this file.
 
 ---
 
-## v0.1.0
+## v0.3.0 - Speech Engine MVP
 
-### Initial Platform
+### Added
 
-- Created monorepo
-- Added Next.js frontend
-- Added FastAPI AI services
-- Added Docker configuration
-- Added project documentation
+- AI Console Speech Engine page
+- Audio Test component
+- Audio upload support
+- Faster Whisper end-to-end transcription
+- Processing time metrics
+- Language detection
+- Confidence reporting
 
----
+### Changed
 
-## v0.2.0
+- Renamed Developer Tools to Speech Engine
+- Speech Console aligned with AI Console architecture
+- Improved speech-service abstraction
 
-### Speech Engine
+### Completed
 
-- Faster Whisper integration
-- CUDA acceleration
-- RTX 5070 Ti support
-- Health endpoint
-- Config endpoint
-- Lazy model loading
-- AI Console integration
+- End-to-end Speech Engine pipeline
 
----
+Browser
+→ Next.js
+→ FastAPI
+→ Faster Whisper
+→ CUDA
+→ Transcript
 
-## Upcoming
-
-### v0.3.0
-
-- Audio upload testing
-- Live microphone
-- Streaming transcription
+This marks the first fully operational AI feature of LiveTranslate.
 
 ---
-
-### v0.4.0
-
-- Translation Engine
-- Ollama integration
-- Multi-language support
-
----
-
-### v0.5.0
-
-- Voice Engine
-- Local TTS
-- Voice streaming
-
-# Changelog
 
 ## v0.2.0 - AI Console Foundation
 
 ### Added
 
 - AI Console foundation
-- `/console` route
-- Speech Console module
-- Speech Service health monitoring
-- Faster Whisper developer tools
-- Super Admin / Operator architecture documentation
+- Speech Console
+- Speech Engine status page
+- Health monitoring
+- Model loading
+- Configuration display
 
 ### Changed
 
-- Renamed Admin Panel to Operator Console
-- Adopted role-based platform terminology
-- Introduced AI Console as the future platform management interface
+- Admin Panel renamed to Operator Console
+- Introduced Super Admin architecture
+- Monorepo reorganization
 
-### Documentation
+---
 
-- Expanded architecture decisions
-- Improved project documentation
-- Established MVP-first development roadmap
+## v0.1.0 - Genesis
+
+Initial project structure.
+
+### Added
+
+- Monorepo architecture
+- Next.js frontend
+- FastAPI Speech Service
+- Docker support
+- Prisma database
+- Authentication
+- Initial documentation

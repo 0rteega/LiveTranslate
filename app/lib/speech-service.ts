@@ -75,3 +75,20 @@ export async function loadSpeechModel() {
 
   return response.json();
 }
+export async function transcribeAudio(file: File) {
+  const formData = new FormData();
+
+  formData.append("audio", file);
+  formData.append("language", "pt");
+
+  const response = await fetch(`${SPEECH_API}/transcribe`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error("Transcription failed.");
+  }
+
+  return response.json();
+}

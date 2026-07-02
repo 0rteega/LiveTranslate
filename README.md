@@ -171,3 +171,23 @@ Current priorities:
 Primary goal:
 
 Deliver a conference-ready local MVP for November before focusing on UI refinements and additional platform features.
+
+## Current Status
+
+Current Version
+
+v0.3.0 – Speech Engine MVP
+
+Completed
+
+- ✅ Monorepo architecture
+- ✅ Operator Console
+- ✅ AI Console
+- ✅ Faster Whisper integration
+- ✅ CUDA acceleration
+- ✅ Audio upload
+- ✅ End-to-end transcription
+
+Next Milestone
+
+🎤 Live Microphone Streaming

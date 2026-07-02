@@ -9,6 +9,7 @@ import {
 } from "@/lib/speech-service";
 
 import SpeechEngineCard from "./speech-engine-card";
+import AudioTestCard from "./audio-test-card";
 
 export default function SpeechConsolePage() {
   const [health, setHealth] = useState<any>(null);
@@ -47,10 +48,13 @@ export default function SpeechConsolePage() {
 
   return (
     <div className="max-w-5xl mx-auto p-8">
-
-      <h1 className="text-4xl font-bold mb-8">
-        Developer Tools
+      <h1 className="text-4xl font-bold mb-2">
+        Speech Engine
       </h1>
+
+      <p className="text-muted-foreground mb-8">
+        Monitor and test the LiveTranslate Speech Engine.
+      </p>
 
       <SpeechEngineCard
         status={health.status}
@@ -64,6 +68,7 @@ export default function SpeechConsolePage() {
         onLoadModel={handleLoadModel}
       />
 
+      <AudioTestCard />
     </div>
   );
 }
