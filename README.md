@@ -72,35 +72,64 @@ LiveTranslate/
 
 ## 🚀 Current Status
 
-### Completed
+**Current Version:** **v0.4.0 – Live Microphone MVP**
 
-- ✅ Next.js Frontend
-- ✅ Session Management
+### ✅ Completed
+
+#### Platform
+
+- ✅ Monorepo architecture
+- ✅ Next.js frontend
 - ✅ Authentication
-- ✅ Speech Engine
-- ✅ CUDA Acceleration
-- ✅ Faster Whisper Integration
-- ✅ AI Console Foundation
-- ✅ Docker Configuration
+- ✅ Operator Console
+- ✅ AI Console
+- ✅ Docker configuration
 
-### In Progress
+#### Speech Engine
 
-- 🎙 Audio Testing
-- 🌍 Translation Engine
-- 🔊 Local TTS Engine
+- ✅ Faster Whisper (large-v3)
+- ✅ CUDA acceleration
+- ✅ Speech Engine monitoring
+- ✅ Whisper model management
+- ✅ Audio upload testing
+- ✅ End-to-end transcription
+- ✅ Live microphone transcription
+- ✅ Continuous 5-second audio chunking
+
+### 🚧 In Progress
+
+- 🌍 Live Translation Engine (Qwen)
+- 🔊 Local Text-to-Speech
+- 📱 Listener Experience
+
+### 🎯 Next Milestone
+
+**v0.5.0 – Live Translation**
+
 
 ---
 
 ## 🛣 Roadmap
 
-- Speech Engine
-- Translation Engine
-- Text-to-Speech Engine
+### ✅ Completed
+
+- Monorepo architecture
 - AI Console
-- Live Microphone Streaming
-- Conference Mode
-- Local Docker Deployment
-- Performance Dashboard
+- Operator Console
+- Speech Engine
+- Live Microphone
+
+### 🚧 Current
+
+- Live Translation
+
+### ⏳ Planned
+
+- Listener streaming
+- Local Text-to-Speech
+- Conference mode
+- Performance dashboard
+- ProPresenter integration
 
 ---
 
@@ -134,13 +163,28 @@ LiveTranslate/
 
 ## 🎯 Vision
 
-LiveTranslate aims to become a professional, privacy-focused platform for multilingual live events.
+LiveTranslate is being built as a professional, privacy-focused platform for multilingual live events.
 
-The project is designed around three core principles:
+The complete conference pipeline is:
+
+```text
+Speaker
+    ↓
+Operator Console
+    ↓
+Speech Engine
+    ↓
+Translation Engine
+    ↓
+Listener Devices
+```
+
+The project is guided by four principles:
 
 - Local-first AI
 - Low latency
 - High translation accuracy
+- Modular AI architecture
 
 ---
 
@@ -153,41 +197,4 @@ Additional documentation is available in the `docs/` folder.
 - Project Documentation
 - Changelog
 
-## Current Development Status
-
-Current milestone: **v0.2.0 – AI Console & Speech Engine**
-
-Current priorities:
-
-- ✅ Monorepo architecture
-- ✅ Local Speech Service (FastAPI + Faster Whisper)
-- ✅ Operator Console
-- ✅ AI Console foundation
-- 🚧 Audio Test (next milestone)
-- ⏳ Live microphone transcription
-- ⏳ Local translation engine
-- ⏳ Listener end-to-end flow
-
-Primary goal:
-
-Deliver a conference-ready local MVP for November before focusing on UI refinements and additional platform features.
-
-## Current Status
-
-Current Version
-
-v0.3.0 – Speech Engine MVP
-
-Completed
-
-- ✅ Monorepo architecture
-- ✅ Operator Console
-- ✅ AI Console
-- ✅ Faster Whisper integration
-- ✅ CUDA acceleration
-- ✅ Audio upload
-- ✅ End-to-end transcription
-
-Next Milestone
-
-🎤 Live Microphone Streaming
+---

@@ -10,6 +10,7 @@ import {
 
 import SpeechEngineCard from "./speech-engine-card";
 import AudioTestCard from "./audio-test-card";
+import LiveMicrophoneCard from "./live-microphone-card";
 
 export default function SpeechConsolePage() {
   const [health, setHealth] = useState<any>(null);
@@ -69,6 +70,7 @@ export default function SpeechConsolePage() {
       />
 
       <AudioTestCard />
+      <LiveMicrophoneCard />
     </div>
   );
 }

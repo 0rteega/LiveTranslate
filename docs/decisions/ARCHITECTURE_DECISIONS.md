@@ -284,3 +284,84 @@ The AI Console, Operator Console, and future modules must feel like one unified 
 ## Reason
 
 A consistent design system improves usability, reduces development effort, and reinforces the LiveTranslate identity.
+
+---
+---
+
+# ADR-009 – Live Audio Chunking
+
+Status: Accepted
+
+The LiveTranslate Speech Engine uses browser-based MediaRecorder chunking for live speech recognition.
+
+Current implementation:
+
+- MediaRecorder
+- Configurable browser audio chunking
+- Faster Whisper transcription
+- Transcript accumulation
+
+The current implementation uses 5-second chunks for stability during development.
+
+The chunk duration is configurable and will be optimized after benchmarking during real conference testing.
+
+Reason
+
+This approach provides a simple, reliable, and reusable pipeline that can later support translation, broadcasting, and subtitle generation without changing the Speech Service architecture.
+
+---
+# ADR-010 — MVP-First Development Strategy
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+Development will prioritize delivering a fully functional conference-ready MVP before investing in UI refinements or architectural optimizations.
+
+Current implementation order:
+
+1. Speech Engine
+2. Live Microphone
+3. Translation Engine
+4. Listener Streaming
+5. UI refinement
+6. Performance optimization
+
+## Reason
+
+Delivering the complete conference workflow early provides significantly more value than prematurely optimizing individual components.
+
+This strategy allows real-world testing during conferences while continuously improving the platform based on practical usage.
+
+---
+# ADR-011 — Reusable AI Pipeline
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+The Speech Engine, Translation Engine, and future AI services will be designed as reusable pipeline components.
+
+Each stage of the pipeline performs one responsibility and can be reused by multiple parts of the platform.
+
+Current pipeline:
+
+```text
+Microphone
+    ↓
+Speech Engine
+    ↓
+Translation Engine
+    ↓
+Listener
+```
+
+Future components such as caption generation, summarization, and subtitle export will consume the same pipeline instead of implementing separate workflows.
+
+## Reason
+
+A reusable AI pipeline simplifies maintenance, encourages component reuse, and allows new features to be added without modifying existing AI services.
