@@ -1,10 +1,13 @@
 import json
+import time
 import requests
 
 from config import (
     MODEL_NAME,
     OLLAMA_URL,
 )
+
+from metrics import record
 
 
 def translate_batch(
@@ -13,11 +16,14 @@ def translate_batch(
     target_languages: list[dict],
 ):
 
+    start = time.perf_counter()
+
     response = requests.post(
         f"{OLLAMA_URL}/api/chat",
         json={
             "model": MODEL_NAME,
             "stream": False,
+            "think": False,
             "format": "json",
             "messages": [
                 {
@@ -61,6 +67,12 @@ Text:
     )
 
     response.raise_for_status()
+
+    processing_ms = int(
+        (time.perf_counter() - start) * 1000
+    )
+
+    record(processing_ms)
 
     data = response.json()
 

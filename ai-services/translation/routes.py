@@ -1,5 +1,11 @@
 from fastapi import APIRouter
 
+from config import (
+    MODEL_NAME,
+    OLLAMA_URL,
+)
+
+from metrics import get
 from schemas import TranslateRequest
 from translator import translate_batch
 
@@ -19,6 +25,36 @@ def health():
             "status": "healthy",
             "service": "translation",
         },
+    }
+
+
+# --------------------------------------------------
+# Configuration
+# --------------------------------------------------
+
+@router.get("/config")
+def config():
+
+    return {
+        "success": True,
+        "data": {
+            "model": MODEL_NAME,
+            "provider": "Ollama",
+            "endpoint": OLLAMA_URL,
+        },
+    }
+
+
+# --------------------------------------------------
+# Metrics
+# --------------------------------------------------
+
+@router.get("/metrics")
+def metrics():
+
+    return {
+        "success": True,
+        "data": get(),
     }
 
 
