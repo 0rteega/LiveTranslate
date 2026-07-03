@@ -3,6 +3,57 @@
 All notable changes to this project will be documented in this file.
 
 ---
+# Changelog
+
+---
+
+## v0.5.1 — AI Monitoring Dashboard
+
+Release Date: July 2026
+
+### Added
+
+- AI Monitoring Dashboard
+- Live Speech Engine monitoring
+- Live Translation Engine monitoring
+- Real-time performance metrics
+- Automatic polling infrastructure
+- Reusable PerformanceCard component
+- Modular Monitoring architecture
+
+### Changed
+
+- Monitoring is now read-only.
+- Speech Engine card redesigned.
+- Translation Engine integrated into Monitoring.
+- Monitoring organized into dedicated module.
+
+### Architecture
+
+- Introduced AI module separation:
+
+  - Monitoring
+  - Control Center
+  - Testing
+  - Logs
+
+- Added ADR for feature-oriented component organization.
+
+### Performance
+
+- Live metrics for:
+
+  - Requests
+  - Last processing time
+  - Average processing time
+  - Fastest request
+  - Slowest request
+
+### Notes
+
+This release establishes the operational dashboard for LiveTranslate and prepares the platform for administrative capabilities introduced in v0.6.0.
+
+---
 
 # v0.5.0 — Unified Speech Pipeline
 

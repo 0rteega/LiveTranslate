@@ -10,8 +10,6 @@ type Props = {
   beamSize: number;
   temperature: number;
   vadEnabled: boolean;
-
-  onLoadModel: () => void;
 };
 
 export default function SpeechEngineCard({
@@ -23,51 +21,107 @@ export default function SpeechEngineCard({
   beamSize,
   temperature,
   vadEnabled,
-  onLoadModel,
 }: Props) {
+  const healthy =
+    status.toLowerCase() === "healthy" ||
+    status.toLowerCase() === "running";
+
   return (
     <div className="rounded-xl border bg-white p-6 shadow-sm">
 
-      <h2 className="text-2xl font-semibold mb-6">
-        Speech Engine
-      </h2>
+      {/* Header */}
 
-      <div className="grid grid-cols-2 gap-y-4">
+      <div className="mb-6 flex items-center justify-between">
 
-        <span>Status</span>
-        <span>{status}</span>
+        <h2 className="text-2xl font-semibold">
+          🎙 Speech Engine
+        </h2>
 
-        <span>Device</span>
-        <span>{device}</span>
-
-        <span>Model</span>
-        <span>{model}</span>
-
-        <span>Compute</span>
-        <span>{computeType}</span>
-
-        <span>Beam Size</span>
-        <span>{beamSize}</span>
-
-        <span>Temperature</span>
-        <span>{temperature}</span>
-
-        <span>VAD</span>
-        <span>{vadEnabled ? "Enabled" : "Disabled"}</span>
-
-        <span>Model Loaded</span>
-        <span>{modelLoaded ? "✅ Loaded" : "❌ Not Loaded"}</span>
+        <span
+          className={`rounded-full px-3 py-1 text-sm font-medium ${
+            healthy
+              ? "bg-green-100 text-green-700"
+              : "bg-red-100 text-red-700"
+          }`}
+        >
+          {healthy ? "🟢 Healthy" : "🔴 Offline"}
+        </span>
 
       </div>
 
-      <div className="mt-8 flex justify-end">
+      {/* Information */}
 
-        <button
-          onClick={onLoadModel}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700"
-        >
-          Load Model
-        </button>
+      <div className="grid grid-cols-2 gap-x-8 gap-y-5">
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Device
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {device}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Model
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {model}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Compute Type
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {computeType}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Beam Size
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {beamSize}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Temperature
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {temperature}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Voice Activity Detection
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {vadEnabled ? "Enabled" : "Disabled"}
+          </p>
+        </div>
+
+        <div className="col-span-2">
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            Model Status
+          </p>
+
+          <p className="mt-1 text-lg font-medium">
+            {modelLoaded ? "✅ Loaded" : "❌ Not Loaded"}
+          </p>
+        </div>
 
       </div>
 

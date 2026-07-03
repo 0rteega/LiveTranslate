@@ -155,19 +155,18 @@ LiveTranslate defines three independent user roles.
 
 ## Super Admin
 
-Responsible for managing the platform.
+Responsible for platform administration and AI infrastructure.
 
 Permissions include:
 
-- AI Console
-- Speech Engine
-- Translation Engine
-- Voice Engine
-- GPU Monitoring
-- Logs
-- System Configuration
-- User Management
+- AI Monitoring
+- AI Control Center
+- AI Testing
+- AI Logs
 - Operator Management
+- System Settings
+
+The Super Admin has unrestricted access to the platform.
 
 There should normally be only one Super Admin.
 
@@ -179,21 +178,25 @@ Responsible for operating live conferences.
 
 Permissions include:
 
+- Login
 - Create Sessions
-- Start Recording
-- Stop Recording
-- Generate QR Codes
-- Monitor Listeners
+- Start Session
+- Stop Session
 - View Live Transcript
-- Download Transcript
+- View Translation
+- Manage Audience
+- View AI Monitoring
+- View Logs
 
-Operators do not have access to AI infrastructure.
+Operators have read-only access to AI Monitoring and Logs.
+
+Operators cannot modify AI configuration.
 
 ---
 
 ## Listener
 
-Responsible only for consuming translations.
+Responsible only for consuming conference translations.
 
 Permissions include:
 
@@ -206,7 +209,7 @@ Permissions include:
 
 ## Reason
 
-Separating platform administration from conference operation simplifies the user experience, improves security, and allows the platform to scale to multiple operators while maintaining centralized platform control.
+Separating infrastructure administration from conference operation improves security, simplifies the operator experience, and enables multiple operators to manage conferences while keeping AI infrastructure under centralized administrative control.
 
 ---
 
@@ -365,3 +368,148 @@ Future components such as caption generation, summarization, and subtitle export
 ## Reason
 
 A reusable AI pipeline simplifies maintenance, encourages component reuse, and allows new features to be added without modifying existing AI services.
+
+---
+
+# ADR-012 — AI Console Module Architecture
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+The AI Console is organized into independent functional modules.
+
+Current modules:
+
+- Monitoring
+- Control Center
+- Testing
+- Logs
+
+Each module owns its own pages, components and functionality.
+
+Monitoring is intentionally read-only.
+
+Configuration changes are performed exclusively through the AI Control Center.
+
+## Reason
+
+Separating operational monitoring from administrative actions reduces the risk of accidental configuration changes during live conferences while creating a scalable foundation for future AI services.
+
+---
+# ADR-013 — Feature-Oriented Component Organization
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+React components are organized according to feature ownership.
+
+Components that belong exclusively to one feature remain inside that feature.
+
+Example:
+
+components/
+└── ai/
+    ├── monitoring/
+    ├── control-center/
+    ├── testing/
+    └── logs/
+
+Only components reused by multiple AI modules should live directly under:
+
+components/ai/
+
+Examples:
+
+- StatusBadge
+- EngineCard
+- SectionHeader
+- LoadingIndicator
+
+## Reason
+
+This organization improves maintainability, makes ownership explicit, reduces coupling between modules and scales naturally as the platform grows.
+
+---
+# ADR-014 — Read-Only Monitoring
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+The Monitoring module is strictly read-only.
+
+Monitoring is responsible for displaying:
+
+- Service Health
+- Configuration
+- Performance Metrics
+- Runtime Information
+
+Monitoring never performs administrative actions.
+
+Administrative actions belong exclusively to the AI Control Center.
+
+Examples include:
+
+- Loading AI models
+- Changing inference parameters
+- Selecting AI models
+- Restarting services
+- Updating configuration
+
+## Reason
+
+Separating observation from control improves operational safety during live conferences and follows the principle of least privilege.
+
+---
+# ADR-015 — Unified AI Service Interface
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+Every AI service should expose the same management interface whenever applicable.
+
+Current endpoints include:
+
+- /health
+- /config
+- /metrics
+
+Future AI services should follow the same convention whenever possible.
+
+Examples:
+
+Speech Service
+
+- Health
+- Configuration
+- Metrics
+
+Translation Service
+
+- Health
+- Configuration
+- Metrics
+
+Future Voice Service
+
+- Health
+- Configuration
+- Metrics
+
+## Reason
+
+A consistent management interface simplifies dashboard development, reduces duplicated code and allows reusable monitoring components to support future AI services with minimal changes.
+
+---

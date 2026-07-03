@@ -1,5 +1,5 @@
-import SpeechConsolePage from "@/components/ai/speech-console-page";
+import MonitoringPage from "@/components/ai/monitoring/monitoring-page";
 
 export default function AIConsolePage() {
-  return <SpeechConsolePage />;
+  return <MonitoringPage />;
 }

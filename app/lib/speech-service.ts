@@ -25,12 +25,22 @@ export interface SpeechConfig {
   };
 }
 
+export interface SpeechMetrics {
+  success: boolean;
+  data: {
+    requests: number;
+    last_processing_ms: number;
+    average_processing_ms: number;
+    fastest_ms: number | null;
+    slowest_ms: number;
+  };
+}
+
 /* --------------------------------------------------------
  * Health
  * ------------------------------------------------------ */
 
 export async function getSpeechHealth(): Promise<SpeechHealth> {
-
   const response = await fetch(`${SPEECH_API}/health`, {
     cache: "no-store",
   });
@@ -47,7 +57,6 @@ export async function getSpeechHealth(): Promise<SpeechHealth> {
  * ------------------------------------------------------ */
 
 export async function getSpeechConfig(): Promise<SpeechConfig> {
-
   const response = await fetch(`${SPEECH_API}/config`, {
     cache: "no-store",
   });
@@ -60,11 +69,27 @@ export async function getSpeechConfig(): Promise<SpeechConfig> {
 }
 
 /* --------------------------------------------------------
+ * Metrics
+ * ------------------------------------------------------ */
+
+export async function getSpeechMetrics(): Promise<SpeechMetrics> {
+  const response = await fetch(`${SPEECH_API}/metrics`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to retrieve Speech Engine metrics.");
+  }
+
+  return response.json();
+}
+
+/* --------------------------------------------------------
  * Load Model
+ * (Reserved for AI Control Center)
  * ------------------------------------------------------ */
 
 export async function loadSpeechModel() {
-
   const response = await fetch(`${SPEECH_API}/load`, {
     cache: "no-store",
   });
@@ -75,6 +100,11 @@ export async function loadSpeechModel() {
 
   return response.json();
 }
+
+/* --------------------------------------------------------
+ * Audio Transcription
+ * ------------------------------------------------------ */
+
 export async function transcribeAudio(file: File) {
   const formData = new FormData();
 

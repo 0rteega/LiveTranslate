@@ -10,23 +10,24 @@ The platform captures live speech, transcribes it using AI, translates it into m
 
 # 🚀 Latest Release
 
-## v0.5.0 – Unified Speech Pipeline
+## v0.5.1 – AI Monitoring Dashboard
 
-LiveTranslate v0.5.0 introduces the unified local Speech Engine architecture.
+LiveTranslate v0.5.1 introduces the first complete AI Monitoring Dashboard.
 
-Live microphone transcription now flows through a centralized Next.js API into the local Faster Whisper service, eliminating the previous Base64 pipeline and significantly improving responsiveness.
+The platform now provides real-time monitoring of the Speech Engine and Translation Engine, including live health status, configuration inspection and performance metrics.
 
-This release also introduces centralized language mapping, live performance metrics, and lays the architectural foundation for a fully local multilingual conference translation platform.
+This release establishes the operational foundation of LiveTranslate by separating monitoring from administration and introducing the first feature-oriented AI module architecture.
 
 ---
 
 ## ✨ Features
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
-- 🌍 Real-time AI Translation
+- 🌍 Real-time AI Translation (Qwen 3 via Ollama)
+- 📊 AI Monitoring Dashboard
+- ❤️ Live AI Health Monitoring
+- 📈 Real-time AI Performance Metrics
 - 🔊 Local Text-to-Speech (planned)
-- 🖥 AI Console for monitoring and diagnostics
-- 📊 Live AI performance metrics
 - ⚡ Low-latency architecture
 - 🔒 Local-first deployment
 - 🐳 Docker support
@@ -51,7 +52,7 @@ This release also introduces centralized language mapping, live performance metr
  (FastAPI)                  (FastAPI)
         │                       │
         ▼                       ▼
- Faster Whisper             Ollama (Qwen)
+ Faster Whisper             Ollama (Qwen3)
         │                       │
         └───────────┬───────────┘
                     ▼
@@ -65,12 +66,23 @@ This release also introduces centralized language mapping, live performance metr
 ```
 LiveTranslate/
 │
-├── app/                      # Next.js application
+├── app/
+│   ├── app/
+│   ├── components/
+│   │   └── ai/
+│   │       ├── monitoring/
+│   │       ├── control-center/
+│   │       ├── testing/
+│   │       └── logs/
+│   │
+│   ├── hooks/
+│   ├── lib/
+│   └── prisma/
 │
 ├── ai-services/
-│   ├── speech/               # Faster Whisper Service
-│   ├── translation/          # Qwen Translation Service
-│   ├── tts/                  # Future Piper Service
+│   ├── speech/
+│   ├── translation/
+│   ├── tts/
 │   ├── models/
 │   └── shared/
 │
@@ -88,7 +100,7 @@ LiveTranslate/
 
 ## 🚀 Current Status
 
-**Current Version:** **v0.5.0 – Unified Speech Pipeline**
+**Current Version:** **v0.5.1 – AI Monitoring Dashboard**
 
 ### ✅ Completed
 
@@ -98,40 +110,51 @@ LiveTranslate/
 - ✅ Next.js frontend
 - ✅ Authentication
 - ✅ Operator Console
-- ✅ AI Console
+- ✅ AI Monitoring Dashboard
 - ✅ Docker configuration
+- ✅ Modular AI architecture
 
 ### Speech Engine
 
 - ✅ Faster Whisper (large-v3)
 - ✅ CUDA acceleration
-- ✅ Speech Engine monitoring
-- ✅ Whisper model management
-- ✅ Audio upload testing
-- ✅ End-to-end transcription
-- ✅ Live microphone transcription
-- ✅ Continuous audio chunking
+- ✅ Continuous microphone transcription
 - ✅ Unified Speech API
 - ✅ Language mapping layer
+- ✅ Health monitoring
+- ✅ Configuration monitoring
 - ✅ Live performance metrics
 
 ### Translation Engine
 
 - ✅ Dedicated Translation Service
 - ✅ Ollama integration
-- ✅ Qwen3 support
+- ✅ Qwen3:14B
 - ✅ REST API
 - ✅ Multi-language translation
+- ✅ Health monitoring
+- ✅ Configuration monitoring
+- ✅ Live performance metrics
+
+### AI Monitoring
+
+- ✅ Live Speech Engine monitoring
+- ✅ Live Translation Engine monitoring
+- ✅ Automatic polling
+- ✅ Health dashboard
+- ✅ Configuration dashboard
+- ✅ Performance dashboard
 
 ### 🚧 In Progress
 
-- 📊 Translation performance metrics
-- 📱 Listener experience
-- 🔊 Local Text-to-Speech
+- 🎛 AI Control Center
+- 🧪 AI Testing
+- 📜 AI Logs
+- 👥 Operator Management
 
 ### 🎯 Next Milestone
 
-**v0.5.1 – Translation Metrics & AI Dashboard**
+**v0.6.0 – AI Platform Management**
 
 ---
 
@@ -144,15 +167,17 @@ LiveTranslate/
 - Operator Console
 - Local Speech Service
 - Local Translation Service
-- Live microphone transcription
 - Unified Speech Pipeline
-- Speech performance metrics
+- Live microphone transcription
+- AI Monitoring Dashboard
+- Live performance metrics
 
 ### 🚧 Current
 
-- Translation metrics
-- AI performance dashboard
-- Listener experience
+- AI Control Center
+- AI Testing
+- AI Logs
+- Operator Management
 
 ### ⏳ Planned
 
@@ -160,9 +185,9 @@ LiveTranslate/
 - Listener audio streaming
 - Conference mode
 - Session recording
-- ProPresenter integration
-- Performance benchmarking
+- GPU monitoring
 - Docker deployment
+- ProPresenter integration
 
 ---
 
@@ -233,7 +258,18 @@ Current services include:
 - Translation Service (Qwen / Ollama)
 - Text-to-Speech Service (planned)
 
-This architecture allows AI engines to be replaced or upgraded without affecting the user interface or conference workflow.
+The AI Console is organized into dedicated functional modules:
+
+- Monitoring
+- Control Center
+- Testing
+- Logs
+
+Monitoring is intentionally read-only.
+
+Configuration changes will be performed exclusively through the AI Control Center, reducing operational risk during live conferences.
+
+This architecture allows AI engines to be replaced, upgraded or expanded without affecting the user interface or conference workflow.
 
 ---
 
