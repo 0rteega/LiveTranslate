@@ -3,55 +3,128 @@
 All notable changes to this project will be documented in this file.
 
 ---
-# Changelog
 
----
-
-## v0.5.1 — AI Monitoring Dashboard
+# v0.6.0 — Modular AI Console
 
 Release Date: July 2026
 
-### Added
+## Added
 
-- AI Monitoring Dashboard
+### AI Console
+
+- Shared AI Console layout
+- Persistent AI Console sidebar
+- Modular AI Console architecture
+- Monitoring module
+- Control Center module
+- Testing module
+- Logs module (foundation)
+
+### Monitoring
+
 - Live Speech Engine monitoring
 - Live Translation Engine monitoring
-- Real-time performance metrics
-- Automatic polling infrastructure
+- Reusable EngineStatusCard component
 - Reusable PerformanceCard component
-- Modular Monitoring architecture
+- Automatic monitoring refresh
+- Real-time performance metrics
 
-### Changed
+### Control Center
 
-- Monitoring is now read-only.
-- Speech Engine card redesigned.
-- Translation Engine integrated into Monitoring.
-- Monitoring organized into dedicated module.
+- Speech Engine configuration
+- Translation Engine configuration
+- Advanced Actions module
+- Configuration dashboard foundation
+
+### Testing
+
+- Dedicated AI Testing module
+- Speech Engine testing
+- Audio upload testing
+- Live microphone testing
+- Whisper model loading
+
+### Navigation
+
+- Automatic redirect from `/console` to `/console/monitoring`
+- Shared sidebar navigation
+- Unified AI Console experience
+
+---
+
+## Changed
 
 ### Architecture
 
-- Introduced AI module separation:
+- AI Console reorganized into independent modules:
 
   - Monitoring
   - Control Center
   - Testing
   - Logs
 
-- Added ADR for feature-oriented component organization.
+- Introduced feature-oriented component organization.
+- Removed duplicated AI Console entry points.
+- Simplified routing architecture.
+- Established a shared console layout.
 
-### Performance
+### Components
 
-- Live metrics for:
+- Introduced reusable EngineStatusCard.
+- Introduced reusable PerformanceCard.
+- Renamed Speech Engine testing component to SpeechTestingCard.
+- Organized components by feature instead of component type.
 
-  - Requests
-  - Last processing time
-  - Average processing time
-  - Fastest request
-  - Slowest request
+---
 
-### Notes
+## Removed
 
-This release establishes the operational dashboard for LiveTranslate and prepares the platform for administrative capabilities introduced in v0.6.0.
+- Legacy Speech Console page.
+- Legacy `/console/speech` route.
+- AI Console home wrapper component.
+
+---
+
+## Performance
+
+Monitoring now displays live metrics for:
+
+- Requests
+- Last processing time
+- Average processing time
+- Fastest request
+- Slowest request
+
+---
+
+## Documentation
+
+Updated:
+
+- README
+- Architecture Documentation
+- Architecture Decision Records (ADR)
+- Project Roadmap
+
+Added new Architecture Decision Records:
+
+- ADR-017 — AI Console Responsibility Separation
+- ADR-018 — Feature-Oriented Component Organization
+
+---
+
+## Notes
+
+This release transforms the AI Console from a single Speech Engine page into a modular administration platform.
+
+The new architecture establishes four independent modules:
+
+- Monitoring
+- Control Center
+- Testing
+- Logs
+
+This modular design prepares the platform for future additions including GPU monitoring, notifications, model management, operator administration, and system configuration without requiring further architectural changes.
 
 ---
 
@@ -87,7 +160,7 @@ Release Date: 2026-07-02
 
 ---
 
-# v0.4.0 - Live Microphone MVP
+# v0.4.0 — Live Microphone MVP
 
 ## Added
 
@@ -131,7 +204,7 @@ This represents the first real-time AI feature of LiveTranslate.
 
 ---
 
-# v0.3.0 - Speech Engine MVP
+# v0.3.0 — Speech Engine MVP
 
 ## Added
 
@@ -160,7 +233,7 @@ Transcript
 
 ---
 
-# v0.2.0 - AI Console Foundation
+# v0.2.0 — AI Console Foundation
 
 ## Added
 
@@ -177,7 +250,7 @@ Transcript
 
 ---
 
-# v0.1.0 - Genesis
+# v0.1.0 — Genesis
 
 Initial project structure.
 

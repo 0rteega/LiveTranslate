@@ -10,23 +10,30 @@ The platform captures live speech, transcribes it using AI, translates it into m
 
 # 🚀 Latest Release
 
-## v0.5.1 – AI Monitoring Dashboard
+## v0.6.0 – Modular AI Console
 
-LiveTranslate v0.5.1 introduces the first complete AI Monitoring Dashboard.
+LiveTranslate v0.6.0 introduces the new modular AI Console architecture.
 
-The platform now provides real-time monitoring of the Speech Engine and Translation Engine, including live health status, configuration inspection and performance metrics.
+The AI Console has evolved from a single Speech Engine page into a complete administration platform organized around four independent modules:
 
-This release establishes the operational foundation of LiveTranslate by separating monitoring from administration and introducing the first feature-oriented AI module architecture.
+- 📊 Monitoring
+- 🎛 Control Center
+- 🧪 Testing
+- 📜 Logs (foundation)
+
+This release establishes the long-term administrative architecture that will support future capabilities such as GPU monitoring, notifications, model management, operator administration and system configuration.
 
 ---
 
 ## ✨ Features
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
-- 🌍 Real-time AI Translation (Qwen 3 via Ollama)
+- 🌍 Real-time AI Translation (Qwen3 via Ollama)
 - 📊 AI Monitoring Dashboard
+- 🎛 AI Control Center
+- 🧪 AI Testing Console
+- 📈 Live AI Performance Metrics
 - ❤️ Live AI Health Monitoring
-- 📈 Real-time AI Performance Metrics
 - 🔊 Local Text-to-Speech (planned)
 - ⚡ Low-latency architecture
 - 🔒 Local-first deployment
@@ -37,7 +44,7 @@ This release establishes the operational foundation of LiveTranslate by separati
 
 ## 🏗 Architecture
 
-```
+```text
                 Browser
                     │
                     ▼
@@ -63,7 +70,7 @@ This release establishes the operational foundation of LiveTranslate by separati
 
 ## 📁 Repository Structure
 
-```
+```text
 LiveTranslate/
 │
 ├── app/
@@ -73,7 +80,8 @@ LiveTranslate/
 │   │       ├── monitoring/
 │   │       ├── control-center/
 │   │       ├── testing/
-│   │       └── logs/
+│   │       ├── logs/
+│   │       └── console-sidebar.tsx
 │   │
 │   ├── hooks/
 │   ├── lib/
@@ -100,7 +108,9 @@ LiveTranslate/
 
 ## 🚀 Current Status
 
-**Current Version:** **v0.5.1 – AI Monitoring Dashboard**
+**Current Version:** **v0.6.0 – Modular AI Console**
+
+---
 
 ### ✅ Completed
 
@@ -110,9 +120,12 @@ LiveTranslate/
 - ✅ Next.js frontend
 - ✅ Authentication
 - ✅ Operator Console
-- ✅ AI Monitoring Dashboard
+- ✅ Modular AI Console
+- ✅ Shared AI Console layout
 - ✅ Docker configuration
-- ✅ Modular AI architecture
+- ✅ Feature-oriented architecture
+
+---
 
 ### Speech Engine
 
@@ -125,6 +138,8 @@ LiveTranslate/
 - ✅ Configuration monitoring
 - ✅ Live performance metrics
 
+---
+
 ### Translation Engine
 
 - ✅ Dedicated Translation Service
@@ -136,25 +151,51 @@ LiveTranslate/
 - ✅ Configuration monitoring
 - ✅ Live performance metrics
 
-### AI Monitoring
+---
 
-- ✅ Live Speech Engine monitoring
-- ✅ Live Translation Engine monitoring
-- ✅ Automatic polling
-- ✅ Health dashboard
-- ✅ Configuration dashboard
-- ✅ Performance dashboard
+### AI Console
+
+#### ✅ Monitoring
+
+- Live Speech Engine monitoring
+- Live Translation Engine monitoring
+- Automatic polling
+- Health dashboard
+- Configuration dashboard
+- Performance dashboard
+
+#### ✅ Control Center
+
+- Speech configuration
+- Translation configuration
+- Advanced administrative actions
+
+#### ✅ Testing
+
+- Speech Engine testing
+- Audio upload testing
+- Live microphone testing
+- Whisper model loading
+
+#### 🚧 Logs
+
+- Module architecture completed
+- Backend integration planned
+
+---
 
 ### 🚧 In Progress
 
-- 🎛 AI Control Center
-- 🧪 AI Testing
-- 📜 AI Logs
-- 👥 Operator Management
+- AI Logs
+- Live system diagnostics
+- GPU monitoring
+- Notification Center
+
+---
 
 ### 🎯 Next Milestone
 
-**v0.6.0 – AI Platform Management**
+**v0.7.0 – Listener Experience**
 
 ---
 
@@ -169,25 +210,51 @@ LiveTranslate/
 - Local Translation Service
 - Unified Speech Pipeline
 - Live microphone transcription
-- AI Monitoring Dashboard
+- Modular AI Console
+- AI Monitoring
+- AI Control Center
+- AI Testing
 - Live performance metrics
+
+---
 
 ### 🚧 Current
 
-- AI Control Center
-- AI Testing
 - AI Logs
-- Operator Management
+- GPU Monitoring
+- Notification Center
+- Live diagnostics
+
+---
 
 ### ⏳ Planned
 
-- Local Text-to-Speech (Piper)
-- Listener audio streaming
-- Conference mode
-- Session recording
-- GPU monitoring
-- Docker deployment
-- ProPresenter integration
+#### v0.7
+
+- Listener Experience
+- Live translation streaming
+- Improved QR workflow
+- Listener dashboard
+
+#### v0.8
+
+- Conference Runtime
+- Session management
+- Runtime monitoring
+- Multi-session support
+
+#### v0.9
+
+- Windows Installer
+- One-click deployment
+- Automatic dependency installation
+- Production packaging
+
+#### v1.0
+
+- Production Release
+- Complete conference platform
+- Fully local AI deployment
 
 ---
 
@@ -265,9 +332,16 @@ The AI Console is organized into dedicated functional modules:
 - Testing
 - Logs
 
+Each module has a single responsibility:
+
+- **Monitoring** → Observe
+- **Control Center** → Configure
+- **Testing** → Validate
+- **Logs** → Investigate
+
 Monitoring is intentionally read-only.
 
-Configuration changes will be performed exclusively through the AI Control Center, reducing operational risk during live conferences.
+Configuration changes are performed exclusively through the Control Center, reducing operational risk during live conferences.
 
 This architecture allows AI engines to be replaced, upgraded or expanded without affecting the user interface or conference workflow.
 
