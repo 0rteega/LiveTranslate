@@ -1,5 +1,5 @@
-import MonitoringPage from "@/components/ai/monitoring/monitoring-page";
+import { redirect } from "next/navigation";
 
-export default function AIConsolePage() {
-  return <MonitoringPage />;
+export default function ConsoleHome() {
+  redirect("/console/monitoring");
 }

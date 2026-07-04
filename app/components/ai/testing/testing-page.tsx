@@ -8,15 +8,15 @@ import {
   loadSpeechModel,
 } from "@/lib/speech-service";
 
-import SpeechEngineCard from "./speech-engine-card";
+import SpeechEngineCard from "./speech-testing-card";
 import AudioTestCard from "./audio-test-card";
 import LiveMicrophoneCard from "./live-microphone-card";
 
-export default function SpeechConsolePage() {
+export default function TestingPage() {
   const [health, setHealth] = useState<any>(null);
   const [config, setConfig] = useState<any>(null);
 
-  const loadData = async () => {
+  async function loadData() {
     try {
       const [healthResult, configResult] = await Promise.all([
         getSpeechHealth(),
@@ -25,10 +25,10 @@ export default function SpeechConsolePage() {
 
       setHealth(healthResult.data);
       setConfig(configResult.data);
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
     }
-  };
+  }
 
   useEffect(() => {
     loadData();
@@ -41,21 +41,30 @@ export default function SpeechConsolePage() {
 
   if (!health || !config) {
     return (
-      <div className="max-w-5xl mx-auto p-8">
-        Loading Speech Engine...
+      <div className="mx-auto max-w-7xl p-8">
+        Loading AI Testing...
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-8">
-      <h1 className="text-4xl font-bold mb-2">
-        Speech Engine
-      </h1>
+    <div className="mx-auto max-w-7xl space-y-8 p-8">
 
-      <p className="text-muted-foreground mb-8">
-        Monitor and test the LiveTranslate Speech Engine.
-      </p>
+      {/* Header */}
+
+      <div>
+
+        <h1 className="text-4xl font-bold">
+          AI Testing
+        </h1>
+
+        <p className="mt-2 text-muted-foreground">
+          Validate, test and troubleshoot the AI services.
+        </p>
+
+      </div>
+
+      {/* Speech Engine */}
 
       <SpeechEngineCard
         status={health.status}
@@ -69,8 +78,14 @@ export default function SpeechConsolePage() {
         onLoadModel={handleLoadModel}
       />
 
+      {/* Upload Test */}
+
       <AudioTestCard />
+
+      {/* Live Microphone */}
+
       <LiveMicrophoneCard />
+
     </div>
   );
 }
