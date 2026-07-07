@@ -8,9 +8,10 @@ import {
   loadSpeechModel,
 } from "@/lib/speech-service";
 
-import SpeechEngineCard from "./speech-testing-card";
+import SpeechEngineCard from "./speech-test-card";
 import AudioTestCard from "./audio-test-card";
 import LiveMicrophoneCard from "./live-microphone-card";
+import TranslationTestCard from "./translation-test-card";
 
 export default function TestingPage() {
   const [health, setHealth] = useState<any>(null);
@@ -78,13 +79,17 @@ export default function TestingPage() {
         onLoadModel={handleLoadModel}
       />
 
-      {/* Upload Test */}
+      {/* Audio Upload */}
 
       <AudioTestCard />
 
       {/* Live Microphone */}
 
       <LiveMicrophoneCard />
+
+      {/* Translation */}
+
+      <TranslationTestCard />
 
     </div>
   );

@@ -32,6 +32,20 @@ export interface TranslationMetrics {
   };
 }
 
+export interface TranslationRequest {
+  text: string;
+  source_language: string;
+  target_languages: {
+    code: string;
+    name: string;
+  }[];
+}
+
+export interface TranslationResponse {
+  success: boolean;
+  translations: Record<string, string>;
+}
+
 /* --------------------------------------------------------
  * Health
  * ------------------------------------------------------ */
@@ -60,7 +74,9 @@ export async function getTranslationConfig(): Promise<TranslationConfig> {
   });
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve Translation Engine configuration.");
+    throw new Error(
+      "Unable to retrieve Translation Engine configuration."
+    );
   }
 
   return response.json();
@@ -77,7 +93,35 @@ export async function getTranslationMetrics(): Promise<TranslationMetrics> {
   });
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve Translation Engine metrics.");
+    throw new Error(
+      "Unable to retrieve Translation Engine metrics."
+    );
+  }
+
+  return response.json();
+}
+
+/* --------------------------------------------------------
+ * Translation
+ * ------------------------------------------------------ */
+
+export async function translate(
+  request: TranslationRequest
+): Promise<TranslationResponse> {
+
+  const response = await fetch(
+    `${TRANSLATION_API}/translate`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(request),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Translation request failed.");
   }
 
   return response.json();

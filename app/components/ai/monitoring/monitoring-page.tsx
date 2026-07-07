@@ -1,6 +1,6 @@
 "use client";
 
-import SpeechEngineCard from "../testing/speech-testing-card";
+import SpeechEngineCard from "../testing/speech-test-card";
 import PerformanceCard from "./performance-card";
 
 import { usePolling } from "@/hooks/usePolling";
