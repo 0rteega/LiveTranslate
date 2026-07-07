@@ -6,6 +6,7 @@ from config import (
 )
 
 from metrics import get
+from logs import logs
 from schemas import TranslateRequest
 from translator import translate_batch
 
@@ -18,6 +19,11 @@ router = APIRouter()
 
 @router.get("/health")
 def health():
+
+    logs.add(
+        "INFO",
+        "Health check requested."
+    )
 
     return {
         "success": True,
@@ -34,6 +40,11 @@ def health():
 
 @router.get("/config")
 def config():
+
+    logs.add(
+        "INFO",
+        "Configuration requested."
+    )
 
     return {
         "success": True,
@@ -52,6 +63,11 @@ def config():
 @router.get("/metrics")
 def metrics():
 
+    logs.add(
+        "INFO",
+        "Metrics requested."
+    )
+
     return {
         "success": True,
         "data": get(),
@@ -65,13 +81,71 @@ def metrics():
 @router.post("/translate")
 def translate(request: TranslateRequest):
 
-    translations = translate_batch(
-        request.text,
-        request.source_language,
-        request.target_languages,
+    languages = ", ".join(
+        lang["code"] for lang in request.target_languages
+    )
+
+    logs.add(
+        "INFO",
+        f"Translation requested ({request.source_language} → {languages})."
+    )
+
+    try:
+
+        translations = translate_batch(
+            request.text,
+            request.source_language,
+            request.target_languages,
+        )
+
+        logs.add(
+            "INFO",
+            f"Translation completed ({len(request.target_languages)} languages)."
+        )
+
+        return {
+            "success": True,
+            "translations": translations,
+        }
+
+    except Exception as ex:
+
+        logs.add(
+            "ERROR",
+            f"Translation failed: {str(ex)}"
+        )
+
+        raise
+
+
+# --------------------------------------------------
+# Logs
+# --------------------------------------------------
+
+@router.get("/logs")
+def translation_logs():
+
+    return {
+        "success": True,
+        "data": logs.get(),
+    }
+
+
+# --------------------------------------------------
+# Clear Logs
+# --------------------------------------------------
+
+@router.delete("/logs")
+def clear_logs():
+
+    logs.clear()
+
+    logs.add(
+        "INFO",
+        "Log history cleared."
     )
 
     return {
         "success": True,
-        "translations": translations,
+        "message": "Logs cleared successfully.",
     }

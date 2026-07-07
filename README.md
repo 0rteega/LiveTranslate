@@ -1,48 +1,49 @@
 # LiveTranslate
 
-> AI-powered real-time conference translation platform.
+> AI-powered real-time multilingual conference platform.
 
-LiveTranslate is a local-first platform designed to provide high-quality, low-latency translation for conferences, churches, corporate events, and live presentations.
+LiveTranslate is a local-first platform designed to provide high-quality, low-latency translation for conferences, churches, corporate events, classrooms, and live presentations.
 
-The platform captures live speech, transcribes it using AI, translates it into multiple languages, and delivers translations to attendees in near real time.
+The platform captures live speech, transcribes it using AI, translates it into multiple languages, and delivers translations to attendees in near real time while remaining fully under the organizer's control.
 
 ---
 
 # 🚀 Latest Release
 
-## v0.6.0 – Modular AI Console
+## v0.6.1 – Unified AI Logs
 
-LiveTranslate v0.6.0 introduces the new modular AI Console architecture.
+LiveTranslate v0.6.1 introduces the first complete observability layer for the AI platform.
 
-The AI Console has evolved from a single Speech Engine page into a complete administration platform organized around four independent modules:
+The AI Console now provides centralized runtime logging across multiple AI services, allowing administrators to monitor, troubleshoot and validate the platform from a single interface.
 
-- 📊 Monitoring
-- 🎛 Control Center
-- 🧪 Testing
-- 📜 Logs (foundation)
+Current supported services:
 
-This release establishes the long-term administrative architecture that will support future capabilities such as GPU monitoring, notifications, model management, operator administration and system configuration.
+- 🎙 Speech Service
+- 🌍 Translation Service
+
+This release standardizes the management interface used by AI services and establishes the foundation for future runtime monitoring, diagnostics and conference operations.
 
 ---
 
-## ✨ Features
+# ✨ Features
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
 - 🌍 Real-time AI Translation (Qwen3 via Ollama)
 - 📊 AI Monitoring Dashboard
 - 🎛 AI Control Center
 - 🧪 AI Testing Console
+- 📜 Unified AI Logs
 - 📈 Live AI Performance Metrics
 - ❤️ Live AI Health Monitoring
-- 🔊 Local Text-to-Speech (planned)
-- ⚡ Low-latency architecture
-- 🔒 Local-first deployment
+- ⚡ Local-first architecture
+- 🔒 Privacy-first deployment
 - 🐳 Docker support
 - 👥 Conference session management
+- 🔊 Local Text-to-Speech (planned)
 
 ---
 
-## 🏗 Architecture
+# 🏗 Architecture
 
 ```text
                 Browser
@@ -68,7 +69,7 @@ This release establishes the long-term administrative architecture that will sup
 
 ---
 
-## 📁 Repository Structure
+# 📁 Repository Structure
 
 ```text
 LiveTranslate/
@@ -106,13 +107,13 @@ LiveTranslate/
 
 ---
 
-## 🚀 Current Status
+# 🚀 Current Status
 
-**Current Version:** **v0.6.0 – Modular AI Console**
+**Current Version:** **v0.6.1 – Unified AI Logs**
 
 ---
 
-### ✅ Completed
+## ✅ Completed
 
 ### Platform
 
@@ -127,29 +128,30 @@ LiveTranslate/
 
 ---
 
-### Speech Engine
+### Speech Service
 
 - ✅ Faster Whisper (large-v3)
 - ✅ CUDA acceleration
 - ✅ Continuous microphone transcription
-- ✅ Unified Speech API
-- ✅ Language mapping layer
+- ✅ Unified REST API
 - ✅ Health monitoring
 - ✅ Configuration monitoring
-- ✅ Live performance metrics
+- ✅ Performance metrics
+- ✅ Runtime logging
 
 ---
 
-### Translation Engine
+### Translation Service
 
 - ✅ Dedicated Translation Service
 - ✅ Ollama integration
-- ✅ Qwen3:14B
-- ✅ REST API
+- ✅ Qwen3 14B
 - ✅ Multi-language translation
+- ✅ Unified REST API
 - ✅ Health monitoring
 - ✅ Configuration monitoring
-- ✅ Live performance metrics
+- ✅ Performance metrics
+- ✅ Runtime logging
 
 ---
 
@@ -157,110 +159,112 @@ LiveTranslate/
 
 #### ✅ Monitoring
 
-- Live Speech Engine monitoring
-- Live Translation Engine monitoring
-- Automatic polling
+- Speech monitoring
+- Translation monitoring
 - Health dashboard
 - Configuration dashboard
 - Performance dashboard
+- Automatic polling
 
 #### ✅ Control Center
 
 - Speech configuration
 - Translation configuration
-- Advanced administrative actions
+- Administrative actions
 
 #### ✅ Testing
 
 - Speech Engine testing
 - Audio upload testing
 - Live microphone testing
-- Whisper model loading
 
-#### 🚧 Logs
+#### ✅ Logs
 
-- Module architecture completed
-- Backend integration planned
-
----
-
-### 🚧 In Progress
-
-- AI Logs
-- Live system diagnostics
-- GPU monitoring
-- Notification Center
+- Unified AI Logs
+- Multi-service aggregation
+- Service filtering
+- Level filtering
+- Auto refresh
+- Clear logs
+- Shared logging infrastructure
 
 ---
 
-### 🎯 Next Milestone
+## 🚧 Next Release
 
-**v0.7.0 – Listener Experience**
+### v0.6.2 – Conference Runtime Foundation
+
+- Session Manager
+- Audience Manager
+- Language Manager
+- Broadcast Hub
+- Listener Registry
+- Runtime event architecture
 
 ---
 
-## 🛣 Roadmap
+# 🛣 Roadmap
 
-### ✅ Completed
+## ✅ Completed
 
-- Monorepo architecture
-- AI Console
-- Operator Console
-- Local Speech Service
-- Local Translation Service
-- Unified Speech Pipeline
-- Live microphone transcription
-- Modular AI Console
+- AI Core Platform
+- Speech Service
+- Translation Service
 - AI Monitoring
 - AI Control Center
 - AI Testing
-- Live performance metrics
+- Unified AI Logs
 
 ---
 
-### 🚧 Current
+## 🚧 Current
 
-- AI Logs
-- GPU Monitoring
-- Notification Center
-- Live diagnostics
+### v0.6.2
 
----
+Conference Runtime Foundation
 
-### ⏳ Planned
-
-#### v0.7
-
-- Listener Experience
-- Live translation streaming
-- Improved QR workflow
-- Listener dashboard
-
-#### v0.8
-
-- Conference Runtime
-- Session management
-- Runtime monitoring
-- Multi-session support
-
-#### v0.9
-
-- Windows Installer
-- One-click deployment
-- Automatic dependency installation
-- Production packaging
-
-#### v1.0
-
-- Production Release
-- Complete conference platform
-- Fully local AI deployment
+- Session Manager
+- Audience Manager
+- Language Manager
+- Broadcast Hub
 
 ---
 
-## 🛠 Technology Stack
+## ⏳ Planned
 
-### Frontend
+### v0.6.3
+
+Live Runtime Dashboard
+
+### v0.6.4
+
+AI Pipeline Testing
+
+### v0.6.5
+
+GPU & Runtime Monitoring
+
+### v0.7
+
+Listener Experience
+
+### v0.8
+
+Conference Runtime
+
+### v0.9
+
+Windows Installer
+
+### v1.0
+
+Production Release
+
+---
+
+# 🛠 Technology Stack
+
+## Frontend
 
 - Next.js
 - React
@@ -268,64 +272,62 @@ LiveTranslate/
 - Tailwind CSS
 - Prisma
 
-### Backend
+## Backend
 
 - FastAPI
 - Python
 
-### Artificial Intelligence
+## Artificial Intelligence
 
 - Faster Whisper
 - Ollama
 - Qwen3
 - CUDA
 
-### Database
+## Database
 
 - PostgreSQL
 
 ---
 
-## 🎯 Vision
+# 🎯 Vision
 
-LiveTranslate is being built as a professional, privacy-focused platform for multilingual live events.
+LiveTranslate is being built as a professional, privacy-focused multilingual conference platform.
 
-The complete conference pipeline is:
+Current conference pipeline:
 
 ```text
 Speaker
     ↓
-Operator Console
+Speech Service
     ↓
-Speech Engine
-    ↓
-Translation Engine
+Translation Service
     ↓
 Listener Devices
 ```
 
-The project is guided by four principles:
+The platform follows four core principles:
 
 - Local-first AI
 - Low latency
-- High translation accuracy
-- Modular AI architecture
+- High translation quality
+- Modular AI services
 
 ---
 
-## 🧩 Design Principles
+# 🧩 Design Principles
 
 LiveTranslate follows a service-oriented architecture.
 
 Each AI capability is implemented as an independent service behind a centralized Next.js API layer.
 
-Current services include:
+Current AI services:
 
-- Speech Service (Faster Whisper)
-- Translation Service (Qwen / Ollama)
+- Speech Service
+- Translation Service
 - Text-to-Speech Service (planned)
 
-The AI Console is organized into dedicated functional modules:
+The AI Console is organized into independent operational modules:
 
 - Monitoring
 - Control Center
@@ -334,24 +336,24 @@ The AI Console is organized into dedicated functional modules:
 
 Each module has a single responsibility:
 
-- **Monitoring** → Observe
-- **Control Center** → Configure
-- **Testing** → Validate
-- **Logs** → Investigate
+- 📊 Monitoring → Observe
+- 🎛 Control Center → Configure
+- 🧪 Testing → Validate
+- 📜 Logs → Investigate
 
 Monitoring is intentionally read-only.
 
 Configuration changes are performed exclusively through the Control Center, reducing operational risk during live conferences.
 
-This architecture allows AI engines to be replaced, upgraded or expanded without affecting the user interface or conference workflow.
+This architecture allows AI engines to evolve independently while maintaining a consistent administrative experience.
 
 ---
 
-## 📄 Documentation
+# 📄 Documentation
 
-Additional documentation is available in the `docs/` folder.
+Documentation available in the `docs/` folder:
 
 - Architecture Decision Records (ADR)
-- Project Architecture
+- System Architecture
 - Development Roadmap
 - CHANGELOG

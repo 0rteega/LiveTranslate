@@ -1,5 +1,8 @@
 from metrics import metrics
+from logs import logs
+
 from fastapi import APIRouter, UploadFile, File, Form
+
 import time
 
 from audio import save_uploaded_file, delete_temp_file
@@ -26,6 +29,7 @@ router = APIRouter()
 @router.get("/health")
 def health():
 
+
     return {
         "success": True,
         "data": {
@@ -42,6 +46,7 @@ def health():
 
 @router.get("/config")
 def config():
+
 
     return {
         "success": True,
@@ -65,6 +70,11 @@ def load():
 
     get_model()
 
+    logs.add(
+        "INFO",
+        "Whisper model loaded."
+    )
+
     return {
         "success": True,
         "data": {
@@ -87,6 +97,11 @@ async def transcribe(
 
     temp_path = save_uploaded_file(audio)
 
+    logs.add(
+        "INFO",
+        f"Audio received ({audio.filename})."
+    )
+
     try:
 
         result = transcribe_file(
@@ -94,7 +109,9 @@ async def transcribe(
             language,
         )
 
-        metrics.add(result["processing_ms"])
+        metrics.add(
+            result["processing_ms"]
+        )
 
         transcript = clean_transcript(
             result["transcript"]
@@ -105,6 +122,11 @@ async def transcribe(
 
         total_time = int(
             (time.perf_counter() - start) * 1000
+        )
+
+        logs.add(
+            "INFO",
+            f"Transcribed in {result['processing_ms']} ms."
         )
 
         return {
@@ -118,17 +140,28 @@ async def transcribe(
             },
         }
 
+    except Exception as ex:
+
+        logs.add(
+            "ERROR",
+            f"Transcription failed: {str(ex)}"
+        )
+
+        raise
+
     finally:
 
         delete_temp_file(temp_path)
 
-        
+
 # --------------------------------------------------
 # Metrics
 # --------------------------------------------------
 
 @router.get("/metrics")
 def speech_metrics():
+
+
 
     return {
         "success": True,
@@ -139,4 +172,37 @@ def speech_metrics():
             "fastest_ms": metrics.fastest_ms,
             "slowest_ms": metrics.slowest_ms,
         },
+    }
+
+
+# --------------------------------------------------
+# Logs
+# --------------------------------------------------
+
+@router.get("/logs")
+def speech_logs():
+
+    return {
+        "success": True,
+        "data": logs.get(),
+    }
+
+
+# --------------------------------------------------
+# Clear Logs
+# --------------------------------------------------
+
+@router.delete("/logs")
+def clear_logs():
+
+    logs.clear()
+
+    logs.add(
+        "INFO",
+        "Log history cleared."
+    )
+
+    return {
+        "success": True,
+        "message": "Logs cleared successfully.",
     }

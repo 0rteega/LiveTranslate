@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 
 ---
+# v0.6.1 — Unified AI Logs
+
+Release Date: July 2026
+
+## Added
+
+- Unified AI Logs module
+- Speech Service runtime logging
+- Translation Service runtime logging
+- Shared frontend log service
+- Multi-service log aggregation
+- Auto-refresh support
+- Clear logs functionality
+
+## Changed
+
+- Standardized AI service management endpoints
+- AI Console now aggregates logs from multiple services
+- Introduced reusable logging infrastructure
+
+## Architecture
+
+- Unified `/logs` endpoint across AI services
+- Shared frontend log service abstraction
+- Multi-service log aggregation
+- Standardized runtime observability
+
+## Notes
+
+This release completes the operational logging foundation for LiveTranslate and prepares the platform for the upcoming Conference Runtime Foundation.
 
 # v0.6.0 — Modular AI Console
 

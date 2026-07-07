@@ -513,3 +513,179 @@ Future Voice Service
 A consistent management interface simplifies dashboard development, reduces duplicated code and allows reusable monitoring components to support future AI services with minimal changes.
 
 ---
+---
+
+# ADR-016 — Shared AI Console Shell
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+All AI Console modules share a common Next.js layout.
+
+The shared layout provides:
+
+- Sidebar navigation
+- AI Console branding
+- Version information
+- Shared navigation structure
+- Future platform status indicators
+
+The AI Console entry point redirects to the Monitoring module.
+
+```
+/console
+        ↓
+/console/monitoring
+```
+
+Individual modules render inside the shared shell.
+
+Current modules:
+
+- Monitoring
+- Control Center
+- Testing
+- Logs
+
+## Reason
+
+A shared shell creates a consistent administrative experience, eliminates duplicated navigation, simplifies future expansion and aligns with the long-term vision of LiveTranslate as a professional desktop application.
+
+Future modules such as Model Manager, Operator Management and System Settings can be added without redesigning the console.
+
+---
+
+# ADR-017 — AI Console Responsibility Separation
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+Each AI Console module owns exactly one operational responsibility.
+
+Current responsibilities are:
+
+### Monitoring
+
+Observe the current state of the AI platform.
+
+Responsibilities include:
+
+- Service Health
+- Runtime Status
+- Performance Metrics
+- Configuration Visibility
+
+Monitoring never changes system state.
+
+---
+
+### Control Center
+
+Configure the AI platform.
+
+Responsibilities include:
+
+- AI Configuration
+- Model Selection
+- Runtime Parameters
+- Administrative Actions
+
+---
+
+### Testing
+
+Validate platform functionality.
+
+Responsibilities include:
+
+- Speech Testing
+- Audio Upload Testing
+- Live Microphone Testing
+- Model Validation
+
+---
+
+### Logs
+
+Investigate historical events.
+
+Responsibilities include:
+
+- Speech Logs
+- Translation Logs
+- System Logs
+- Diagnostics
+
+## Reason
+
+Assigning one responsibility to each module follows the Single Responsibility Principle and provides a clear mental model for administrators.
+
+This organization minimizes ambiguity, reduces operational risk and improves long-term maintainability.
+
+---
+
+# ADR-018 — Feature-Oriented Component Organization
+
+## Status
+
+✅ Accepted
+
+## Decision
+
+React components are organized according to feature ownership rather than technical type.
+
+Current structure:
+
+```text
+components/
+└── ai/
+    ├── monitoring/
+    ├── control-center/
+    ├── testing/
+    ├── logs/
+    └── console-sidebar.tsx
+```
+
+Feature-specific components remain inside their owning module.
+
+Examples:
+
+Monitoring
+
+- EngineStatusCard
+- PerformanceCard
+
+Control Center
+
+- SpeechSettingsCard
+- TranslationSettingsCard
+- AdvancedActionsCard
+
+Testing
+
+- SpeechTestingCard
+- AudioTestCard
+- LiveMicrophoneCard
+
+Only components shared across multiple modules should remain directly inside `components/ai/`.
+
+## Reason
+
+Organizing components by feature keeps related functionality together, improves discoverability, reduces coupling between modules and scales naturally as the AI Console grows.
+
+This organization supports future modules such as:
+
+- Operator Management
+- System Settings
+- Model Manager
+- Notifications
+
+without requiring structural refactoring.
+
+---
