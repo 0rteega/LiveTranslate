@@ -1,0 +1,195 @@
+"use client";
+
+import { useState } from "react";
+
+import {
+  speak,
+} from "@/lib/tts-service";
+
+const LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "es", name: "Spanish" },
+  { code: "fr", name: "French" },
+  { code: "de", name: "German" },
+  { code: "it", name: "Italian" },
+  { code: "nl", name: "Dutch" },
+  { code: "pt-BR", name: "Portuguese (Brazil)" },
+  { code: "pt-PT", name: "Portuguese (Portugal)" },
+];
+
+export default function TTSTestCard() {
+
+  const [language, setLanguage] =
+    useState("en");
+
+  const [text, setText] =
+    useState("");
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [audioUrl, setAudioUrl] =
+    useState("");
+
+  const [processingTime, setProcessingTime] =
+    useState<number | null>(null);
+
+  async function handleSpeak() {
+
+    if (!text.trim()) {
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+
+      const response = await speak({
+        text,
+        language,
+      });
+
+      setAudioUrl(
+        response.data.audio_url
+      );
+
+      setProcessingTime(
+        response.data.processing_ms
+      );
+
+    } catch (error) {
+
+      console.error(error);
+
+      alert("Speech synthesis failed.");
+
+    } finally {
+
+      setLoading(false);
+
+    }
+
+  }
+
+  return (
+
+    <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+      <div className="mb-6">
+
+        <h2 className="text-2xl font-semibold">
+          Text-to-Speech Testing
+        </h2>
+
+        <p className="mt-2 text-muted-foreground">
+          Test the TTS Service using Kokoro.
+        </p>
+
+      </div>
+
+      {/* Language */}
+
+      <div className="mb-6">
+
+        <label className="mb-2 block text-sm font-medium">
+          Language
+        </label>
+
+        <select
+          value={language}
+          onChange={(e) =>
+            setLanguage(e.target.value)
+          }
+          className="rounded-lg border px-3 py-2"
+        >
+
+          {LANGUAGES.map((language) => (
+
+            <option
+              key={language.code}
+              value={language.code}
+            >
+              {language.name}
+            </option>
+
+          ))}
+
+        </select>
+
+      </div>
+
+      {/* Text */}
+
+      <div className="mb-8">
+
+        <label className="mb-2 block text-sm font-medium">
+          Text
+        </label>
+
+        <textarea
+          rows={5}
+          value={text}
+          onChange={(e) =>
+            setText(e.target.value)
+          }
+          className="w-full rounded-lg border p-3"
+          placeholder="Type something to synthesize..."
+        />
+
+      </div>
+
+      {/* Button */}
+
+      <button
+        onClick={handleSpeak}
+        disabled={loading}
+        className="rounded-lg bg-violet-600 px-6 py-3 font-medium text-white transition hover:bg-violet-700 disabled:opacity-50"
+      >
+
+        {loading
+          ? "Generating..."
+          : "Speak"}
+
+      </button>
+
+      {/* Results */}
+
+      {audioUrl && (
+
+        <div className="mt-10 space-y-6">
+
+          <div>
+
+            <div className="mb-2 text-sm font-medium">
+              Processing Time
+            </div>
+
+            <div className="text-2xl font-bold text-violet-700">
+              {processingTime} ms
+            </div>
+
+          </div>
+
+          <div>
+
+            <div className="mb-2 text-sm font-medium">
+              Generated Audio
+            </div>
+
+            <audio
+              controls
+              className="w-full"
+              src={audioUrl}
+            />
+
+          </div>
+
+        </div>
+
+      )}
+
+    </div>
+
+  );
+
+}

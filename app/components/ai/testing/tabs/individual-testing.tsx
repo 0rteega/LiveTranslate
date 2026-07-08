@@ -4,6 +4,7 @@ import SpeechEngineCard from "../speech-test-card";
 import AudioTestCard from "../audio-test-card";
 import LiveMicrophoneCard from "../live-microphone-card";
 import TranslationTestCard from "../translation-test-card";
+import TTSTestCard from "../tts-test-card";
 
 type Props = {
   health: any;
@@ -17,25 +18,87 @@ export default function IndividualTesting({
   onLoadModel,
 }: Props) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
 
-      <SpeechEngineCard
-        status={health.status}
-        device={health.device}
-        modelLoaded={health.model_loaded}
-        model={config.model}
-        computeType={config.compute_type}
-        beamSize={config.beam_size}
-        temperature={config.temperature}
-        vadEnabled={config.vad_enabled}
-        onLoadModel={onLoadModel}
-      />
+      {/* ----------------------------- */}
+      {/* Speech Service */}
+      {/* ----------------------------- */}
 
-      <AudioTestCard />
+      <section className="space-y-8">
 
-      <LiveMicrophoneCard />
+        <div>
 
-      <TranslationTestCard />
+          <h2 className="text-3xl font-bold">
+            Speech Service
+          </h2>
+
+          <p className="mt-2 text-muted-foreground">
+            Validate speech recognition using Faster Whisper.
+          </p>
+
+        </div>
+
+        <SpeechEngineCard
+          status={health.status}
+          device={health.device}
+          modelLoaded={health.model_loaded}
+          model={config.model}
+          computeType={config.compute_type}
+          beamSize={config.beam_size}
+          temperature={config.temperature}
+          vadEnabled={config.vad_enabled}
+          onLoadModel={onLoadModel}
+        />
+
+        <AudioTestCard />
+
+        <LiveMicrophoneCard />
+
+      </section>
+
+      {/* ----------------------------- */}
+      {/* Translation Service */}
+      {/* ----------------------------- */}
+
+      <section className="space-y-8">
+
+        <div>
+
+          <h2 className="text-3xl font-bold">
+            Translation Service
+          </h2>
+
+          <p className="mt-2 text-muted-foreground">
+            Validate multilingual translation using Qwen3.
+          </p>
+
+        </div>
+
+        <TranslationTestCard />
+
+      </section>
+
+      {/* ----------------------------- */}
+      {/* Text-to-Speech Service */}
+      {/* ----------------------------- */}
+
+      <section className="space-y-8">
+
+        <div>
+
+          <h2 className="text-3xl font-bold">
+            Text-to-Speech Service
+          </h2>
+
+          <p className="mt-2 text-muted-foreground">
+            Validate speech synthesis using Kokoro-82M.
+          </p>
+
+        </div>
+
+        <TTSTestCard />
+
+      </section>
 
     </div>
   );

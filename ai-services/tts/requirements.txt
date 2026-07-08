@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+python-multipart
+requests
+
+kokoro>=0.9.4
+soundfile
