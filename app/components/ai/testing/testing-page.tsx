@@ -8,24 +8,31 @@ import {
   loadSpeechModel,
 } from "@/lib/speech-service";
 
-import SpeechEngineCard from "./speech-test-card";
-import AudioTestCard from "./audio-test-card";
-import LiveMicrophoneCard from "./live-microphone-card";
-import TranslationTestCard from "./translation-test-card";
+import IndividualTesting from "./tabs/individual-testing";
+import PipelineTesting from "./tabs/pipeline-testing";
+
+type TestingTab =
+  | "individual"
+  | "pipeline";
 
 export default function TestingPage() {
   const [health, setHealth] = useState<any>(null);
   const [config, setConfig] = useState<any>(null);
 
+  const [selectedTab, setSelectedTab] =
+    useState<TestingTab>("individual");
+
   async function loadData() {
     try {
-      const [healthResult, configResult] = await Promise.all([
-        getSpeechHealth(),
-        getSpeechConfig(),
-      ]);
+      const [healthResult, configResult] =
+        await Promise.all([
+          getSpeechHealth(),
+          getSpeechConfig(),
+        ]);
 
       setHealth(healthResult.data);
       setConfig(configResult.data);
+
     } catch (error) {
       console.error(error);
     }
@@ -60,36 +67,58 @@ export default function TestingPage() {
         </h1>
 
         <p className="mt-2 text-muted-foreground">
-          Validate, test and troubleshoot the AI services.
+          Validate, test and troubleshoot the AI platform.
         </p>
 
       </div>
 
-      {/* Speech Engine */}
+      {/* Tabs */}
 
-      <SpeechEngineCard
-        status={health.status}
-        device={health.device}
-        modelLoaded={health.model_loaded}
-        model={config.model}
-        computeType={config.compute_type}
-        beamSize={config.beam_size}
-        temperature={config.temperature}
-        vadEnabled={config.vad_enabled}
-        onLoadModel={handleLoadModel}
-      />
+      <div className="flex gap-3">
 
-      {/* Audio Upload */}
+        <button
+          onClick={() =>
+            setSelectedTab("individual")
+          }
+          className={`rounded-lg px-5 py-2 font-medium transition ${
+            selectedTab === "individual"
+              ? "bg-violet-600 text-white"
+              : "border bg-white hover:bg-slate-50"
+          }`}
+        >
+          Individual Services
+        </button>
 
-      <AudioTestCard />
+        <button
+          onClick={() =>
+            setSelectedTab("pipeline")
+          }
+          className={`rounded-lg px-5 py-2 font-medium transition ${
+            selectedTab === "pipeline"
+              ? "bg-violet-600 text-white"
+              : "border bg-white hover:bg-slate-50"
+          }`}
+        >
+          End-to-End Pipeline
+        </button>
 
-      {/* Live Microphone */}
+      </div>
 
-      <LiveMicrophoneCard />
+      {/* Content */}
 
-      {/* Translation */}
+      {selectedTab === "individual" ? (
 
-      <TranslationTestCard />
+        <IndividualTesting
+          health={health}
+          config={config}
+          onLoadModel={handleLoadModel}
+        />
+
+      ) : (
+
+        <PipelineTesting />
+
+      )}
 
     </div>
   );
