@@ -82,7 +82,8 @@ def metrics():
 def translate(request: TranslateRequest):
 
     languages = ", ".join(
-        lang["code"] for lang in request.target_languages
+        lang["code"]
+        for lang in request.target_languages
     )
 
     logs.add(
@@ -92,7 +93,7 @@ def translate(request: TranslateRequest):
 
     try:
 
-        translations = translate_batch(
+        result = translate_batch(
             request.text,
             request.source_language,
             request.target_languages,
@@ -105,7 +106,10 @@ def translate(request: TranslateRequest):
 
         return {
             "success": True,
-            "translations": translations,
+            "data": {
+                "translations": result["translations"],
+                "processing_ms": result["processing_ms"],
+            },
         }
 
     except Exception as ex:

@@ -10,18 +10,21 @@ The platform captures live speech, transcribes it using AI, translates it into m
 
 # 🚀 Latest Release
 
-## v0.6.1 – Unified AI Logs
+## v0.6.2 – AI Services Foundation
 
-LiveTranslate v0.6.1 introduces the first complete observability layer for the AI platform.
+LiveTranslate v0.6.2 expands the AI platform by introducing the third core AI service: Text-to-Speech.
 
-The AI Console now provides centralized runtime logging across multiple AI services, allowing administrators to monitor, troubleshoot and validate the platform from a single interface.
+With Speech, Translation and TTS now following the same service-oriented architecture, the platform establishes the complete AI foundation required for the future conference runtime.
 
-Current supported services:
+This release also begins the migration of the AI Testing module from individual service validation toward complete end-to-end pipeline testing.
+
+Current AI services:
 
 - 🎙 Speech Service
 - 🌍 Translation Service
+- 🔊 Text-to-Speech Service (Foundation)
 
-This release standardizes the management interface used by AI services and establishes the foundation for future runtime monitoring, diagnostics and conference operations.
+This version focuses on architecture rather than conference features, ensuring every AI capability follows a consistent design before the complete conference pipeline is implemented.
 
 ---
 
@@ -29,6 +32,7 @@ This release standardizes the management interface used by AI services and estab
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
 - 🌍 Real-time AI Translation (Qwen3 via Ollama)
+- 🔊 Text-to-Speech Service Foundation
 - 📊 AI Monitoring Dashboard
 - 🎛 AI Control Center
 - 🧪 AI Testing Console
@@ -39,13 +43,10 @@ This release standardizes the management interface used by AI services and estab
 - 🔒 Privacy-first deployment
 - 🐳 Docker support
 - 👥 Conference session management
-- 🔊 Local Text-to-Speech (planned)
-
 ---
 
 # 🏗 Architecture
 
-```text
                 Browser
                     │
                     ▼
@@ -54,18 +55,18 @@ This release standardizes the management interface used by AI services and estab
                     ▼
              Next.js API Layer
                     │
-        ┌───────────┴───────────┐
-        ▼                       ▼
-  Speech Service         Translation Service
- (FastAPI)                  (FastAPI)
-        │                       │
-        ▼                       ▼
- Faster Whisper             Ollama (Qwen3)
-        │                       │
-        └───────────┬───────────┘
+      ┌─────────────┼─────────────┐
+      ▼             ▼             ▼
+ Speech        Translation        TTS
+ Service         Service        Service
+(FastAPI)      (FastAPI)      (FastAPI)
+      │             │             │
+      ▼             ▼             ▼
+Faster Whisper     Ollama      Kokoro-82M
+      │             │             │
+      └─────────────┴─────────────┘
                     ▼
                NVIDIA GPU
-```
 
 ---
 
@@ -109,7 +110,7 @@ LiveTranslate/
 
 # 🚀 Current Status
 
-**Current Version:** **v0.6.1 – Unified AI Logs**
+**Current Version:** **v0.6.2 – AI Services Foundation**
 
 ---
 
@@ -153,6 +154,18 @@ LiveTranslate/
 - ✅ Performance metrics
 - ✅ Runtime logging
 
+### Text-to-Speech Service
+
+- ✅ Dedicated TTS Service
+- ✅ FastAPI architecture
+- ✅ Unified REST API
+- ✅ Health monitoring
+- ✅ Configuration monitoring
+- ✅ Runtime metrics
+- ✅ Runtime logging
+- 🚧 Kokoro-82M integration
+
+
 ---
 
 ### AI Console
@@ -174,9 +187,13 @@ LiveTranslate/
 
 #### ✅ Testing
 
-- Speech Engine testing
-- Audio upload testing
-- Live microphone testing
+- Speech Service testing
+- Translation Service testing
+- AI Testing workspace
+- Upload Audio testing
+- Live Microphone testing
+- 🚧 End-to-End Pipeline testing
+- 🚧 Text-to-Speech testing
 
 #### ✅ Logs
 
@@ -190,16 +207,17 @@ LiveTranslate/
 
 ---
 
-## 🚧 Next Release
+## 🚧 Current Development
 
-### v0.6.2 – Conference Runtime Foundation
+### v0.6.2 – AI Services Foundation
 
-- Session Manager
-- Audience Manager
-- Language Manager
-- Broadcast Hub
-- Listener Registry
-- Runtime event architecture
+Current work:
+
+- Kokoro-82M integration
+- TTS Testing Console
+- End-to-End AI Pipeline
+- Pipeline benchmarking
+- Pipeline latency metrics
 
 ---
 
@@ -221,12 +239,12 @@ LiveTranslate/
 
 ### v0.6.2
 
-Conference Runtime Foundation
+AI Services Foundation
 
-- Session Manager
-- Audience Manager
-- Language Manager
-- Broadcast Hub
+- TTS Service
+- Kokoro Integration
+- TTS Testing
+- End-to-End Pipeline
 
 ---
 
@@ -234,15 +252,37 @@ Conference Runtime Foundation
 
 ### v0.6.3
 
-Live Runtime Dashboard
+Conference Runtime Foundation
+
+- Session Manager
+- Audience Manager
+- Broadcast Hub
+- Listener Registry
+- Language Manager
 
 ### v0.6.4
 
 AI Pipeline Testing
 
+- Speech Validation
+- Translation Validation
+- TTS Validation
+- End-to-End Pipeline
+- Benchmarking
+- JSON Inspection
+- Performance Reports
+
 ### v0.6.5
 
 GPU & Runtime Monitoring
+
+- GPU
+- CUDA
+- VRAM
+- CPU
+- RAM
+- Queue Size
+- Service Uptime
 
 ### v0.7
 
@@ -259,10 +299,21 @@ Windows Installer
 ### v1.0
 
 Production Release
-
 ---
 
 # 🛠 Technology Stack
+
+# 🐍 Python Runtime
+
+Each AI service owns its own isolated Python environment.
+
+| Service | Python Version |
+|----------|----------------|
+| Speech Service | 3.14 |
+| Translation Service | 3.14 |
+| TTS Service | 3.12 |
+
+This separation allows each AI engine to use the Python version that provides the best compatibility with its dependencies while maintaining a unified platform architecture.
 
 ## Frontend
 
@@ -296,15 +347,17 @@ LiveTranslate is being built as a professional, privacy-focused multilingual con
 
 Current conference pipeline:
 
-```text
 Speaker
     ↓
 Speech Service
     ↓
-Translation Service
+Original Transcript
+    ↓
+Translation Manager
+    ↓
+Text-to-Speech Service
     ↓
 Listener Devices
-```
 
 The platform follows four core principles:
 
@@ -323,9 +376,9 @@ Each AI capability is implemented as an independent service behind a centralized
 
 Current AI services:
 
-- Speech Service
-- Translation Service
-- Text-to-Speech Service (planned)
+- Speech Service (Faster Whisper)
+- Translation Service (Qwen3 / Ollama)
+- Text-to-Speech Service (Kokoro-82M)
 
 The AI Console is organized into independent operational modules:
 

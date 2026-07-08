@@ -83,10 +83,16 @@ Text:
     )
 
     try:
-        return json.loads(content)
+
+        translations = json.loads(content)
 
     except Exception:
 
         print(content)
 
-        return {}
+        translations = {}
+
+    return {
+        "translations": translations,
+        "processing_ms": processing_ms,
+    }

@@ -43,7 +43,11 @@ export interface TranslationRequest {
 
 export interface TranslationResponse {
   success: boolean;
-  translations: Record<string, string>;
+
+  data: {
+    translations: Record<string, string>;
+    processing_ms: number;
+  };
 }
 
 /* --------------------------------------------------------

@@ -18,7 +18,9 @@ const LANGUAGES = [
 ];
 
 export default function TranslationTestCard() {
-  const [text, setText] = useState("");
+
+  const [text, setText] =
+    useState("");
 
   const [sourceLanguage, setSourceLanguage] =
     useState("en");
@@ -36,12 +38,19 @@ export default function TranslationTestCard() {
   const [translations, setTranslations] =
     useState<Record<string, string>>({});
 
+  const [processingTime, setProcessingTime] =
+    useState<number | null>(null);
+
   function toggleLanguage(code: string) {
+
     setSelectedLanguages((current) =>
       current.includes(code)
-        ? current.filter((item) => item !== code)
+        ? current.filter(
+            (item) => item !== code
+          )
         : [...current, code]
     );
+
   }
 
   async function handleTranslate() {
@@ -52,21 +61,39 @@ export default function TranslationTestCard() {
 
     setLoading(true);
 
+    setTranslations({});
+    setProcessingTime(null);
+
     try {
 
       const response = await translate({
+
         text,
+
         source_language: sourceLanguage,
-        target_languages: selectedLanguages.map((code) => ({
-          code,
-          name:
-            LANGUAGES.find(
-              (language) => language.code === code
-            )?.name ?? code,
-        })),
+
+        target_languages:
+          selectedLanguages.map((code) => ({
+
+            code,
+
+            name:
+              LANGUAGES.find(
+                (language) =>
+                  language.code === code
+              )?.name ?? code,
+
+          })),
+
       });
 
-      setTranslations(response.translations);
+      setTranslations(
+        response.data.translations
+      );
+
+      setProcessingTime(
+        response.data.processing_ms
+      );
 
     } catch (error) {
 
@@ -79,6 +106,7 @@ export default function TranslationTestCard() {
       setLoading(false);
 
     }
+
   }
 
   return (
@@ -128,7 +156,9 @@ export default function TranslationTestCard() {
         <select
           value={sourceLanguage}
           onChange={(e) =>
-            setSourceLanguage(e.target.value)
+            setSourceLanguage(
+              e.target.value
+            )
           }
           className="rounded-lg border px-3 py-2"
         >
@@ -161,7 +191,8 @@ export default function TranslationTestCard() {
           {LANGUAGES
             .filter(
               (language) =>
-                language.code !== sourceLanguage
+                language.code !==
+                sourceLanguage
             )
             .map((language) => (
 
@@ -176,11 +207,15 @@ export default function TranslationTestCard() {
                     language.code
                   )}
                   onChange={() =>
-                    toggleLanguage(language.code)
+                    toggleLanguage(
+                      language.code
+                    )
                   }
                 />
 
-                <span>{language.name}</span>
+                <span>
+                  {language.name}
+                </span>
 
               </label>
 
@@ -214,14 +249,33 @@ export default function TranslationTestCard() {
             Translation Results
           </h3>
 
+          {processingTime !== null && (
+
+            <div className="mb-6 rounded-lg border bg-slate-50 p-4">
+
+              <div className="text-sm font-medium">
+                Processing Time
+              </div>
+
+              <div className="mt-1 text-2xl font-bold text-violet-700">
+                {processingTime} ms
+              </div>
+
+            </div>
+
+          )}
+
           <div className="space-y-4">
 
-            {Object.entries(translations).map(
+            {Object.entries(
+              translations
+            ).map(
               ([code, translation]) => {
 
                 const language =
                   LANGUAGES.find(
-                    (item) => item.code === code
+                    (item) =>
+                      item.code === code
                   );
 
                 return (
@@ -233,7 +287,8 @@ export default function TranslationTestCard() {
 
                     <div className="mb-2 font-semibold text-violet-700">
 
-                      {language?.name ?? code}
+                      {language?.name ??
+                        code}
 
                     </div>
 
