@@ -81,9 +81,11 @@ def metrics():
 @router.post("/translate")
 def translate(request: TranslateRequest):
 
+    # target_languages is now:
+    # ["es", "fr", "de"]
+
     languages = ", ".join(
-        lang["code"]
-        for lang in request.target_languages
+        request.target_languages
     )
 
     logs.add(
@@ -94,9 +96,13 @@ def translate(request: TranslateRequest):
     try:
 
         result = translate_batch(
-            request.text,
-            request.source_language,
-            request.target_languages,
+
+            text=request.text,
+
+            source_language=request.source_language,
+
+            target_languages=request.target_languages,
+
         )
 
         logs.add(

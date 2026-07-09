@@ -116,12 +116,21 @@ def speak_text(request: SpeakRequest):
     add(
         "TTS",
         "INFO",
-        f"Synthesis requested ({request.language}).",
+        (
+            f"Synthesis requested "
+            f"(language={request.language}, "
+            f"provider={request.provider}, "
+            f"model={request.model}, "
+            f"voice={request.voice})."
+        ),
     )
 
     result = speak(
-        request.text,
-        request.language,
+        text=request.text,
+        language=request.language,
+        provider=request.provider,
+        model=request.model,
+        voice=request.voice,
     )
 
     add(

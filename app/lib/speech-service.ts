@@ -37,19 +37,42 @@ export interface SpeechMetrics {
 }
 
 /* --------------------------------------------------------
+ * Transcription
+ * ------------------------------------------------------ */
+
+export interface SpeechTranscriptionRequest {
+
+  /**
+   * Audio file
+   */
+  file: File;
+
+  /**
+   * Runtime language
+   */
+  language: string;
+
+}
+
+/* --------------------------------------------------------
  * Health
  * ------------------------------------------------------ */
 
 export async function getSpeechHealth(): Promise<SpeechHealth> {
-  const response = await fetch(`${SPEECH_API}/health`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${SPEECH_API}/health`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
     throw new Error("Speech Engine unavailable.");
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -57,15 +80,22 @@ export async function getSpeechHealth(): Promise<SpeechHealth> {
  * ------------------------------------------------------ */
 
 export async function getSpeechConfig(): Promise<SpeechConfig> {
-  const response = await fetch(`${SPEECH_API}/config`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${SPEECH_API}/config`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve Speech Engine configuration.");
+    throw new Error(
+      "Unable to retrieve Speech Engine configuration."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -73,52 +103,81 @@ export async function getSpeechConfig(): Promise<SpeechConfig> {
  * ------------------------------------------------------ */
 
 export async function getSpeechMetrics(): Promise<SpeechMetrics> {
-  const response = await fetch(`${SPEECH_API}/metrics`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${SPEECH_API}/metrics`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve Speech Engine metrics.");
+    throw new Error(
+      "Unable to retrieve Speech Engine metrics."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
  * Load Model
- * (Reserved for AI Control Center)
  * ------------------------------------------------------ */
 
 export async function loadSpeechModel() {
-  const response = await fetch(`${SPEECH_API}/load`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${SPEECH_API}/load`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Unable to load Whisper model.");
+    throw new Error(
+      "Unable to load Whisper model."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
  * Audio Transcription
  * ------------------------------------------------------ */
 
-export async function transcribeAudio(file: File) {
+export async function transcribeAudio(
+  request: SpeechTranscriptionRequest
+) {
+
   const formData = new FormData();
 
-  formData.append("audio", file);
-  formData.append("language", "pt");
+  formData.append(
+    "audio",
+    request.file
+  );
 
-  const response = await fetch(`${SPEECH_API}/transcribe`, {
-    method: "POST",
-    body: formData,
-  });
+  formData.append(
+    "language",
+    request.language
+  );
+
+  const response = await fetch(
+    `${SPEECH_API}/transcribe`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Transcription failed.");
+    throw new Error(
+      "Transcription failed."
+    );
   }
 
   return response.json();
+
 }

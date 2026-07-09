@@ -6,21 +6,14 @@ import {
   translate,
 } from "@/lib/translation-service";
 
-const LANGUAGES = [
-  { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "it", name: "Italian" },
-  { code: "nl", name: "Dutch" },
-  { code: "pt-BR", name: "Portuguese (Brazil)" },
-  { code: "pt-PT", name: "Portuguese (Portugal)" },
-];
+import {
+  LANGUAGES,
+  getLanguageName,
+} from "@/app/runtime/language-registry";
 
 export default function TranslationTestCard() {
 
-  const [text, setText] =
-    useState("");
+  const [text, setText] = useState("");
 
   const [sourceLanguage, setSourceLanguage] =
     useState("en");
@@ -38,17 +31,18 @@ export default function TranslationTestCard() {
   const [translations, setTranslations] =
     useState<Record<string, string>>({});
 
-  const [processingTime, setProcessingTime] =
-    useState<number | null>(null);
-
   function toggleLanguage(code: string) {
 
     setSelectedLanguages((current) =>
+
       current.includes(code)
+
         ? current.filter(
             (item) => item !== code
           )
+
         : [...current, code]
+
     );
 
   }
@@ -61,9 +55,6 @@ export default function TranslationTestCard() {
 
     setLoading(true);
 
-    setTranslations({});
-    setProcessingTime(null);
-
     try {
 
       const response = await translate({
@@ -72,27 +63,12 @@ export default function TranslationTestCard() {
 
         source_language: sourceLanguage,
 
-        target_languages:
-          selectedLanguages.map((code) => ({
-
-            code,
-
-            name:
-              LANGUAGES.find(
-                (language) =>
-                  language.code === code
-              )?.name ?? code,
-
-          })),
+        target_languages: selectedLanguages,
 
       });
 
       setTranslations(
         response.data.translations
-      );
-
-      setProcessingTime(
-        response.data.processing_ms
       );
 
     } catch (error) {
@@ -112,6 +88,8 @@ export default function TranslationTestCard() {
   return (
 
     <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+      {/* Header */}
 
       <div className="mb-6">
 
@@ -169,7 +147,9 @@ export default function TranslationTestCard() {
               key={language.code}
               value={language.code}
             >
+
               {language.name}
+
             </option>
 
           ))}
@@ -189,11 +169,12 @@ export default function TranslationTestCard() {
         <div className="grid grid-cols-2 gap-3">
 
           {LANGUAGES
+
             .filter(
               (language) =>
-                language.code !==
-                sourceLanguage
+                language.code !== sourceLanguage
             )
+
             .map((language) => (
 
               <label
@@ -214,7 +195,9 @@ export default function TranslationTestCard() {
                 />
 
                 <span>
+
                   {language.name}
+
                 </span>
 
               </label>
@@ -225,16 +208,22 @@ export default function TranslationTestCard() {
 
       </div>
 
-      {/* Button */}
+      {/* Translate Button */}
 
       <button
+
         onClick={handleTranslate}
+
         disabled={loading}
+
         className="rounded-lg bg-violet-600 px-6 py-3 font-medium text-white transition hover:bg-violet-700 disabled:opacity-50"
+
       >
 
         {loading
+
           ? "Translating..."
+
           : "Translate"}
 
       </button>
@@ -249,60 +238,36 @@ export default function TranslationTestCard() {
             Translation Results
           </h3>
 
-          {processingTime !== null && (
-
-            <div className="mb-6 rounded-lg border bg-slate-50 p-4">
-
-              <div className="text-sm font-medium">
-                Processing Time
-              </div>
-
-              <div className="mt-1 text-2xl font-bold text-violet-700">
-                {processingTime} ms
-              </div>
-
-            </div>
-
-          )}
-
           <div className="space-y-4">
 
-            {Object.entries(
-              translations
-            ).map(
-              ([code, translation]) => {
+            {Object.entries(translations).map(
 
-                const language =
-                  LANGUAGES.find(
-                    (item) =>
-                      item.code === code
-                  );
+              ([code, translation]) => (
 
-                return (
+                <div
 
-                  <div
-                    key={code}
-                    className="rounded-lg border bg-slate-50 p-4"
-                  >
+                  key={code}
 
-                    <div className="mb-2 font-semibold text-violet-700">
+                  className="rounded-lg border bg-slate-50 p-4"
 
-                      {language?.name ??
-                        code}
+                >
 
-                    </div>
+                  <div className="mb-2 font-semibold text-violet-700">
 
-                    <div className="text-slate-700">
-
-                      {translation}
-
-                    </div>
+                    {getLanguageName(code)}
 
                   </div>
 
-                );
+                  <div className="text-slate-700">
 
-              }
+                    {translation}
+
+                  </div>
+
+                </div>
+
+              )
+
             )}
 
           </div>

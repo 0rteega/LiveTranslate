@@ -31,17 +31,50 @@ export interface TTSMetrics {
   };
 }
 
+/* --------------------------------------------------------
+ * Speak
+ * ------------------------------------------------------ */
+
 export interface TTSSpeakRequest {
+
+  /**
+   * Text to synthesize
+   */
   text: string;
+
+  /**
+   * Target language
+   */
   language: string;
+
+  /**
+   * Runtime-selected provider
+   */
+  provider: string;
+
+  /**
+   * Runtime-selected model
+   */
+  model: string;
+
+  /**
+   * Runtime-selected voice
+   */
+  voice: string;
+
 }
 
 export interface TTSSpeakResponse {
   success: boolean;
+
   data: {
+
     audio_url: string;
+
     processing_ms: number;
+
     language: string;
+
   };
 }
 
@@ -50,15 +83,22 @@ export interface TTSSpeakResponse {
  * ------------------------------------------------------ */
 
 export async function getTTSHealth(): Promise<TTSHealth> {
-  const response = await fetch(`${TTS_API}/health`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${TTS_API}/health`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("TTS Service unavailable.");
+    throw new Error(
+      "TTS Service unavailable."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -66,15 +106,22 @@ export async function getTTSHealth(): Promise<TTSHealth> {
  * ------------------------------------------------------ */
 
 export async function getTTSConfig(): Promise<TTSConfig> {
-  const response = await fetch(`${TTS_API}/config`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${TTS_API}/config`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve TTS configuration.");
+    throw new Error(
+      "Unable to retrieve TTS configuration."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -82,15 +129,22 @@ export async function getTTSConfig(): Promise<TTSConfig> {
  * ------------------------------------------------------ */
 
 export async function getTTSMetrics(): Promise<TTSMetrics> {
-  const response = await fetch(`${TTS_API}/metrics`, {
-    cache: "no-store",
-  });
+
+  const response = await fetch(
+    `${TTS_API}/metrics`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Unable to retrieve TTS metrics.");
+    throw new Error(
+      "Unable to retrieve TTS metrics."
+    );
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -101,17 +155,25 @@ export async function speak(
   request: TTSSpeakRequest
 ): Promise<TTSSpeakResponse> {
 
-  const response = await fetch(`${TTS_API}/speak`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
-  });
+  const response = await fetch(
+    `${TTS_API}/speak`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify(request),
+    }
+  );
 
   if (!response.ok) {
-    throw new Error("Speech synthesis failed.");
+    throw new Error(
+      "Speech synthesis failed."
+    );
   }
 
   return response.json();
+
 }

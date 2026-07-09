@@ -3,6 +3,157 @@
 All notable changes to this project will be documented in this file.
 
 ---
+
+# v0.6.3 — Runtime Architecture & Kokoro TTS
+
+Release Date: July 2026
+
+## Added
+
+### Runtime
+
+- Translation Runtime
+- TTS Runtime
+- Runtime-based provider selection
+- Runtime-based model selection
+- Runtime-based voice selection
+- Centralized Runtime language registry
+
+### Translation
+
+- Runtime abstraction for Translation providers
+- Unified Translation request model
+- Standardized Translation API
+- Runtime-managed language selection
+
+### Text-to-Speech
+
+- Kokoro-82M integration
+- Runtime-managed provider dispatch
+- Runtime-managed model selection
+- Runtime-managed voice selection
+- Reusable Kokoro Provider
+- Provider dispatch architecture
+- Generated audio endpoint
+- Browser audio playback
+- Configurable audio storage
+- Language mapping between Runtime and Kokoro
+
+### Languages
+
+Added native support for:
+
+- Japanese
+- Chinese
+
+Added required language dependencies for:
+
+- Misaki
+- UniDic
+
+### Testing
+
+- Runtime integration for Translation testing
+- Runtime integration for TTS testing
+- Shared Runtime language registry across testing modules
+
+---
+
+## Changed
+
+### Architecture
+
+- Translation Service now executes Runtime requests instead of frontend-defined requests.
+- TTS Service now executes Runtime requests instead of frontend-defined requests.
+- Runtime is now responsible for:
+  - Provider selection
+  - Model selection
+  - Voice selection
+  - Language normalization
+- AI Services are now provider implementations instead of orchestration layers.
+
+### Frontend
+
+- Removed provider-specific logic from Translation testing.
+- Removed provider-specific logic from TTS testing.
+- Translation and TTS testing now use the Runtime abstraction.
+- Unified language selection across Speech, Translation and TTS.
+
+### Languages
+
+Simplified Portuguese support.
+
+Removed:
+
+- Portuguese (Brazil)
+- Portuguese (Portugal)
+
+Replaced with:
+
+- Portuguese
+
+Temporarily disabled:
+
+- Korean
+
+Temporary voice fallback:
+
+- Dutch → English voice
+- German → English voice
+
+---
+
+## Removed
+
+- Duplicate Portuguese language definitions.
+- Frontend-managed provider selection.
+- Frontend-managed model selection.
+- Frontend-managed voice selection.
+- Legacy Translation request flow.
+- Legacy TTS request flow.
+
+---
+
+## Performance
+
+- Reduced duplicated Runtime configuration across AI services.
+- Improved maintainability through Runtime abstractions.
+- Standardized provider dispatch architecture.
+- Simplified language management through a centralized Runtime registry.
+
+---
+
+## Architecture
+
+Introduced Runtime-first AI architecture.
+
+```text
+Frontend
+    ↓
+Conference Runtime
+    ├── Speech Runtime
+    ├── Translation Runtime
+    └── TTS Runtime
+    ↓
+AI Services
+    ├── Faster Whisper
+    ├── Ollama
+    └── Kokoro
+```
+
+The Runtime is now responsible for AI orchestration while individual AI Services focus exclusively on executing requests.
+
+---
+
+## Notes
+
+This release marks an important architectural milestone for LiveTranslate.
+
+Translation and Text-to-Speech now follow the same Runtime-driven architecture already established for Speech, creating a unified orchestration layer across all AI services.
+
+The introduction of Runtime provider selection, centralized language management, and Kokoro multilingual speech synthesis prepares the platform for the upcoming end-to-end Conference Runtime pipeline and future support for additional AI providers without requiring frontend changes.
+---
+
 # v0.6.1 — Unified AI Logs
 
 Release Date: July 2026

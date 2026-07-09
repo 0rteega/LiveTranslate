@@ -32,22 +32,44 @@ export interface TranslationMetrics {
   };
 }
 
+/* --------------------------------------------------------
+ * Translation
+ * ------------------------------------------------------ */
+
 export interface TranslationRequest {
+
+  /**
+   * Original text
+   */
   text: string;
+
+  /**
+   * Runtime source language
+   */
   source_language: string;
-  target_languages: {
-    code: string;
-    name: string;
-  }[];
+
+  /**
+   * Runtime target languages
+   *
+   * Example:
+   * ["es", "fr", "de"]
+   */
+  target_languages: string[];
+
 }
 
 export interface TranslationResponse {
+
   success: boolean;
 
   data: {
+
     translations: Record<string, string>;
+
     processing_ms: number;
+
   };
+
 }
 
 /* --------------------------------------------------------
@@ -56,15 +78,19 @@ export interface TranslationResponse {
 
 export async function getTranslationHealth(): Promise<TranslationHealth> {
 
-  const response = await fetch(`${TRANSLATION_API}/health`, {
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${TRANSLATION_API}/health`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
     throw new Error("Translation Engine unavailable.");
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -73,9 +99,12 @@ export async function getTranslationHealth(): Promise<TranslationHealth> {
 
 export async function getTranslationConfig(): Promise<TranslationConfig> {
 
-  const response = await fetch(`${TRANSLATION_API}/config`, {
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${TRANSLATION_API}/config`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -84,6 +113,7 @@ export async function getTranslationConfig(): Promise<TranslationConfig> {
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -92,9 +122,12 @@ export async function getTranslationConfig(): Promise<TranslationConfig> {
 
 export async function getTranslationMetrics(): Promise<TranslationMetrics> {
 
-  const response = await fetch(`${TRANSLATION_API}/metrics`, {
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${TRANSLATION_API}/metrics`,
+    {
+      cache: "no-store",
+    }
+  );
 
   if (!response.ok) {
     throw new Error(
@@ -103,6 +136,7 @@ export async function getTranslationMetrics(): Promise<TranslationMetrics> {
   }
 
   return response.json();
+
 }
 
 /* --------------------------------------------------------
@@ -117,16 +151,21 @@ export async function translate(
     `${TRANSLATION_API}/translate`,
     {
       method: "POST",
+
       headers: {
         "Content-Type": "application/json",
       },
+
       body: JSON.stringify(request),
     }
   );
 
   if (!response.ok) {
-    throw new Error("Translation request failed.");
+    throw new Error(
+      "Translation request failed."
+    );
   }
 
   return response.json();
+
 }

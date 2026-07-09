@@ -13,7 +13,7 @@ from metrics import record
 def translate_batch(
     text: str,
     source_language: str,
-    target_languages: list[dict],
+    target_languages: list[str],
 ):
 
     start = time.perf_counter()
@@ -41,20 +41,22 @@ Rules:
 - Preserve names.
 - Preserve brands.
 - Preserve technical terms.
-- Keep translations short, natural and suitable for conferences.
+- Keep translations short and natural.
+- Use the ISO language codes as the JSON property names.
 """,
                 },
                 {
                     "role": "user",
                     "content": f"""
-Translate this text from {source_language}
+Translate this text.
 
-Target languages:
+Source language:
 
-{chr(10).join(
-    f"{lang['code']} ({lang['name']})"
-    for lang in target_languages
-)}
+{source_language}
+
+Target languages (ISO codes):
+
+{chr(10).join(target_languages)}
 
 Text:
 

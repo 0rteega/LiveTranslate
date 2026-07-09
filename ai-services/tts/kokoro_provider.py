@@ -1,75 +1,156 @@
-from fileinput import filename
-import time
 import uuid
-from pathlib import Path
 
 import soundfile as sf
+
 from kokoro import KPipeline
 
+from config import (
+    GENERATED_FOLDER,
+    PUBLIC_URL,
+)
 
 # --------------------------------------------------
-# Global Pipeline
+# Kokoro language mapping
+#
+# Runtime language -> Kokoro language
 # --------------------------------------------------
 
-_pipeline = None
+KOKORO_LANGUAGE_CODES = {
+
+    # English
+    "en": "a",
+
+    # Spanish
+    "es": "e",
+
+    # French
+    "fr": "f",
+
+    # Hindi
+    "hi": "h",
+
+    # Italian
+    "it": "i",
+
+    # Japanese
+    "ja": "j",
+
+  # Korean
+  # Temporary until native Korean support
+  #  "ko": "j",
+
+    # Portuguese
+    "pt": "p",
+
+    # Chinese
+    "zh": "z",
+
+    # Dutch
+    # Temporary
+    "nl": "a",
+
+    # German
+    # Temporary
+    "de": "a",
+
+}
+
+# --------------------------------------------------
+# Cached pipelines
+# --------------------------------------------------
+
+_PIPELINES = {}
 
 
-def get_pipeline():
+def get_pipeline(language: str):
+    """
+    Returns a cached Kokoro pipeline
+    for the requested Runtime language.
+    """
 
-    global _pipeline
+    if language not in KOKORO_LANGUAGE_CODES:
 
-    if _pipeline is None:
+        raise ValueError(
+            f"Unsupported language '{language}' "
+            "for Kokoro."
+        )
 
-        print("Loading Kokoro pipeline...")
+    kokoro_language = KOKORO_LANGUAGE_CODES[language]
 
-        _pipeline = KPipeline(lang_code="a")
+    if kokoro_language not in _PIPELINES:
 
-        print("Kokoro ready.")
+        _PIPELINES[kokoro_language] = KPipeline(
+            lang_code=kokoro_language
+        )
 
-    return _pipeline
+    return _PIPELINES[kokoro_language]
 
 
 # --------------------------------------------------
-# Speech Synthesis
+# Speech synthesis
 # --------------------------------------------------
 
 def synthesize(
     text: str,
     language: str,
+    model: str,
+    voice: str,
 ):
+    """
+    Executes speech synthesis using Kokoro.
 
-    pipeline = get_pipeline()
+    The Runtime already selected:
 
-    start = time.perf_counter()
+    - provider
+    - model
+    - voice
 
-    output_dir = Path("generated")
+    This provider is responsible only
+    for executing the request.
+    """
 
-    output_dir.mkdir(exist_ok=True)
-
-    filename = f"{uuid.uuid4()}.wav"
-
-    output_file = output_dir / filename
+    pipeline = get_pipeline(language)
 
     generator = pipeline(
         text,
-        voice="af_heart",
+        voice=voice,
     )
 
-    for _, _, audio in generator:
+    audio = None
 
-        sf.write(
-            output_file,
-            audio,
-            24000,
+    for _, _, samples in generator:
+
+        audio = samples
+        break
+
+    if audio is None:
+
+        raise RuntimeError(
+            "Kokoro did not generate audio."
         )
 
-    elapsed = round(
-        (time.perf_counter() - start) * 1000,
-        2,
+    filename = f"{uuid.uuid4()}.wav"
+
+    filepath = GENERATED_FOLDER / filename
+
+    sf.write(
+        filepath,
+        audio,
+        24000,
     )
 
     return {
-    "audio_url": f"http://localhost:8002/generated/{filename}",
-    "processing_ms": elapsed,
-    "language": language,
-}
+
+        "audio_url": (
+            f"{PUBLIC_URL}/generated/{filename}"
+        ),
+
+        "language": language,
+
+        "provider": "kokoro",
+
+        "model": model,
+
+        "voice": voice,
+
+    }
