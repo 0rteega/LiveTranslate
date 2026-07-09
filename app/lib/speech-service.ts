@@ -48,9 +48,12 @@ export interface SpeechTranscriptionRequest {
   file: File;
 
   /**
-   * Runtime language
+   * Runtime language.
+   *
+   * Undefined means:
+   * Let Whisper detect automatically.
    */
-  language: string;
+  language?: string;
 
 }
 
@@ -159,10 +162,14 @@ export async function transcribeAudio(
     request.file
   );
 
-  formData.append(
-    "language",
-    request.language
-  );
+  if (request.language) {
+
+    formData.append(
+      "language",
+      request.language
+    );
+
+  }
 
   const response = await fetch(
     `${SPEECH_API}/transcribe`,
@@ -173,9 +180,11 @@ export async function transcribeAudio(
   );
 
   if (!response.ok) {
+
     throw new Error(
       "Transcription failed."
     );
+
   }
 
   return response.json();

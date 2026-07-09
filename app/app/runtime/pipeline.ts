@@ -8,23 +8,19 @@ import {
 
 import {
   synthesize,
+  RuntimeTTSResult,
 } from "./tts-runtime";
+
+/* -------------------------------------------------------------------------- */
+/* Types                                                                      */
+/* -------------------------------------------------------------------------- */
 
 export interface PipelineRequest {
 
-  /**
-   * Audio to process.
-   */
   audio: File;
 
-  /**
-   * Preferred source language.
-   */
   sourceLanguage: string;
 
-  /**
-   * Runtime language codes.
-   */
   targetLanguages: string[];
 
 }
@@ -43,32 +39,21 @@ export interface PipelineMetrics {
 
 export interface PipelineResult {
 
-  /**
-   * Original transcript.
-   */
   transcript: string;
 
-  /**
-   * Language detected by Whisper.
-   */
   detectedLanguage: string;
 
-  /**
-   * Translation results.
-   */
   translations: Record<string, string>;
 
-  /**
-   * Generated audio URLs.
-   */
-  audio: Record<string, string>;
+  audio: Record<string, RuntimeTTSResult>;
 
-  /**
-   * Runtime timings.
-   */
   metrics: PipelineMetrics;
 
 }
+
+/* -------------------------------------------------------------------------- */
+/* Runtime Pipeline                                                            */
+/* -------------------------------------------------------------------------- */
 
 export async function runPipeline(
   request: PipelineRequest
@@ -77,23 +62,23 @@ export async function runPipeline(
   const pipelineStart =
     performance.now();
 
-  /* -------------------------------- */
-  /* Speech                           */
-  /* -------------------------------- */
+  /* ---------------------------------------------------------------------- */
+  /* Speech                                                                  */
+  /* ---------------------------------------------------------------------- */
 
-  const speech = await transcribe({
+  const speech =
+    await transcribe({
 
-    audio:
-      request.audio,
+      audio: request.audio,
 
-    language:
-      request.sourceLanguage,
+      language:
+        request.sourceLanguage,
 
-  });
+    });
 
-  /* -------------------------------- */
-  /* Translation                      */
-  /* -------------------------------- */
+  /* ---------------------------------------------------------------------- */
+  /* Translation                                                              */
+  /* ---------------------------------------------------------------------- */
 
   const translation =
     await translateText({
@@ -109,40 +94,68 @@ export async function runPipeline(
 
     });
 
-  /* -------------------------------- */
-  /* TTS                              */
-  /* -------------------------------- */
+  /* ---------------------------------------------------------------------- */
+  /* TTS (Parallel)                                                           */
+  /* ---------------------------------------------------------------------- */
 
-  const audio:
-    Record<string, string> = {};
+  const ttsStart =
+    performance.now();
 
-  let totalTTS = 0;
+  const audioEntries =
+    await Promise.all(
 
-  for (const language of request.targetLanguages) {
+      Object.entries(
+        translation.translations
+      ).map(
 
-    const tts = await synthesize({
+        async ([language, text]) => {
 
-      language,
+          const result =
+            await synthesize({
 
-      text:
-        translation.translations[
-          language
-        ],
+              text,
 
-    });
+              language,
 
-    audio[language] =
-      tts.audio_url;
+            });
 
-    totalTTS +=
-      tts.processingMs;
+          return [
 
-  }
+            language,
+
+            result,
+
+          ] as const;
+
+        }
+
+      )
+
+    );
+
+  const audio =
+    Object.fromEntries(
+      audioEntries
+    );
+
+  const ttsMs =
+    Math.round(
+
+      performance.now() -
+      ttsStart
+
+    );
+
+  /* ---------------------------------------------------------------------- */
+  /* Final Result                                                             */
+  /* ---------------------------------------------------------------------- */
 
   const totalMs =
     Math.round(
+
       performance.now() -
       pipelineStart
+
     );
 
   return {
@@ -166,8 +179,7 @@ export async function runPipeline(
       translationMs:
         translation.processingMs,
 
-      ttsMs:
-        totalTTS,
+      ttsMs,
 
       totalMs,
 

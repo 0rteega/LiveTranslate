@@ -4,7 +4,7 @@
 
 LiveTranslate is a local-first platform designed to provide high-quality, low-latency translation for conferences, churches, corporate events, classrooms, and live presentations.
 
-The platform captures live speech, transcribes it using AI, translates it into multiple languages, synthesizes natural speech, and delivers multilingual audio to attendees in near real time while remaining fully under the organizer's control.
+The platform captures live speech, transcribes it using AI, translates it into multiple languages, synthesizes natural speech, and continuously delivers multilingual audio to attendees in near real time while remaining fully under the organizer's control.
 
 ---
 
@@ -30,7 +30,7 @@ Current Runtime:
 - 🌍 Translation Runtime
 - 🔊 TTS Runtime
 
-This architecture prepares the platform for the upcoming Conference Runtime and complete end-to-end AI pipeline.
+This architecture prepares the platform for the upcoming Conference Runtime and continuous multilingual streaming.
 
 ---
 
@@ -40,13 +40,13 @@ This architecture prepares the platform for the upcoming Conference Runtime and 
 - 🌍 AI Translation (Qwen3 via Ollama)
 - 🔊 Multilingual Text-to-Speech (Kokoro-82M)
 - ⚙ Runtime-driven AI orchestration
+- 🌐 Centralized Language Registry
 - 📊 AI Monitoring Dashboard
 - 🎛 AI Control Center
 - 🧪 AI Testing Console
 - 📜 Unified AI Logs
 - 📈 Live AI Performance Metrics
 - ❤️ Live AI Health Monitoring
-- 🌐 Centralized Language Registry
 - ⚡ Local-first architecture
 - 🔒 Privacy-first deployment
 - 🐳 Docker support
@@ -63,7 +63,7 @@ This architecture prepares the platform for the upcoming Conference Runtime and 
               Next.js Frontend
                      │
                      ▼
-               Conference Runtime
+             Conference Runtime
                      │
       ┌──────────────┼──────────────┐
       ▼              ▼              ▼
@@ -103,7 +103,10 @@ LiveTranslate/
 │   │   ├── speech-runtime.ts
 │   │   ├── translation-runtime.ts
 │   │   ├── tts-runtime.ts
-│   │   └── language-registry.ts
+│   │   ├── pipeline.ts
+│   │   ├── language-registry.ts
+│   │   ├── session-manager.ts
+│   │   └── listener-manager.ts
 │   │
 │   ├── hooks/
 │   ├── lib/
@@ -143,8 +146,8 @@ LiveTranslate/
 - ✅ Authentication
 - ✅ Operator Console
 - ✅ Modular AI Console
-- ✅ Shared AI Console layout
 - ✅ Runtime architecture
+- ✅ Shared AI Console layout
 - ✅ Centralized Language Registry
 - ✅ Docker configuration
 - ✅ Feature-oriented architecture
@@ -156,8 +159,8 @@ LiveTranslate/
 - ✅ Faster Whisper (large-v3)
 - ✅ CUDA acceleration
 - ✅ Continuous microphone transcription
-- ✅ Unified REST API
 - ✅ Runtime integration
+- ✅ Unified REST API
 - ✅ Health monitoring
 - ✅ Configuration monitoring
 - ✅ Performance metrics
@@ -184,12 +187,12 @@ LiveTranslate/
 
 - ✅ Dedicated TTS Service
 - ✅ Kokoro-82M integration
-- ✅ Runtime integration
 - ✅ Runtime provider selection
 - ✅ Runtime model selection
 - ✅ Runtime voice selection
 - ✅ Browser audio playback
 - ✅ Generated audio endpoint
+- ✅ Runtime integration
 - ✅ Unified REST API
 - ✅ Health monitoring
 - ✅ Configuration monitoring
@@ -235,11 +238,11 @@ Supported languages:
 #### ✅ Testing
 
 - Speech testing
-- Audio upload testing
-- Live microphone testing
 - Translation testing
 - TTS testing
-- Pipeline workspace (foundation)
+- Live microphone testing
+- Upload audio testing
+- End-to-End Pipeline testing
 
 #### ✅ Logs
 
@@ -249,22 +252,24 @@ Supported languages:
 - Level filtering
 - Auto refresh
 - Clear logs
-- Shared logging infrastructure
 
 ---
 
 ## 🚧 Current Development
 
-### v0.7.0 – End-to-End Conference Pipeline
+# v0.7.0 – Runtime Foundation
 
 Current work:
 
-- Complete AI Pipeline
-- Upload Audio → Speech
-- Translation Pipeline
-- TTS Pipeline
+- End-to-End Runtime Pipeline
+- Runtime cleanup
+- Pipeline diagnostics
 - Pipeline benchmarking
-- Pipeline latency metrics
+- Shared Runtime types
+- Chatterbox TTS integration
+- Runtime provider comparison
+- Voice benchmarking
+- Language/provider mapping
 
 ---
 
@@ -286,76 +291,57 @@ Current work:
 
 ## 🚧 Current
 
-### v0.7.0
+### v0.7.0 — Runtime Foundation
 
-End-to-End Conference Pipeline
-
-- Audio Upload
-- Speech
-- Translation
-- TTS
+- Runtime Pipeline
+- Speech Runtime
+- Translation Runtime
+- TTS Runtime
+- End-to-End Pipeline
+- Parallel TTS
 - Pipeline Metrics
-- Performance Report
+- Performance Reports
+- Chatterbox TTS Provider
+- Runtime Provider Benchmarking
+- Language/Provider Mapping
 
 ---
 
 ## ⏳ Planned
 
-### v0.7.1
+### v0.8.0 — Live Streaming Runtime
 
-Conference Runtime Foundation
+- Conference Manager
+- Audio Stream Manager
+- Stream Buffer
+- AudioChunk model
+- Sequence Manager
+- Continuous audio streaming
+- Automatic listener synchronization
+- Session cleanup
 
-- Session Manager
-- Audience Manager
-- Broadcast Hub
-- Listener Registry
-- Language Manager
-- Runtime Audio Cache
+---
 
-### v0.7.2
+### v0.9.0 — Listener Experience
 
-Pipeline Validation
+- QR Code room access
+- Automatic language selection
+- Plug headphones and listen
+- Continuous multilingual audio
+- Live conference synchronization
+- Buffer recovery
+- Late join synchronization
 
-- Speech Validation
-- Translation Validation
-- TTS Validation
-- JSON Inspection
-- Benchmark Reports
+---
 
-### v0.7.3
+### v1.0 — Production Release
 
-Runtime Monitoring
-
-- GPU
-- CUDA
-- VRAM
-- CPU
-- RAM
-- Queue Size
-- Service Uptime
-- Runtime Diagnostics
-
-### v0.8
-
-Conference Experience
-
-- Speaker Console
-- Audience Portal
-- Live Streaming
-- QR Code Access
-- Real-time Broadcast
-
-### v0.9
-
-Installer & Deployment
-
-- Windows Installer
-- Automatic AI Setup
-- One-click Deployment
-
-### v1.0
-
-Production Release
+- Multiple simultaneous conferences
+- Production Runtime
+- Recording & replay
+- Windows installer
+- AI Console Configuration Center
+- Production deployment tools
 
 ---
 
@@ -406,24 +392,29 @@ This separation allows each AI engine to use the Python version that provides th
 
 LiveTranslate is being built as a professional, privacy-focused multilingual conference platform.
 
-Target conference pipeline:
+The objective is to reproduce the experience of a professional simultaneous interpreter.
+
+The attendee should simply:
+
+1. Join the conference.
+2. Select a language.
+3. Plug in their headphones.
+4. Focus entirely on the speaker while continuously receiving translated audio with minimal latency.
+
+Target Runtime architecture:
 
 ```text
 Speaker
     ↓
 Speech Runtime
     ↓
-Speech Service
-    ↓
-Transcript
-    ↓
 Translation Runtime
-    ↓
-Translation Service
     ↓
 TTS Runtime
     ↓
-TTS Service
+Conference Runtime
+    ↓
+Continuous Audio Stream
     ↓
 Listener Devices
 ```
@@ -433,7 +424,7 @@ The platform follows four core principles:
 - Local-first AI
 - Low latency
 - High translation quality
-- Modular AI services
+- Continuous multilingual audio streaming
 
 ---
 
@@ -473,7 +464,7 @@ Monitoring is intentionally read-only.
 
 Configuration changes are performed exclusively through the Control Center, reducing operational risk during live conferences.
 
-This Runtime-first architecture allows AI engines to evolve independently while maintaining a consistent administrative experience.
+This Runtime-first architecture allows AI engines to evolve independently while maintaining a consistent conference experience.
 
 ---
 

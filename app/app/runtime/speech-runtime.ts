@@ -50,15 +50,24 @@ export async function transcribe(
   request: SpeechRuntimeRequest
 ): Promise<SpeechRuntimeResult> {
 
-  const response = await transcribeAudio({
+  const runtimeLanguage =
 
-    file:
-      request.audio,
+    request.language === "auto"
 
-    language:
-      request.language,
+      ? undefined
 
-  });
+      : request.language;
+
+  const response =
+    await transcribeAudio({
+
+      file:
+        request.audio,
+
+      language:
+        runtimeLanguage,
+
+    });
 
   return {
 
