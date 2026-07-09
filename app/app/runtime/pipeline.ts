@@ -10,13 +10,22 @@ import {
   synthesize,
 } from "./tts-runtime";
 
-export interface PipelineTranslation {
+export interface PipelineRequest {
 
-  language: string;
+  /**
+   * Audio to process.
+   */
+  audio: File;
 
-  text: string;
+  /**
+   * Preferred source language.
+   */
+  sourceLanguage: string;
 
-  audioUrl?: string;
+  /**
+   * Runtime language codes.
+   */
+  targetLanguages: string[];
 
 }
 
@@ -34,107 +43,107 @@ export interface PipelineMetrics {
 
 export interface PipelineResult {
 
+  /**
+   * Original transcript.
+   */
   transcript: string;
 
+  /**
+   * Language detected by Whisper.
+   */
   detectedLanguage: string;
 
-  confidence: number;
+  /**
+   * Translation results.
+   */
+  translations: Record<string, string>;
 
-  translations: PipelineTranslation[];
+  /**
+   * Generated audio URLs.
+   */
+  audio: Record<string, string>;
 
+  /**
+   * Runtime timings.
+   */
   metrics: PipelineMetrics;
 
 }
 
-export interface RunPipelineRequest {
-
-  audio: File;
-
-  sourceLanguage: string;
-
-  targetLanguages: string[];
-
-}
-
 export async function runPipeline(
-  request: RunPipelineRequest
+  request: PipelineRequest
 ): Promise<PipelineResult> {
 
-  const totalStart = performance.now();
+  const pipelineStart =
+    performance.now();
 
-  //
-  // ----------------------------------------
-  // Speech Runtime
-  // ----------------------------------------
-  //
+  /* -------------------------------- */
+  /* Speech                           */
+  /* -------------------------------- */
 
   const speech = await transcribe({
 
-    audio: request.audio,
+    audio:
+      request.audio,
 
-    language: request.sourceLanguage,
-
-  });
-
-  //
-  // ----------------------------------------
-  // Translation Runtime
-  // ----------------------------------------
-  //
-
-  const translation = await translateText({
-
-    text: speech.transcript,
-
-    sourceLanguage: speech.language,
-
-    targetLanguages:
-      request.targetLanguages,
+    language:
+      request.sourceLanguage,
 
   });
 
-  //
-  // ----------------------------------------
-  // TTS Runtime
-  // ----------------------------------------
-  //
+  /* -------------------------------- */
+  /* Translation                      */
+  /* -------------------------------- */
 
-  const translations: PipelineTranslation[] = [];
+  const translation =
+    await translateText({
 
-  let ttsMs = 0;
+      text:
+        speech.transcript,
+
+      sourceLanguage:
+        speech.language,
+
+      targetLanguages:
+        request.targetLanguages,
+
+    });
+
+  /* -------------------------------- */
+  /* TTS                              */
+  /* -------------------------------- */
+
+  const audio:
+    Record<string, string> = {};
+
+  let totalTTS = 0;
 
   for (const language of request.targetLanguages) {
 
-    const translatedText =
-      translation.translations[language];
-
-    const start = performance.now();
-
-    const audio = await synthesize({
-
-      text: translatedText,
+    const tts = await synthesize({
 
       language,
 
-    });
-
-    ttsMs +=
-      performance.now() - start;
-
-    translations.push({
-
-      language,
-
-      text: translatedText,
-
-      audioUrl: audio.audio_url,
+      text:
+        translation.translations[
+          language
+        ],
 
     });
+
+    audio[language] =
+      tts.audio_url;
+
+    totalTTS +=
+      tts.processingMs;
 
   }
 
   const totalMs =
-    performance.now() - totalStart;
+    Math.round(
+      performance.now() -
+      pipelineStart
+    );
 
   return {
 
@@ -144,10 +153,10 @@ export async function runPipeline(
     detectedLanguage:
       speech.language,
 
-    confidence:
-      speech.confidence,
+    translations:
+      translation.translations,
 
-    translations,
+    audio,
 
     metrics: {
 
@@ -158,10 +167,9 @@ export async function runPipeline(
         translation.processingMs,
 
       ttsMs:
-        Math.round(ttsMs),
+        totalTTS,
 
-      totalMs:
-        Math.round(totalMs),
+      totalMs,
 
     },
 
