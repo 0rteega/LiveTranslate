@@ -1,4 +1,8 @@
 import {
+  speak,
+} from "@/lib/tts-service";
+
+import {
   getLanguage,
 } from "./language-registry";
 
@@ -12,13 +16,22 @@ export interface RuntimeTTSConfiguration {
 
 }
 
-/**
- * Returns the TTS configuration
- * for a Runtime language.
- *
- * The UI never decides which
- * voice/model/provider to use.
- */
+export interface RuntimeTTSRequest {
+
+  text: string;
+
+  language: string;
+
+}
+
+export interface RuntimeTTSResult {
+
+  audio_url: string;
+
+  processingMs: number;
+
+}
+
 export function getTTSConfiguration(
   language: string
 ): RuntimeTTSConfiguration {
@@ -44,6 +57,46 @@ export function getTTSConfiguration(
 
     voice:
       runtimeLanguage.voice,
+
+  };
+
+}
+
+export async function synthesize(
+  request: RuntimeTTSRequest
+): Promise<RuntimeTTSResult> {
+
+  const config =
+    getTTSConfiguration(
+      request.language
+    );
+
+  const response = await speak({
+
+    text:
+      request.text,
+
+    language:
+      request.language,
+
+    provider:
+      config.provider,
+
+    model:
+      config.model,
+
+    voice:
+      config.voice,
+
+  });
+
+  return {
+
+    audio_url:
+      response.data.audio_url,
+
+    processingMs:
+      response.data.processing_ms,
 
   };
 
