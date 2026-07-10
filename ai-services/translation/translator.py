@@ -1,22 +1,45 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 import json
 import time
+
 import requests
 
 from config import (
     MODEL_NAME,
+    OLLAMA_OPTIONS,
     OLLAMA_URL,
+    TRANSLATION_SYSTEM_PROMPT,
+    TRANSLATION_WORKERS,
 )
 
 from metrics import record
 
 
-def translate_batch(
-    text: str,
-    source_language: str,
-    target_languages: list[str],
-):
+# --------------------------------------------------
+# Translation Result
+# --------------------------------------------------
 
-    start = time.perf_counter()
+@dataclass(slots=True)
+class TranslationResult:
+
+    language: str
+
+    text: str
+
+
+# --------------------------------------------------
+# Ollama
+# --------------------------------------------------
+
+def call_qwen(
+    source_language: str,
+    target_language: str,
+    text: str,
+) -> str:
+    """
+    Executes a single translation request against Ollama.
+    """
 
     response = requests.post(
         f"{OLLAMA_URL}/api/chat",
@@ -25,43 +48,15 @@ def translate_batch(
             "stream": False,
             "think": False,
             "format": "json",
+            "options": OLLAMA_OPTIONS,
             "messages": [
                 {
                     "role": "system",
-                    "content": """
-You are a professional real-time conference interpreter.
-
-Translate the user's text into ALL requested languages.
-
-Rules:
-
-- Return ONLY valid JSON.
-- Do not wrap JSON in markdown.
-- Remove filler words.
-- Preserve names.
-- Preserve brands.
-- Preserve technical terms.
-- Keep translations short and natural.
-- Use the ISO language codes as the JSON property names.
-""",
+                    "content": TRANSLATION_SYSTEM_PROMPT,
                 },
                 {
                     "role": "user",
-                    "content": f"""
-Translate this text.
-
-Source language:
-
-{source_language}
-
-Target languages (ISO codes):
-
-{chr(10).join(target_languages)}
-
-Text:
-
-{text}
-""",
+                    "content": f"{source_language}->{target_language}\n\n{text}",
                 },
             ],
         },
@@ -69,12 +64,6 @@ Text:
     )
 
     response.raise_for_status()
-
-    processing_ms = int(
-        (time.perf_counter() - start) * 1000
-    )
-
-    record(processing_ms)
 
     data = response.json()
 
@@ -86,15 +75,100 @@ Text:
 
     try:
 
-        translations = json.loads(content)
+        parsed = json.loads(content)
+
+        return parsed["translation"]
 
     except Exception:
 
+        print("Invalid JSON returned by model:")
         print(content)
 
-        translations = {}
+        raise RuntimeError(
+            "Translation model returned invalid JSON."
+        )
+
+
+# --------------------------------------------------
+# Single Translation
+# --------------------------------------------------
+
+def translate_language(
+    text: str,
+    source_language: str,
+    target_language: str,
+) -> TranslationResult:
+    """
+    Translates one language.
+    """
+
+    translation = call_qwen(
+        source_language=source_language,
+        target_language=target_language,
+        text=text,
+    )
+
+    return TranslationResult(
+        language=target_language,
+        text=translation,
+    )
+
+
+# --------------------------------------------------
+# Batch Translation
+# --------------------------------------------------
+
+def translate_batch(
+    text: str,
+    source_language: str,
+    target_languages: list[str],
+):
+
+    start = time.perf_counter()
+
+    workers = min(
+        TRANSLATION_WORKERS,
+        len(target_languages),
+    )
+
+    with ThreadPoolExecutor(
+        max_workers=workers
+    ) as executor:
+
+        results = list(
+
+            executor.map(
+
+                lambda language: translate_language(
+                    text=text,
+                    source_language=source_language,
+                    target_language=language,
+                ),
+
+                target_languages,
+
+            )
+
+        )
+
+    processing_ms = int(
+        (time.perf_counter() - start) * 1000
+    )
+
+    record(processing_ms)
+
+    translations = {
+
+        result.language: result.text
+
+        for result in results
+
+    }
 
     return {
+
         "translations": translations,
+
         "processing_ms": processing_ms,
+
     }
