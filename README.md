@@ -10,27 +10,40 @@ The platform captures live speech, transcribes it using AI, translates it into m
 
 # 🚀 Latest Release
 
-## v0.6.3 – Runtime Architecture & Kokoro TTS
+## v0.7.0 – Runtime Pipeline & Multi-Provider TTS Foundation
 
-LiveTranslate v0.6.3 introduces the first Runtime-driven AI architecture.
+LiveTranslate v0.7.0 represents the completion of the first Runtime Pipeline.
 
-Instead of allowing the frontend to directly select providers, models and voices, the platform now delegates these responsibilities to dedicated Runtime components.
+The platform now executes a complete end-to-end AI workflow:
 
-This release also completes the initial multilingual Text-to-Speech implementation using Kokoro-82M and establishes a common Runtime architecture shared by Speech, Translation and TTS.
+Speech → Translation → Text-to-Speech
 
-Current AI services:
+using independent Runtime components capable of selecting providers, models and voices without exposing AI-specific implementation details to the frontend.
+
+This release also introduces the foundation for a provider-based Text-to-Speech architecture, allowing multiple TTS engines to coexist behind a unified Runtime Router.
+
+Current AI Services:
 
 - 🎙 Speech Service
 - 🌍 Translation Service
-- 🔊 Text-to-Speech Service
+- 🔊 TTS Router
 
-Current Runtime:
+Current AI Providers:
 
-- 🎙 Speech Runtime
-- 🌍 Translation Runtime
-- 🔊 TTS Runtime
+Speech
 
-This architecture prepares the platform for the upcoming Conference Runtime and continuous multilingual streaming.
+- Faster Whisper
+
+Translation
+
+- Qwen3 (Ollama)
+
+Text-to-Speech
+
+- Kokoro
+- Chatterbox (Integration in progress)
+
+This architecture prepares the platform for continuous multilingual streaming and future AI provider expansion.
 
 ---
 
@@ -38,15 +51,18 @@ This architecture prepares the platform for the upcoming Conference Runtime and 
 
 - 🎙 GPU-accelerated Speech Recognition (Faster Whisper)
 - 🌍 AI Translation (Qwen3 via Ollama)
-- 🔊 Multilingual Text-to-Speech (Kokoro-82M)
+- 🔊 Multilingual Text-to-Speech
 - ⚙ Runtime-driven AI orchestration
 - 🌐 Centralized Language Registry
-- 📊 AI Monitoring Dashboard
+- 🔀 Multi-provider TTS Routing
+- ⚡ End-to-End Runtime Pipeline
+- 🚀 Parallel TTS Generation
+- 📊 Pipeline Benchmark Dashboard
+- 📈 Live Runtime Metrics
+- ❤️ AI Health Monitoring
+- 📜 Unified AI Logs
 - 🎛 AI Control Center
 - 🧪 AI Testing Console
-- 📜 Unified AI Logs
-- 📈 Live AI Performance Metrics
-- ❤️ Live AI Health Monitoring
 - ⚡ Local-first architecture
 - 🔒 Privacy-first deployment
 - 🐳 Docker support
@@ -70,20 +86,35 @@ This architecture prepares the platform for the upcoming Conference Runtime and 
  Speech Runtime Translation Runtime TTS Runtime
       │              │              │
       ▼              ▼              ▼
- Speech        Translation         TTS
- Service         Service         Service
-(FastAPI)      (FastAPI)       (FastAPI)
-      │              │              │
-      ▼              ▼              ▼
-Faster Whisper     Ollama      Kokoro-82M
-      │              │              │
-      └──────────────┴──────────────┘
-                     ▼
-                NVIDIA GPU
+ Speech        Translation      TTS Router
+ Service         Service            │
+(FastAPI)      (FastAPI)            │
+      │              │        ┌─────┴───────────┐
+      ▼              ▼        ▼                 ▼
+Faster Whisper     Ollama   Kokoro        Chatterbox
+                             :8002           :8003
+      │              │             │
+      └──────────────┴─────────────┴───────────────
+                            ▼
+                      NVIDIA GPU
 ```
 
----
+The Runtime layer completely decouples the frontend from the AI engines.
 
+The frontend never communicates directly with providers, models or voices.
+
+Instead, each Runtime is responsible for:
+
+- Provider selection
+- Model selection
+- Voice selection
+- Language mapping
+- AI orchestration
+- Performance monitoring
+
+This allows new AI engines to be integrated without requiring frontend changes.
+
+---
 # 📁 Repository Structure
 
 ```text
@@ -104,6 +135,7 @@ LiveTranslate/
 │   │   ├── translation-runtime.ts
 │   │   ├── tts-runtime.ts
 │   │   ├── pipeline.ts
+│   │   ├── pipeline-benchmark.ts
 │   │   ├── language-registry.ts
 │   │   ├── session-manager.ts
 │   │   └── listener-manager.ts
@@ -116,12 +148,13 @@ LiveTranslate/
 │   ├── speech/
 │   ├── translation/
 │   ├── tts/
-│   ├── models/
-│   └── shared/
+│   ├── shared/
+│   └── models/
 │
 ├── docs/
 │   ├── architecture/
-│   └── decisions/
+│   ├── decisions/
+│   └── roadmap/
 │
 ├── docker-compose.yml
 ├── README.md
@@ -129,17 +162,33 @@ LiveTranslate/
 └── .gitignore
 ```
 
+External AI engines are intentionally maintained outside this repository.
+
+```text
+C:\AI
+│
+├── LiveTranslate2.0
+│
+└── vendors
+    ├── chatterbox
+    ├── ...
+```
+
+This keeps LiveTranslate independent from third-party repositories while allowing provider upgrades through a simple `git pull`.
+
 ---
 
 # 🚀 Current Status
 
-**Current Version:** **v0.6.3 – Runtime Architecture & Kokoro TTS**
+**Current Version**
+
+**v0.7.0 – Runtime Pipeline & Multi-Provider TTS Foundation**
 
 ---
 
-## ✅ Completed
+# ✅ Completed
 
-### Platform
+## Platform
 
 - ✅ Monorepo architecture
 - ✅ Next.js frontend
@@ -147,15 +196,18 @@ LiveTranslate/
 - ✅ Operator Console
 - ✅ Modular AI Console
 - ✅ Runtime architecture
-- ✅ Shared AI Console layout
+- ✅ Runtime Pipeline
+- ✅ Pipeline Benchmarking
+- ✅ Shared Runtime layout
 - ✅ Centralized Language Registry
 - ✅ Docker configuration
 - ✅ Feature-oriented architecture
 
 ---
 
-### Speech Service
+## 🎙 Speech Service
 
+- ✅ Dedicated Speech Service
 - ✅ Faster Whisper (large-v3)
 - ✅ CUDA acceleration
 - ✅ Continuous microphone transcription
@@ -168,28 +220,38 @@ LiveTranslate/
 
 ---
 
-### Translation Service
+## 🌍 Translation Service
 
 - ✅ Dedicated Translation Service
 - ✅ Ollama integration
 - ✅ Qwen3 14B
 - ✅ Runtime integration
 - ✅ Multi-language translation
+- ✅ Parallel translation pipeline
+- ✅ Optimized prompting
 - ✅ Unified REST API
 - ✅ Health monitoring
 - ✅ Configuration monitoring
 - ✅ Performance metrics
 - ✅ Runtime logging
 
+Current optimization work reduced translation latency dramatically and established the foundation for future streaming translation.
+
 ---
 
-### Text-to-Speech Service
+## 🔊 Text-to-Speech Runtime
 
-- ✅ Dedicated TTS Service
-- ✅ Kokoro-82M integration
-- ✅ Runtime provider selection
+Current provider:
+
+- ✅ Kokoro-82M
+
+Provider architecture:
+
+- ✅ Runtime provider abstraction
 - ✅ Runtime model selection
 - ✅ Runtime voice selection
+- ✅ Runtime language selection
+- ✅ Parallel synthesis
 - ✅ Browser audio playback
 - ✅ Generated audio endpoint
 - ✅ Runtime integration
@@ -199,7 +261,20 @@ LiveTranslate/
 - ✅ Runtime metrics
 - ✅ Runtime logging
 
-Supported languages:
+Upcoming provider:
+
+- 🚧 Chatterbox (CUDA)
+
+Future providers:
+
+- ElevenLabs
+- Azure Speech
+- Google Speech
+- OpenAI
+- XTTS
+- F5-TTS
+
+Supported languages today:
 
 - ✅ English
 - ✅ Portuguese
@@ -212,64 +287,220 @@ Supported languages:
 - ✅ Chinese
 - ✅ Japanese
 
-\* Currently using temporary English voices.
+\* Currently using temporary English voices until native models are integrated.
 
 ---
 
-### AI Console
+# 🐍 Python Runtime
 
-#### ✅ Monitoring
+Each AI component owns its own isolated Python environment.
+
+| Component | Python |
+|------------|---------|
+| Speech Service | 3.14 |
+| Translation Service | 3.14 |
+| TTS Router | 3.12 |
+| Kokoro Provider | 3.12 |
+| Chatterbox Provider | 3.12 |
+
+This separation allows each AI provider to evolve independently while keeping the Runtime stable and avoiding dependency conflicts.
+
+---
+
+# 🖥 AI Console
+
+## ✅ Monitoring
+
+The AI Monitoring module provides real-time operational visibility into every Runtime service.
+
+Current capabilities:
 
 - Speech monitoring
 - Translation monitoring
 - TTS monitoring
-- Health dashboard
-- Configuration dashboard
-- Performance dashboard
+- Runtime Health dashboard
+- Runtime Configuration dashboard
+- Runtime Performance dashboard
 - Automatic polling
+- Live status indicators
 
-#### ✅ Control Center
+Monitoring is intentionally read-only to ensure operational safety during live conferences.
+
+---
+
+## ✅ Control Center
+
+The AI Control Center centralizes Runtime configuration.
+
+Current capabilities:
 
 - Speech configuration
 - Translation configuration
 - TTS configuration
 - Administrative actions
+- Runtime provider configuration
+- Runtime model configuration
+- Runtime voice configuration
 
-#### ✅ Testing
+Future releases will allow provider switching without restarting services.
+
+---
+
+## ✅ Testing
+
+The AI Testing module validates every Runtime independently.
+
+Current capabilities:
 
 - Speech testing
 - Translation testing
 - TTS testing
 - Live microphone testing
-- Upload audio testing
+- Audio upload testing
+- Runtime Pipeline testing
 - End-to-End Pipeline testing
+- Pipeline Benchmarking
 
-#### ✅ Logs
+The Pipeline Benchmark provides latency measurements for every Runtime stage:
 
-- Unified AI Logs
-- Multi-service aggregation
-- Service filtering
-- Level filtering
-- Auto refresh
-- Clear logs
+- Speech
+- Translation
+- Text-to-Speech
+- Total Pipeline
+
+This benchmark became one of the primary development tools for optimizing latency.
 
 ---
 
-## 🚧 Current Development
+## ✅ Logs
 
-# v0.7.0 – Runtime Foundation
+Unified Runtime logging.
+
+Capabilities:
+
+- Multi-service aggregation
+- Service filtering
+- Severity filtering
+- Automatic refresh
+- Runtime diagnostics
+- Log clearing
+
+Supported services:
+
+- Speech
+- Translation
+- TTS
+
+---
+
+# 🚧 Current Development
+
+# v0.7.0 — Runtime Pipeline
+
+Current progress:
+
+## ✅ Runtime
+
+- Runtime Pipeline
+- Shared Runtime Types
+- Runtime Metrics
+- Runtime Diagnostics
+- Language Registry
+- Runtime Provider Selection
+
+---
+
+## ✅ Pipeline
+
+- End-to-End Pipeline
+- Pipeline Benchmark
+- Parallel TTS
+- Runtime Performance Metrics
+
+---
+
+## ✅ Translation
+
+- Qwen3 optimization
+- Prompt optimization
+- Translation benchmarking
+- Multi-language batching
+- Parallel translation architecture
+- Runtime metrics
+
+---
+
+## 🚧 Text-to-Speech
 
 Current work:
 
-- End-to-End Runtime Pipeline
-- Runtime cleanup
-- Pipeline diagnostics
-- Pipeline benchmarking
-- Shared Runtime types
-- Chatterbox TTS integration
-- Runtime provider comparison
+- Chatterbox CUDA integration
+- Multi-provider TTS Router
+- Provider benchmarking
 - Voice benchmarking
-- Language/provider mapping
+- Runtime provider comparison
+
+Architecture decision:
+
+Each TTS engine will become an independent AI service with its own isolated Python environment.
+
+Current providers:
+
+- Kokoro
+
+Upcoming providers:
+
+- Chatterbox
+
+Future providers:
+
+- ElevenLabs
+- Azure Speech
+- XTTS
+- F5-TTS
+
+---
+
+# 📊 Current Performance
+
+Current measurements (development hardware)
+
+Speech
+
+- Faster Whisper (CUDA)
+- Near real-time transcription
+
+Translation
+
+- Qwen3 14B (Ollama)
+- ~4–7 seconds (single language)
+- Parallel multi-language architecture
+
+Text-to-Speech
+
+- Kokoro
+- ~1 second synthesis
+- CUDA acceleration
+
+Pipeline
+
+- End-to-End Runtime Pipeline operational
+- Pipeline Benchmark integrated
+- Continuous optimization in progress
+
+---
+
+# 🎯 Immediate Goals
+
+Current priorities:
+
+1. Complete Chatterbox microservice
+2. Multi-provider TTS Router
+3. Provider Benchmark Dashboard
+4. Streaming Runtime
+5. Continuous multilingual audio
+
+The project is now transitioning from independent AI services toward a unified AI Runtime platform.
 
 ---
 
@@ -277,85 +508,167 @@ Current work:
 
 ## ✅ Completed
 
-- AI Core Platform
-- Speech Service
-- Translation Service
-- TTS Service
-- Runtime Architecture
-- AI Monitoring
-- AI Control Center
-- AI Testing
-- Unified AI Logs
+### AI Core Platform
 
----
-
-## 🚧 Current
-
-### v0.7.0 — Runtime Foundation
-
+- AI Runtime architecture
+- Modular AI Services
 - Runtime Pipeline
-- Speech Runtime
-- Translation Runtime
-- TTS Runtime
-- End-to-End Pipeline
-- Parallel TTS
-- Pipeline Metrics
-- Performance Reports
-- Chatterbox TTS Provider
-- Runtime Provider Benchmarking
-- Language/Provider Mapping
+- Runtime Metrics
+- Runtime Diagnostics
+- Language Registry
+- Pipeline Benchmarking
 
 ---
 
-## ⏳ Planned
+### Speech
 
-### v0.8.0 — Live Streaming Runtime
+- Faster Whisper integration
+- CUDA acceleration
+- Runtime integration
+- Health monitoring
+- Performance metrics
 
-- Conference Manager
+---
+
+### Translation
+
+- Ollama integration
+- Qwen3 14B
+- Runtime integration
+- Multi-language translation
+- Translation optimization
+- Parallel translation architecture
+
+---
+
+### Text-to-Speech
+
+- Kokoro integration
+- Runtime provider abstraction
+- Runtime model selection
+- Runtime voice selection
+- Runtime language mapping
+- Parallel synthesis
+
+---
+
+### AI Console
+
+- Monitoring
+- Control Center
+- Testing
+- Logs
+
+---
+
+# 🚧 Current
+
+## v0.7.0 — Runtime Pipeline
+
+Current work
+
+### Runtime
+
+- ✅ Runtime Pipeline
+- ✅ Pipeline Benchmark
+- ✅ Runtime Metrics
+- ✅ Runtime Diagnostics
+- ✅ Language Registry
+
+### Translation
+
+- ✅ Optimized prompts
+- ✅ Parallel architecture
+- 🚧 Continuous optimization
+
+### Text-to-Speech
+
+- 🚧 Chatterbox CUDA service
+- 🚧 Multi-provider Router
+- 🚧 Provider benchmarking
+- 🚧 Voice benchmarking
+- 🚧 Runtime comparison
+
+---
+
+# ⏳ Planned
+
+## v0.8.0 — Streaming Runtime
+
+The Runtime begins processing continuous audio instead of complete recordings.
+
+Planned features:
+
+- Conference Runtime
 - Audio Stream Manager
-- Stream Buffer
 - AudioChunk model
+- Stream Buffer
 - Sequence Manager
-- Continuous audio streaming
+- Streaming Translation
+- Streaming Text-to-Speech
+- Continuous multilingual audio
 - Automatic listener synchronization
-- Session cleanup
+
+Target pipeline:
+
+```text
+Speaker
+
+↓
+
+Speech Runtime
+
+↓
+
+Translation Runtime
+
+↓
+
+TTS Runtime
+
+↓
+
+Audio Queue
+
+↓
+
+Continuous Listener Stream
+```
 
 ---
 
-### v0.9.0 — Listener Experience
+## v0.9.0 — Listener Experience
 
-- QR Code room access
+Focus shifts from AI processing to attendee experience.
+
+Planned features:
+
+- QR Code conference access
 - Automatic language selection
-- Plug headphones and listen
-- Continuous multilingual audio
-- Live conference synchronization
+- Plug-and-listen workflow
 - Buffer recovery
 - Late join synchronization
+- Automatic audio synchronization
+- Low-latency playback
+- Conference health monitoring
 
 ---
 
-### v1.0 — Production Release
+## v1.0 — Production Release
+
+Production-ready platform.
+
+Planned features:
 
 - Multiple simultaneous conferences
-- Production Runtime
-- Recording & replay
 - Windows installer
-- AI Console Configuration Center
+- Automatic AI installation
+- Runtime Hardware Detection
+- Runtime Provider Configuration
+- AI Configuration Center
 - Production deployment tools
-
----
-
-# 🐍 Python Runtime
-
-Each AI service owns its own isolated Python environment.
-
-| Service | Python Version |
-|----------|----------------|
-| Speech Service | 3.14 |
-| Translation Service | 3.14 |
-| TTS Service | 3.12 |
-
-This separation allows each AI engine to use the Python version that provides the best compatibility with its dependencies while maintaining a unified Runtime architecture.
+- Recording & replay
+- Production monitoring
 
 ---
 
@@ -369,18 +682,44 @@ This separation allows each AI engine to use the Python version that provides th
 - Tailwind CSS
 - Prisma
 
+---
+
 ## Backend
 
 - FastAPI
 - Python
 
+---
+
 ## Artificial Intelligence
 
+Speech
+
 - Faster Whisper
+
+Translation
+
 - Ollama
 - Qwen3
-- Kokoro-82M
+
+Text-to-Speech
+
+- Kokoro
+- Chatterbox (in progress)
+
+Future providers
+
+- ElevenLabs
+- Azure Speech
+- XTTS
+- F5-TTS
+
+Infrastructure
+
 - CUDA
+- NVIDIA GPU
+
+---
 
 ## Database
 
@@ -392,45 +731,57 @@ This separation allows each AI engine to use the Python version that provides th
 
 LiveTranslate is being built as a professional, privacy-focused multilingual conference platform.
 
-The objective is to reproduce the experience of a professional simultaneous interpreter.
+Its objective is to reproduce the experience of a professional simultaneous interpreter while remaining entirely under the event organizer's control.
 
-The attendee should simply:
+The attendee experience should be effortless:
 
 1. Join the conference.
 2. Select a language.
-3. Plug in their headphones.
-4. Focus entirely on the speaker while continuously receiving translated audio with minimal latency.
+3. Plug in headphones.
+4. Listen continuously while the speaker talks.
 
-Target Runtime architecture:
+The platform should disappear into the background.
+
+The audience should focus entirely on the speaker.
+
+---
+
+# 🌍 Long-Term Runtime Vision
 
 ```text
-Speaker
-    ↓
-Speech Runtime
-    ↓
-Translation Runtime
-    ↓
-TTS Runtime
-    ↓
-Conference Runtime
-    ↓
-Continuous Audio Stream
-    ↓
-Listener Devices
+                Speaker
+                    │
+                    ▼
+           Speech Runtime
+                    │
+                    ▼
+        Translation Runtime
+                    │
+                    ▼
+             TTS Runtime
+                    │
+                    ▼
+          Conference Runtime
+                    │
+                    ▼
+          Continuous Audio Stream
+                    │
+        ┌───────────┼───────────┐
+        ▼           ▼           ▼
+    Browser     Mobile App   ProPresenter
 ```
 
-The platform follows four core principles:
+Every Runtime remains independent.
 
-- Local-first AI
-- Low latency
-- High translation quality
-- Continuous multilingual audio streaming
+Every provider remains replaceable.
+
+The conference experience remains identical regardless of the underlying AI engines.
 
 ---
 
 # 🧩 Design Principles
 
-LiveTranslate follows a Runtime-driven architecture.
+LiveTranslate follows a Runtime-first architecture.
 
 The Runtime is responsible for:
 
@@ -438,33 +789,71 @@ The Runtime is responsible for:
 - Provider selection
 - Model selection
 - Voice selection
-- Language management
+- Language mapping
+- Performance monitoring
+- AI diagnostics
 
-Each AI capability is implemented as an independent service:
+The frontend never communicates directly with AI providers.
 
-- Speech Service (Faster Whisper)
-- Translation Service (Qwen3 / Ollama)
-- Text-to-Speech Service (Kokoro-82M)
+Instead, every request flows through the Runtime.
 
-The AI Console is organized into independent operational modules:
+Each AI capability is implemented as an independent service.
 
-- Monitoring
-- Control Center
-- Testing
-- Logs
+Speech
 
-Each module has a single responsibility:
+- Faster Whisper
 
-- 📊 Monitoring → Observe
-- 🎛 Control Center → Configure
-- 🧪 Testing → Validate
-- 📜 Logs → Investigate
+Translation
 
-Monitoring is intentionally read-only.
+- Qwen3 / Ollama
+
+Text-to-Speech
+
+- Kokoro
+- Chatterbox
+- Future providers
+
+This architecture allows AI engines to evolve independently without requiring frontend changes.
+
+---
+
+## AI Console Philosophy
+
+The AI Console is organized into independent operational modules.
+
+Monitoring
+
+Observe
+
+Control Center
+
+Configure
+
+Testing
+
+Validate
+
+Logs
+
+Investigate
+
+Each module has a single responsibility.
+
+Monitoring remains intentionally read-only.
 
 Configuration changes are performed exclusively through the Control Center, reducing operational risk during live conferences.
 
-This Runtime-first architecture allows AI engines to evolve independently while maintaining a consistent conference experience.
+---
+
+## Runtime Philosophy
+
+LiveTranslate is not tied to any specific AI model.
+
+Every AI engine is abstracted behind a Runtime.
+
+Providers can be replaced, upgraded or expanded without changing the conference experience.
+
+This allows LiveTranslate to continuously adopt the best available Speech, Translation and Text-to-Speech technologies while maintaining a stable platform for conference organizers.
 
 ---
 
@@ -473,6 +862,6 @@ This Runtime-first architecture allows AI engines to evolve independently while 
 Documentation available in the `docs/` folder:
 
 - Architecture Decision Records (ADR)
-- System Architecture
+- Runtime Architecture
 - Development Roadmap
 - CHANGELOG
