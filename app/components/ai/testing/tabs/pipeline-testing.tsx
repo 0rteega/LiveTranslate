@@ -1,78 +1,123 @@
 "use client";
 
-import { useState } from "react";
-
-import {
-  runPipeline,
-} from "@/app/runtime/pipeline";
+import { useMemo, useState } from "react";
 
 import {
   LANGUAGES,
-  RuntimeLanguage,
 } from "@/app/runtime/language-registry";
 
-import { Button } from "@/components/ui/button";
+import {
+  runPipeline,
+  PipelineResult,
+} from "@/app/runtime/pipeline";
 
 export default function PipelineTesting() {
 
   const [audio, setAudio] =
     useState<File | null>(null);
 
-  const [running, setRunning] =
-    useState(false);
-
   const [sourceLanguage, setSourceLanguage] =
     useState("auto");
 
-  const [targetLanguages, setTargetLanguages] =
-    useState<string[]>([
-      "en",
-      "es",
-      "fr",
-      "de",
-      "it",
-    ]);
+  const [selectedLanguages, setSelectedLanguages] =
+    useState<string[]>(["en"]);
 
-  async function handleRunPipeline() {
+  const [running, setRunning] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [result, setResult] =
+    useState<PipelineResult | null>(null);
+
+  const targetLanguages =
+    useMemo(
+      () =>
+        LANGUAGES.filter(
+          language =>
+            language.code !== sourceLanguage
+        ),
+      [sourceLanguage]
+    );
+
+  function toggleLanguage(code: string) {
+
+    setSelectedLanguages(current => {
+
+      if (current.includes(code)) {
+
+        return current.filter(
+          value => value !== code
+        );
+
+      }
+
+      return [...current, code];
+
+    });
+
+  }
+
+  async function executePipeline() {
 
     if (!audio) {
 
-      alert("Please select an audio file.");
+      setError(
+        "Please select an audio file."
+      );
 
       return;
 
     }
 
-    try {
+    if (selectedLanguages.length === 0) {
 
-      setRunning(true);
-
-      const result = await runPipeline({
-
-        audio,
-
-        sourceLanguage,
-
-        targetLanguages,
-
-      });
-
-      console.log("Pipeline Result");
-
-      console.log(result);
-
-      alert(
-        "Pipeline completed successfully.\n\n" +
-        "Check the browser console for the Runtime result."
+      setError(
+        "Select at least one target language."
       );
 
-    } catch (error) {
+      return;
 
-      console.error(error);
+    }
 
-      alert("Pipeline execution failed.");
+    setRunning(true);
 
-    } finally {
+    setError("");
+
+    setResult(null);
+
+    try {
+
+      const pipeline =
+        await runPipeline({
+
+          audio,
+
+          sourceLanguage,
+
+          targetLanguages:
+            selectedLanguages,
+
+        });
+
+      setResult(pipeline);
+
+    }
+
+    catch (err) {
+
+      console.error(err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Pipeline execution failed."
+      );
+
+    }
+
+    finally {
 
       setRunning(false);
 
@@ -80,146 +125,119 @@ export default function PipelineTesting() {
 
   }
 
-  function toggleLanguage(code: string) {
-
-    setTargetLanguages((previous) => {
-
-      if (previous.includes(code)) {
-
-        return previous.filter(
-          (language) => language !== code
-        );
-
-      }
-
-      return [
-        ...previous,
-        code,
-      ];
-
-    });
-
-  }
-
   return (
 
-    <div className="rounded-xl border bg-white p-10 shadow-sm">
+    <div className="space-y-8">
 
-      <h2 className="text-3xl font-bold">
+      <div className="rounded-xl border bg-white p-6 shadow-sm">
 
-        End-to-End Pipeline
+        <h2 className="text-3xl font-bold">
 
-      </h2>
+          End-to-End Pipeline
 
-      <p className="mt-3 text-muted-foreground">
+        </h2>
 
-        Validate the complete conference Runtime.
+        <p className="mt-2 text-muted-foreground">
 
-      </p>
+          Executes the complete Runtime pipeline:
 
-      {/* Audio */}
+          Speech → Translation → TTS
 
-      <div className="mt-10">
-
-        <label className="mb-2 block text-sm font-medium">
-
-          Audio File
-
-        </label>
-
-        <input
-
-          type="file"
-
-          accept="audio/*"
-
-          onChange={(event) =>
-
-            setAudio(
-
-              event.target.files?.[0] ?? null
-
-            )
-
-          }
-
-        />
+        </p>
 
       </div>
 
-      {/* Source Language */}
+      <div className="rounded-xl border bg-white p-6 shadow-sm space-y-6">
 
-      <div className="mt-8">
+        <div>
 
-        <label className="mb-2 block text-sm font-medium">
+          <label className="font-medium">
 
-          Source Language
+            Audio File
 
-        </label>
+          </label>
 
-        <select
+          <input
 
-          value={sourceLanguage}
+            className="mt-2 block w-full"
 
-          onChange={(event) =>
+            type="file"
 
-            setSourceLanguage(
+            accept="audio/*"
 
-              event.target.value
+            onChange={(event) => {
 
-            )
+              const file =
+                event.target.files?.[0];
 
-          }
+              if (file) {
 
-          className="rounded-lg border px-3 py-2"
+                setAudio(file);
 
-        >
+              }
 
-          <option value="auto">
+            }}
 
-            Auto Detect
+          />
 
-          </option>
+        </div>
 
-          {LANGUAGES.map(
+        <div>
 
-            (language: RuntimeLanguage) => (
+          <label className="font-medium">
+
+            Source Language
+
+          </label>
+
+          <select
+
+            className="mt-2 w-full rounded border p-2"
+
+            value={sourceLanguage}
+
+            onChange={(event) =>
+              setSourceLanguage(
+                event.target.value
+              )
+            }
+
+          >
+
+            <option value="auto">
+
+              Auto Detect
+
+            </option>
+
+            {LANGUAGES.map(language => (
 
               <option
-
                 key={language.code}
-
                 value={language.code}
-
               >
 
                 {language.name}
 
               </option>
 
-            )
+            ))}
 
-          )}
+          </select>
 
-        </select>
+        </div>
 
-      </div>
+        <div>
 
-      {/* Target Languages */}
+          <label className="font-medium">
 
-      <div className="mt-8">
+            Target Languages
 
-        <label className="mb-3 block text-sm font-medium">
+          </label>
 
-          Target Languages
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
 
-        </label>
-
-        <div className="grid grid-cols-2 gap-3">
-
-          {LANGUAGES.map(
-
-            (language: RuntimeLanguage) => (
+            {targetLanguages.map(language => (
 
               <label
 
@@ -233,24 +251,12 @@ export default function PipelineTesting() {
 
                   type="checkbox"
 
-                  checked={
-
-                    targetLanguages.includes(
-
-                      language.code
-
-                    )
-
-                  }
+                  checked={selectedLanguages.includes(
+                    language.code
+                  )}
 
                   onChange={() =>
-
-                    toggleLanguage(
-
-                      language.code
-
-                    )
-
+                    toggleLanguage(language.code)
                   }
 
                 />
@@ -259,43 +265,308 @@ export default function PipelineTesting() {
 
               </label>
 
-            )
+            ))}
 
-          )}
+          </div>
 
         </div>
 
-      </div>
+        <button
 
-      {/* Button */}
+          onClick={executePipeline}
 
-      <div className="mt-10">
+          disabled={running}
 
-        <Button
-
-          onClick={handleRunPipeline}
-
-          disabled={
-
-            !audio ||
-
-            running ||
-
-            targetLanguages.length === 0
-
-          }
+          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white disabled:opacity-50"
 
         >
 
           {running
-
             ? "Running Pipeline..."
-
             : "Run Pipeline"}
 
-        </Button>
+        </button>
+
+        {error && (
+
+          <div className="rounded border border-red-300 bg-red-50 p-4 text-red-700">
+
+            {error}
+
+          </div>
+
+        )}
 
       </div>
+            {result && (
+
+        <div className="space-y-8">
+
+          {/* ------------------------------------------------ */}
+          {/* Transcript                                        */}
+          {/* ------------------------------------------------ */}
+
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+            <h3 className="text-2xl font-semibold">
+
+              Transcript
+
+            </h3>
+
+            <div className="mt-4">
+
+              <p className="text-sm text-muted-foreground">
+
+                Detected Language
+
+              </p>
+
+              <p className="font-semibold">
+
+                {result.detectedLanguage}
+
+              </p>
+
+            </div>
+
+            <div className="mt-6 rounded-lg bg-muted p-4">
+
+              {result.transcript}
+
+            </div>
+
+          </div>
+
+          {/* ------------------------------------------------ */}
+          {/* Translations                                     */}
+          {/* ------------------------------------------------ */}
+
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+            <h3 className="text-2xl font-semibold">
+
+              Translations
+
+            </h3>
+
+            <div className="mt-6 space-y-4">
+
+              {Object.entries(result.translations).map(
+
+                ([language, translation]) => (
+
+                  <div
+
+                    key={language}
+
+                    className="rounded-lg border p-4"
+
+                  >
+
+                    <h4 className="font-semibold">
+
+                      {language.toUpperCase()}
+
+                    </h4>
+
+                    <p className="mt-3">
+
+                      {translation}
+
+                    </p>
+
+                  </div>
+
+                )
+
+              )}
+
+            </div>
+
+          </div>
+
+          {/* ------------------------------------------------ */}
+          {/* Pipeline Benchmark                               */}
+          {/* ------------------------------------------------ */}
+
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+            <h3 className="text-2xl font-semibold">
+
+              Pipeline Benchmark
+
+            </h3>
+
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+
+              <div className="rounded-lg border p-4">
+
+                <div className="text-sm text-muted-foreground">
+
+                  Speech
+
+                </div>
+
+                <div className="mt-2 text-3xl font-bold">
+
+                  {result.benchmark.speechMs} ms
+
+                </div>
+
+              </div>
+
+              <div className="rounded-lg border p-4">
+
+                <div className="text-sm text-muted-foreground">
+
+                  Translation
+
+                </div>
+
+                <div className="mt-2 text-3xl font-bold">
+
+                  {result.benchmark.translationMs} ms
+
+                </div>
+
+              </div>
+
+              <div className="rounded-lg border p-4 md:col-span-2">
+
+                <div className="text-sm text-muted-foreground">
+
+                  Total Pipeline
+
+                </div>
+
+                <div className="mt-2 text-4xl font-bold">
+
+                  {result.benchmark.totalMs} ms
+
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* ------------------------------------------------ */}
+          {/* TTS Benchmark                                    */}
+          {/* ------------------------------------------------ */}
+
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+            <h3 className="text-2xl font-semibold">
+
+              TTS Benchmark
+
+            </h3>
+
+            <div className="mt-6 space-y-4">
+
+              {result.benchmark.tts.map((tts) => (
+
+                <div
+
+                  key={tts.language}
+
+                  className="rounded-lg border p-4"
+
+                >
+
+                  <div className="flex items-center justify-between">
+
+                    <div>
+
+                      <div className="text-lg font-semibold">
+
+                        {tts.language.toUpperCase()}
+
+                      </div>
+
+                      <div className="text-sm text-muted-foreground">
+
+                        {tts.provider}
+
+                        {" • "}
+
+                        {tts.model}
+
+                        {" • "}
+
+                        {tts.voice}
+
+                      </div>
+
+                    </div>
+
+                    <div className="text-2xl font-bold">
+
+                      {tts.processingMs} ms
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+              ))}
+
+            </div>
+
+          </div>
+
+          {/* ------------------------------------------------ */}
+          {/* Generated Audio                                 */}
+          {/* ------------------------------------------------ */}
+
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+
+            <h3 className="text-2xl font-semibold">
+
+              Generated Audio
+
+            </h3>
+
+            <div className="mt-6 space-y-6">
+
+              {Object.entries(result.audio).map(
+
+                ([language, audio]) => (
+
+                  <div key={language}>
+
+                    <div className="mb-2 font-semibold">
+
+                      {language.toUpperCase()}
+
+                    </div>
+
+                    <audio
+
+                      controls
+
+                      className="w-full"
+
+                      src={audio.audio_url}
+
+                    />
+
+                  </div>
+
+                )
+
+              )}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
 
     </div>
 
