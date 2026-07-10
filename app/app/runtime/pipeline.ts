@@ -11,6 +11,11 @@ import {
   RuntimeTTSResult,
 } from "./tts-runtime";
 
+import {
+  createBenchmark,
+  PipelineBenchmark,
+} from "./pipeline-benchmark";
+
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -25,18 +30,6 @@ export interface PipelineRequest {
 
 }
 
-export interface PipelineMetrics {
-
-  speechMs: number;
-
-  translationMs: number;
-
-  ttsMs: number;
-
-  totalMs: number;
-
-}
-
 export interface PipelineResult {
 
   transcript: string;
@@ -47,7 +40,7 @@ export interface PipelineResult {
 
   audio: Record<string, RuntimeTTSResult>;
 
-  metrics: PipelineMetrics;
+  benchmark: PipelineBenchmark;
 
 }
 
@@ -59,12 +52,18 @@ export async function runPipeline(
   request: PipelineRequest
 ): Promise<PipelineResult> {
 
+  const benchmark =
+    createBenchmark();
+
   const pipelineStart =
     performance.now();
 
   /* ---------------------------------------------------------------------- */
   /* Speech                                                                  */
   /* ---------------------------------------------------------------------- */
+
+  const speechStart =
+    performance.now();
 
   const speech =
     await transcribe({
@@ -76,9 +75,18 @@ export async function runPipeline(
 
     });
 
+  benchmark.speechMs =
+    Math.round(
+      performance.now() -
+      speechStart
+    );
+
   /* ---------------------------------------------------------------------- */
   /* Translation                                                              */
   /* ---------------------------------------------------------------------- */
+
+  const translationStart =
+    performance.now();
 
   const translation =
     await translateText({
@@ -94,12 +102,15 @@ export async function runPipeline(
 
     });
 
+  benchmark.translationMs =
+    Math.round(
+      performance.now() -
+      translationStart
+    );
+
   /* ---------------------------------------------------------------------- */
   /* TTS (Parallel)                                                           */
   /* ---------------------------------------------------------------------- */
-
-  const ttsStart =
-    performance.now();
 
   const audioEntries =
     await Promise.all(
@@ -110,6 +121,9 @@ export async function runPipeline(
 
         async ([language, text]) => {
 
+          const start =
+            performance.now();
+
           const result =
             await synthesize({
 
@@ -118,6 +132,27 @@ export async function runPipeline(
               language,
 
             });
+
+          benchmark.tts.push({
+
+            language,
+
+            provider:
+              result.provider,
+
+            model:
+              result.model,
+
+            voice:
+              result.voice,
+
+            processingMs:
+              Math.round(
+                performance.now() -
+                start
+              ),
+
+          });
 
           return [
 
@@ -138,25 +173,21 @@ export async function runPipeline(
       audioEntries
     );
 
-  const ttsMs =
-    Math.round(
-
-      performance.now() -
-      ttsStart
-
-    );
-
   /* ---------------------------------------------------------------------- */
-  /* Final Result                                                             */
+  /* Total                                                                    */
   /* ---------------------------------------------------------------------- */
 
-  const totalMs =
+  benchmark.totalMs =
     Math.round(
 
       performance.now() -
       pipelineStart
 
     );
+
+  /* ---------------------------------------------------------------------- */
+  /* Result                                                                   */
+  /* ---------------------------------------------------------------------- */
 
   return {
 
@@ -171,19 +202,7 @@ export async function runPipeline(
 
     audio,
 
-    metrics: {
-
-      speechMs:
-        speech.processingMs,
-
-      translationMs:
-        translation.processingMs,
-
-      ttsMs,
-
-      totalMs,
-
-    },
+    benchmark,
 
   };
 

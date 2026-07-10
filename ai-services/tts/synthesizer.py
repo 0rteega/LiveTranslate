@@ -1,8 +1,8 @@
 import time
 
+from audio_utils import save_wav
+from engines.engine_router import synthesize
 from metrics import record
-
-from kokoro_provider import synthesize as kokoro_synthesize
 
 
 def speak(
@@ -17,32 +17,45 @@ def speak(
 
     The Runtime already selected:
 
-    - provider
+    - voice engine
     - model
     - voice
 
-    The synthesizer simply dispatches the request
-    to the appropriate provider.
+    The synthesizer is responsible for:
+
+    - dispatching to the correct Voice Engine
+    - measuring execution time
+    - recording metrics
+    - persisting generated audio
+    - building the API response
     """
 
     start = time.perf_counter()
 
-    provider = provider.lower()
+    # --------------------------------------------------
+    # Generate audio using the selected Voice Engine
+    # --------------------------------------------------
 
-    if provider == "kokoro":
+    result = synthesize(
+        provider=provider,
+        text=text,
+        language=language,
+        model=model,
+        voice=voice,
+    )
 
-        result = kokoro_synthesize(
-            text=text,
-            language=language,
-            model=model,
-            voice=voice,
-        )
+    # --------------------------------------------------
+    # Save audio
+    # --------------------------------------------------
 
-    else:
+    audio_file = save_wav(
+        samples=result.samples,
+        sample_rate=result.sample_rate,
+    )
 
-        raise ValueError(
-            f"Unsupported TTS provider: {provider}"
-        )
+    # --------------------------------------------------
+    # Runtime metrics
+    # --------------------------------------------------
 
     processing_ms = int(
         (time.perf_counter() - start) * 1000
@@ -50,6 +63,28 @@ def speak(
 
     record(processing_ms)
 
-    result["processing_ms"] = processing_ms
+    # --------------------------------------------------
+    # API response
+    # --------------------------------------------------
 
-    return result
+    return {
+
+        "audio_url":
+            audio_file["audio_url"],
+
+        "language":
+            result.language,
+
+        "provider":
+            result.provider,
+
+        "model":
+            result.model,
+
+        "voice":
+            result.voice,
+
+        "processing_ms":
+            processing_ms,
+
+    }

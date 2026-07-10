@@ -1,13 +1,6 @@
-import uuid
-
-import soundfile as sf
-
 from kokoro import KPipeline
 
-from config import (
-    GENERATED_FOLDER,
-    PUBLIC_URL,
-)
+from ..voice_result import VoiceResult
 
 # --------------------------------------------------
 # Kokoro language mapping
@@ -35,9 +28,9 @@ KOKORO_LANGUAGE_CODES = {
     # Japanese
     "ja": "j",
 
-  # Korean
-  # Temporary until native Korean support
-  #  "ko": "j",
+    # Korean
+    # Temporary until native Korean support
+    # "ko": "j",
 
     # Portuguese
     "pt": "p",
@@ -45,12 +38,10 @@ KOKORO_LANGUAGE_CODES = {
     # Chinese
     "zh": "z",
 
-    # Dutch
-    # Temporary
+    # Dutch (temporary)
     "nl": "a",
 
-    # German
-    # Temporary
+    # German (temporary)
     "de": "a",
 
 }
@@ -95,18 +86,12 @@ def synthesize(
     language: str,
     model: str,
     voice: str,
-):
+) -> VoiceResult:
     """
-    Executes speech synthesis using Kokoro.
+    Generates speech using Kokoro.
 
-    The Runtime already selected:
-
-    - provider
-    - model
-    - voice
-
-    This provider is responsible only
-    for executing the request.
+    This engine is responsible only for
+    converting text into audio samples.
     """
 
     pipeline = get_pipeline(language)
@@ -129,28 +114,18 @@ def synthesize(
             "Kokoro did not generate audio."
         )
 
-    filename = f"{uuid.uuid4()}.wav"
+    return VoiceResult(
 
-    filepath = GENERATED_FOLDER / filename
+        samples=audio,
 
-    sf.write(
-        filepath,
-        audio,
-        24000,
+        sample_rate=24000,
+
+        language=language,
+
+        provider="kokoro",
+
+        model=model,
+
+        voice=voice,
+
     )
-
-    return {
-
-        "audio_url": (
-            f"{PUBLIC_URL}/generated/{filename}"
-        ),
-
-        "language": language,
-
-        "provider": "kokoro",
-
-        "model": model,
-
-        "voice": voice,
-
-    }

@@ -28,6 +28,14 @@ export interface RuntimeTTSResult {
 
   audio_url: string;
 
+  language: string;
+
+  provider: string;
+
+  model: string;
+
+  voice: string;
+
   processingMs: number;
 
 }
@@ -94,6 +102,18 @@ export async function synthesize(
 
     audio_url:
       response.data.audio_url,
+
+    language:
+      response.data.language,
+
+    provider:
+      response.data.provider,
+
+    model:
+      response.data.model,
+
+    voice:
+      response.data.voice,
 
     processingMs:
       response.data.processing_ms,

@@ -48,7 +48,7 @@ export interface TTSSpeakRequest {
   language: string;
 
   /**
-   * Runtime-selected provider
+   * Runtime-selected voice engine
    */
   provider: string;
 
@@ -65,17 +65,25 @@ export interface TTSSpeakRequest {
 }
 
 export interface TTSSpeakResponse {
+
   success: boolean;
 
   data: {
 
     audio_url: string;
 
-    processing_ms: number;
-
     language: string;
 
+    provider: string;
+
+    model: string;
+
+    voice: string;
+
+    processing_ms: number;
+
   };
+
 }
 
 /* --------------------------------------------------------
