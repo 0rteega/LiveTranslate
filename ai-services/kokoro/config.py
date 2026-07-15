@@ -4,18 +4,12 @@ from pathlib import Path
 # Service
 # --------------------------------------------------
 
-SERVICE_NAME = "TTS"
+SERVICE_NAME = "Kokoro"
 
 HOST = "0.0.0.0"
 PORT = 8002
 
-# Public URL used by the frontend to retrieve
-# generated audio files.
-#
-# In production this will become something like:
-# https://api.livetranslate.app
-#
-PUBLIC_URL = "http://localhost:8002"
+PUBLIC_URL = f"http://localhost:{PORT}"
 
 # --------------------------------------------------
 # Paths

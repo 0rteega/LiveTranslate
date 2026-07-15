@@ -7,13 +7,14 @@ from fastapi.staticfiles import StaticFiles
 from config import (
     HOST,
     PORT,
+    SERVICE_NAME,
 )
 
 from routes import router
 
 app = FastAPI(
-    title="LiveTranslate TTS Service",
-    version="0.6.2",
+    title="LiveTranslate Kokoro Service",
+    version="0.7.1",
 )
 
 app.add_middleware(
@@ -50,8 +51,10 @@ app.include_router(router)
 def root():
 
     return {
-        "service": "LiveTranslate TTS",
+        "service": SERVICE_NAME,
+        "provider": "Kokoro",
         "status": "running",
+        "version": "0.7.1",
     }
 
 

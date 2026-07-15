@@ -2,6 +2,8 @@ from fastapi import APIRouter
 
 from config import (
     MODEL_NAME,
+    PROVIDER_NAME,
+    SERVICE_NAME,
 )
 
 from logs import (
@@ -30,7 +32,8 @@ def health():
         "success": True,
         "data": {
             "status": "healthy",
-            "service": "tts",
+            "service": SERVICE_NAME,
+            "provider": PROVIDER_NAME,
         },
     }
 
@@ -45,8 +48,8 @@ def config():
     return {
         "success": True,
         "data": {
+            "provider": PROVIDER_NAME,
             "model": MODEL_NAME,
-            "provider": "Kokoro",
         },
     }
 
@@ -114,7 +117,7 @@ def delete_logs():
 def speak_text(request: SpeakRequest):
 
     add(
-        "TTS",
+        SERVICE_NAME,
         "INFO",
         (
             f"Synthesis requested "
@@ -134,7 +137,7 @@ def speak_text(request: SpeakRequest):
     )
 
     add(
-        "TTS",
+        SERVICE_NAME,
         "INFO",
         "Speech synthesis completed.",
     )

@@ -1,7 +1,7 @@
 import time
 
 from audio_utils import save_wav
-from engines.engine_router import synthesize
+from engine_router import synthesize
 from metrics import record
 
 

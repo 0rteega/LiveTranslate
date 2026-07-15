@@ -1,6 +1,7 @@
 from kokoro import KPipeline
 
-from ..voice_result import VoiceResult
+from voice_result import VoiceResult
+
 
 # --------------------------------------------------
 # Kokoro language mapping
@@ -46,6 +47,7 @@ KOKORO_LANGUAGE_CODES = {
 
 }
 
+
 # --------------------------------------------------
 # Cached pipelines
 # --------------------------------------------------
@@ -70,9 +72,13 @@ def get_pipeline(language: str):
 
     if kokoro_language not in _PIPELINES:
 
+        print(f"[Kokoro] Loading '{kokoro_language}' pipeline...")
+
         _PIPELINES[kokoro_language] = KPipeline(
             lang_code=kokoro_language
         )
+
+        print(f"[Kokoro] '{kokoro_language}' pipeline ready.")
 
     return _PIPELINES[kokoro_language]
 
