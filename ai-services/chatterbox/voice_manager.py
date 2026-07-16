@@ -1,72 +1,92 @@
-from pathlib import Path
-
 from voice_library import get_voice_path
+
 
 # --------------------------------------------------
 # Voice Manager
 # --------------------------------------------------
 #
-# Runtime knows only semantic voice names:
+# Runtime knows only semantic voice names.
 #
-#     default
-#     speaker
-#     custom
-#     fr_demo
-#     pt_br_demo
+# This manager translates Runtime voice requests
+# into provider-specific voice identifiers.
 #
-# The Chatterbox provider translates those
-# semantic names into reference audio files.
+# It intentionally does NOT return filesystem paths.
 #
-# IMPORTANT
-#
-# "default" does NOT resolve to a WAV file.
-#
-# It uses the built-in Chatterbox conditionals
-# (conds.pt), therefore this manager returns None.
+# The engine decides when it needs to load the
+# underlying WAV file.
 #
 # --------------------------------------------------
 
 
-def resolve_voice(
-    voice: str = "default",
-) -> Path | None:
+def get_language_default_voice(
+    language: str,
+) -> str:
     """
-    Resolves a Runtime voice request.
+    Returns the bundled demo voice ID
+    for the requested Runtime language.
+    """
 
-    Returns:
+    if language == "pt":
+
+        return "pt_pt_demo"
+
+    if language == "pt-PT":
+
+        return "pt_pt_demo"
+
+    if language == "pt-BR":
+
+        return "pt_br_demo"
+
+    return f"{language}_demo"
+
+
+# --------------------------------------------------
+# Voice Resolution
+# --------------------------------------------------
+
+def resolve_voice_id(
+    language: str,
+    voice: str,
+) -> str | None:
+    """
+    Resolves a Runtime voice request into
+    a provider voice identifier.
+
+    Returns
 
         None
-            Use Chatterbox built-in voice.
+            Built-in Chatterbox conditionals.
 
-        Path
-            Use the specified reference audio.
+        str
+            Bundled voice identifier.
     """
-
-    # --------------------------------------------------
-    # Built-in Chatterbox voice
-    # --------------------------------------------------
 
     if voice == "default":
 
         return None
 
-    # --------------------------------------------------
-    # Bundled demo voices
-    # --------------------------------------------------
+    if voice == "language_default":
+
+        return get_language_default_voice(
+            language
+        )
 
     if voice.endswith("_demo"):
 
-        return get_voice_path(voice)
+        return voice
 
-    # --------------------------------------------------
-    # Future:
-    #
-    # speaker
-    # custom
-    # conference
-    # cached conditionals
-    #
-    # --------------------------------------------------
+    if voice == "speaker":
+
+        raise NotImplementedError(
+            "Speaker voice has not been implemented yet."
+        )
+
+    if voice == "custom":
+
+        raise NotImplementedError(
+            "Custom voices have not been implemented yet."
+        )
 
     raise ValueError(
         f"Unsupported voice '{voice}'."
@@ -74,15 +94,34 @@ def resolve_voice(
 
 
 # --------------------------------------------------
-# Helpers
+# Convenience
 # --------------------------------------------------
 
+def get_voice_file(
+    voice_id: str,
+):
+
+    return get_voice_path(
+        voice_id
+    )
+
+
+# --------------------------------------------------
+# Helpers
+# --------------------------------------------------
 
 def is_default_voice(
     voice: str,
 ) -> bool:
 
     return voice == "default"
+
+
+def is_language_default_voice(
+    voice: str,
+) -> bool:
+
+    return voice == "language_default"
 
 
 def is_demo_voice(

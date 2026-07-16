@@ -1,17 +1,36 @@
-from pathlib import Path
+from copy import deepcopy
 
 import torch
 
-from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+from vendor.chatterbox.chatterbox.mtl_tts import (
+    ChatterboxMultilingualTTS,
+    Conditionals,
+)
 
-from voice_manager import resolve_voice
+from voice_manager import (
+    resolve_voice_id,
+    get_voice_file,
+)
+
 from voice_result import VoiceResult
+
 
 # --------------------------------------------------
 # Model
 # --------------------------------------------------
 
 _MODEL: ChatterboxMultilingualTTS | None = None
+
+# Immutable copy of Chatterbox's built-in conds.pt.
+#
+# Chatterbox overwrites self.conds whenever
+# prepare_conditionals() is called.
+#
+# We preserve a pristine copy so the Runtime
+# "default" voice always behaves deterministically.
+#
+_BUILTIN_CONDS: Conditionals | None = None
+
 
 DEVICE = (
     "cuda"
@@ -25,19 +44,9 @@ DEVICE = (
 # --------------------------------------------------
 
 def load_model() -> ChatterboxMultilingualTTS:
-    """
-    Loads the multilingual Chatterbox model.
-
-    During development we intentionally use
-    from_pretrained() so Chatterbox downloads
-    the required model automatically.
-
-    In production this will be replaced by
-    from_local() after the model is vendored
-    into the LiveTranslate repository.
-    """
 
     global _MODEL
+    global _BUILTIN_CONDS
 
     if _MODEL is not None:
 
@@ -52,6 +61,20 @@ def load_model() -> ChatterboxMultilingualTTS:
 
     _MODEL = ChatterboxMultilingualTTS.from_pretrained(
         device=DEVICE,
+    )
+
+    # --------------------------------------------------
+    # Preserve built-in conditionals
+    # --------------------------------------------------
+
+    if _MODEL.conds is None:
+
+        raise RuntimeError(
+            "Chatterbox did not load builtin conditionals."
+        )
+
+    _BUILTIN_CONDS = deepcopy(
+        _MODEL.conds
     )
 
     print()
@@ -75,8 +98,10 @@ def get_model() -> ChatterboxMultilingualTTS:
 def unload_model():
 
     global _MODEL
+    global _BUILTIN_CONDS
 
     _MODEL = None
+    _BUILTIN_CONDS = None
 
     if torch.cuda.is_available():
 
@@ -102,8 +127,49 @@ def device_name() -> str:
 
 
 # --------------------------------------------------
-# Speech Synthesis
+# Voice Preparation
 # --------------------------------------------------
+
+def _prepare_voice(
+    chatterbox: ChatterboxMultilingualTTS,
+    language: str,
+    voice: str,
+):
+
+    global _BUILTIN_CONDS
+
+    voice_id = resolve_voice_id(
+        language=language,
+        voice=voice,
+    )
+
+    # --------------------------------------------------
+    # Built-in Chatterbox voice
+    # --------------------------------------------------
+
+    if voice_id is None:
+
+        chatterbox.conds = deepcopy(
+            _BUILTIN_CONDS
+        )
+
+        return
+
+    # --------------------------------------------------
+    # Language bundled voice
+    # --------------------------------------------------
+
+    wav = get_voice_file(
+        voice_id
+    )
+
+    chatterbox.prepare_conditionals(
+        wav,
+    )
+    
+    # --------------------------------------------------
+    # Speech Synthesis
+    # --------------------------------------------------
 
 def synthesize(
     text: str,
@@ -113,15 +179,31 @@ def synthesize(
 ) -> VoiceResult:
     """
     Generates multilingual speech.
+
+    Runtime responsibilities:
+
+    - ensure correct voice conditioning
+    - execute inference
+    - normalize the response
     """
 
     chatterbox = get_model()
 
-    audio_prompt = resolve_voice(
+    # --------------------------------------------------
+    # Prepare conditioning
+    # --------------------------------------------------
+
+    _prepare_voice(
+        chatterbox=chatterbox,
+        language=language,
         voice=voice,
     )
 
-    kwargs = dict(
+    # --------------------------------------------------
+    # Generate audio
+    # --------------------------------------------------
+
+    audio = chatterbox.generate(
 
         text=text,
 
@@ -129,11 +211,9 @@ def synthesize(
 
     )
 
-    if audio_prompt is not None:
-
-        kwargs["audio_prompt_path"] = str(audio_prompt)
-
-    audio = chatterbox.generate(**kwargs)
+    # --------------------------------------------------
+    # Response
+    # --------------------------------------------------
 
     return VoiceResult(
 
