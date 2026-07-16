@@ -14,6 +14,19 @@ from voice_manager import (
 
 from voice_result import VoiceResult
 
+# --------------------------------------------------
+# Debug
+# --------------------------------------------------
+
+DEBUG = True
+
+
+def debug(message: str):
+
+    if DEBUG:
+
+        print(f"[Chatterbox] {message}")
+
 
 # --------------------------------------------------
 # Model
@@ -31,6 +44,12 @@ _MODEL: ChatterboxMultilingualTTS | None = None
 #
 _BUILTIN_CONDS: Conditionals | None = None
 
+# --------------------------------------------------
+# Voice Cache
+# --------------------------------------------------
+
+_LAST_VOICE_ID: str | None = None
+_LAST_CONDS: Conditionals | None = None
 
 DEVICE = (
     "cuda"
@@ -54,10 +73,10 @@ def load_model() -> ChatterboxMultilingualTTS:
 
     print()
 
-    print("----------------------------------------")
-    print("Loading Chatterbox Multilingual...")
-    print(f"Device : {DEVICE}")
-    print("----------------------------------------")
+    debug("----------------------------------------")
+    debug("Loading Chatterbox Multilingual...")
+    debug(f"Device : {DEVICE}")
+    debug("----------------------------------------")
 
     _MODEL = ChatterboxMultilingualTTS.from_pretrained(
         device=DEVICE,
@@ -79,10 +98,10 @@ def load_model() -> ChatterboxMultilingualTTS:
 
     print()
 
-    print("----------------------------------------")
-    print("Chatterbox Ready")
-    print("----------------------------------------")
-
+    debug("----------------------------------------")
+    debug("Chatterbox Ready")
+    debug("----------------------------------------")
+    
     return _MODEL
 
 
@@ -102,6 +121,11 @@ def unload_model():
 
     _MODEL = None
     _BUILTIN_CONDS = None
+    global _LAST_VOICE_ID
+    global _LAST_CONDS
+
+    _LAST_VOICE_ID = None
+    _LAST_CONDS = None
 
     if torch.cuda.is_available():
 
@@ -135,19 +159,32 @@ def _prepare_voice(
     language: str,
     voice: str,
 ):
-
     global _BUILTIN_CONDS
+    global _LAST_VOICE_ID
+    global _LAST_CONDS
+
+    debug(
+        f"Preparing voice '{voice}' ({language})"
+    )
 
     voice_id = resolve_voice_id(
         language=language,
         voice=voice,
     )
 
+    debug(
+        f"Resolved voice id: {voice_id}"
+    )
+
     # --------------------------------------------------
-    # Built-in Chatterbox voice
+    # Built-in voice
     # --------------------------------------------------
 
     if voice_id is None:
+
+        debug(
+            "Using built-in Chatterbox conditionals."
+        )
 
         chatterbox.conds = deepcopy(
             _BUILTIN_CONDS
@@ -156,20 +193,58 @@ def _prepare_voice(
         return
 
     # --------------------------------------------------
-    # Language bundled voice
+    # Cached conditionals
     # --------------------------------------------------
+
+    if (
+        voice_id == _LAST_VOICE_ID
+        and _LAST_CONDS is not None
+    ):
+
+        debug(
+            f"Using cached conditionals ({voice_id})"
+        )
+
+        chatterbox.conds = deepcopy(
+            _LAST_CONDS
+        )
+
+        return
+
+    # --------------------------------------------------
+    # Build new conditionals
+    # --------------------------------------------------
+
+    debug(
+        f"Loading reference voice: {voice_id}"
+    )
 
     wav = get_voice_file(
         voice_id
     )
 
+    debug(
+        "Preparing new conditionals..."
+    )
+
     chatterbox.prepare_conditionals(
         wav,
     )
+
+    debug(
+        "Conditionals ready."
+    )
+
+    _LAST_VOICE_ID = voice_id
+
+    _LAST_CONDS = deepcopy(
+        chatterbox.conds
+    )
+
+    debug(
+        f"Cached voice: {voice_id}"
+    )
     
-    # --------------------------------------------------
-    # Speech Synthesis
-    # --------------------------------------------------
 
 def synthesize(
     text: str,
