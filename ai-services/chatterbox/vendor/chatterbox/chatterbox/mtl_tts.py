@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import os
+import time
 
 import librosa
 import torch
@@ -18,6 +19,34 @@ from .models.voice_encoder import VoiceEncoder
 from .models.t3.modules.cond_enc import T3Cond
 
 REPO_ID = "ResembleAI/chatterbox"
+
+# LiveTranslate uses Chatterbox Multilingual V3 by default.
+DEFAULT_MULTILINGUAL_T3_MODEL = "t3_mtl23ls_v3.safetensors"
+
+MULTILINGUAL_T3_MODELS = {
+    "v2": "t3_mtl23ls_v2.safetensors",
+    "t3_mtl23ls_v2": "t3_mtl23ls_v2.safetensors",
+    "v3": "t3_mtl23ls_v3.safetensors",
+    "t3_mtl23ls_v3": "t3_mtl23ls_v3.safetensors",
+}
+
+
+def _resolve_multilingual_t3_model(t3_model: str | None) -> str:
+    """Resolve a friendly model name or explicit safetensors filename."""
+    if t3_model is None:
+        return DEFAULT_MULTILINGUAL_T3_MODEL
+
+    if t3_model in MULTILINGUAL_T3_MODELS:
+        return MULTILINGUAL_T3_MODELS[t3_model]
+
+    if t3_model.endswith(".safetensors"):
+        return t3_model
+
+    raise ValueError(
+        f"Unknown multilingual T3 model '{t3_model}'. "
+        f"Expected one of {sorted(MULTILINGUAL_T3_MODELS)} "
+        "or a .safetensors filename."
+    )
 
 # Supported languages for the multilingual model
 SUPPORTED_LANGUAGES = {
@@ -159,8 +188,14 @@ class ChatterboxMultilingualTTS:
         return SUPPORTED_LANGUAGES.copy()
 
     @classmethod
-    def from_local(cls, ckpt_dir, device) -> 'ChatterboxMultilingualTTS':
+    def from_local(
+        cls,
+        ckpt_dir,
+        device,
+        t3_model: str | None = None,
+    ) -> 'ChatterboxMultilingualTTS':
         ckpt_dir = Path(ckpt_dir)
+        t3_model = _resolve_multilingual_t3_model(t3_model)
 
         # Always load to CPU first for non-CUDA devices to handle CUDA-saved models
         if device in ["cpu", "mps"]:
@@ -175,7 +210,7 @@ class ChatterboxMultilingualTTS:
         ve.to(device).eval()
 
         t3 = T3(T3Config.multilingual())
-        t3_state = load_safetensors(ckpt_dir / "t3_mtl23ls_v2.safetensors")
+        t3_state = load_safetensors(ckpt_dir / t3_model)
         if "model" in t3_state.keys():
             t3_state = t3_state["model"][0]
         t3.load_state_dict(t3_state)
@@ -198,7 +233,11 @@ class ChatterboxMultilingualTTS:
         return cls(t3, s3gen, ve, tokenizer, device, conds=conds)
 
     @classmethod
-    def from_pretrained(cls, device: torch.device) -> 'ChatterboxMultilingualTTS':
+    def from_pretrained(
+        cls,
+        device: torch.device,
+        t3_model: str | None = None,
+    ) -> 'ChatterboxMultilingualTTS':
         # Check if MPS is available on macOS
         if device == "mps" and not torch.backends.mps.is_available():
             if not torch.backends.mps.is_built():
@@ -207,16 +246,26 @@ class ChatterboxMultilingualTTS:
                 print("MPS not available because the current MacOS version is not 12.3+ and/or you do not have an MPS-enabled device on this machine.")
             device = "cpu"
 
+        t3_model = _resolve_multilingual_t3_model(t3_model)
+        print(f"[Chatterbox] Loading multilingual T3 checkpoint: {t3_model}")
+
         ckpt_dir = Path(
             snapshot_download(
                 repo_id=REPO_ID,
                 repo_type="model",
                 revision="main",
-                allow_patterns=["ve.pt", "t3_mtl23ls_v2.safetensors", "s3gen.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json"],
+                allow_patterns=[
+                    "ve.pt",
+                    t3_model,
+                    "s3gen.pt",
+                    "grapheme_mtl_merged_expanded_v1.json",
+                    "conds.pt",
+                    "Cangjie5_TC.json",
+                ],
                 token=os.getenv("HF_TOKEN"),
             )
         )
-        return cls.from_local(ckpt_dir, device)
+        return cls.from_local(ckpt_dir, device, t3_model=t3_model)
     
     def prepare_conditionals(self, wav_fpath, exaggeration=0.5):
         ## Load reference wav
@@ -257,60 +306,270 @@ class ChatterboxMultilingualTTS:
         min_p=0.05,
         top_p=1.0,
     ):
-        # Validate language_id
-        if language_id and language_id.lower() not in SUPPORTED_LANGUAGES:
+        """Generate speech and print detailed stage-level profiling."""
+
+        def synchronize_device():
+            if torch.cuda.is_available() and str(self.device).startswith("cuda"):
+                torch.cuda.synchronize()
+
+        total_started_at = time.perf_counter()
+        normalized_language_id = language_id.lower() if language_id else None
+
+        if normalized_language_id and normalized_language_id not in SUPPORTED_LANGUAGES:
             supported_langs = ", ".join(SUPPORTED_LANGUAGES.keys())
             raise ValueError(
                 f"Unsupported language_id '{language_id}'. "
                 f"Supported languages: {supported_langs}"
             )
-        
-        if audio_prompt_path:
-            self.prepare_conditionals(audio_prompt_path, exaggeration=exaggeration)
-        else:
-            assert self.conds is not None, "Please `prepare_conditionals` first or specify `audio_prompt_path`"
 
-        # Update exaggeration if needed
-        if float(exaggeration) != float(self.conds.t3.emotion_adv[0, 0, 0].item()):
-            _cond: T3Cond = self.conds.t3
-            self.conds.t3 = T3Cond(
-                speaker_emb=_cond.speaker_emb,
-                cond_prompt_speech_tokens=_cond.cond_prompt_speech_tokens,
-                emotion_adv=exaggeration * torch.ones(1, 1, 1),
-            ).to(device=self.device)
+        conditional_time_ms = 0.0
+        exaggeration_time_ms = 0.0
+        tokenization_time_ms = 0.0
+        t3_time_ms = 0.0
+        token_cleanup_time_ms = 0.0
+        s3gen_time_ms = 0.0
+        watermark_time_ms = 0.0
+        output_conversion_time_ms = 0.0
 
-        # Norm and tokenize text
-        text = punc_norm(text)
-        text_tokens = self.tokenizer.text_to_tokens(text, language_id=language_id.lower() if language_id else None).to(self.device)
-        text_tokens = torch.cat([text_tokens, text_tokens], dim=0)  # Need two seqs for CFG
+        text_token_count = 0
+        raw_speech_token_count = 0
+        valid_speech_token_count = 0
+        audio_sample_count = 0
+        audio_duration_seconds = 0.0
 
-        sot = self.t3.hp.start_text_token
-        eot = self.t3.hp.stop_text_token
-        text_tokens = F.pad(text_tokens, (1, 0), value=sot)
-        text_tokens = F.pad(text_tokens, (0, 1), value=eot)
+        print()
+        print("=" * 60)
+        print("CHATTERBOX GENERATION PROFILE")
+        print("=" * 60)
+        print(f"Language ID           : {normalized_language_id or 'None'}")
+        print(
+            f"Language              : "
+            f"{SUPPORTED_LANGUAGES.get(normalized_language_id, 'Unknown')}"
+        )
+        print(f"Input characters      : {len(text) if text else 0}")
+        print(
+            f"Audio prompt          : "
+            f"{audio_prompt_path or 'Preloaded conditionals'}"
+        )
+        print("-" * 60)
+        print("Generation parameters")
+        print("-" * 60)
+        print(f"Exaggeration          : {exaggeration}")
+        print(f"CFG weight            : {cfg_weight}")
+        print(f"Temperature           : {temperature}")
+        print(f"Repetition penalty    : {repetition_penalty}")
+        print(f"Min P                 : {min_p}")
+        print(f"Top P                 : {top_p}")
+        print("Maximum new tokens    : 1000")
+        print("-" * 60)
 
-        with torch.inference_mode():
-            speech_tokens = self.t3.inference(
-                t3_cond=self.conds.t3,
-                text_tokens=text_tokens,
-                max_new_tokens=1000,  # TODO: use the value in config
-                temperature=temperature,
-                cfg_weight=cfg_weight,
-                repetition_penalty=repetition_penalty,
-                min_p=min_p,
-                top_p=top_p,
+        try:
+            if audio_prompt_path:
+                synchronize_device()
+                stage_started_at = time.perf_counter()
+
+                self.prepare_conditionals(
+                    audio_prompt_path,
+                    exaggeration=exaggeration,
+                )
+
+                synchronize_device()
+                conditional_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+            else:
+                assert self.conds is not None, (
+                    "Please `prepare_conditionals` first "
+                    "or specify `audio_prompt_path`"
+                )
+
+            current_exaggeration = float(
+                self.conds.t3.emotion_adv[0, 0, 0].item()
             )
-            # Extract only the conditional batch.
-            speech_tokens = speech_tokens[0]
 
-            # TODO: output becomes 1D
-            speech_tokens = drop_invalid_tokens(speech_tokens)
-            speech_tokens = speech_tokens.to(self.device)
+            if float(exaggeration) != current_exaggeration:
+                synchronize_device()
+                stage_started_at = time.perf_counter()
 
-            wav, _ = self.s3gen.inference(
-                speech_tokens=speech_tokens,
-                ref_dict=self.conds.gen,
+                current_conditionals: T3Cond = self.conds.t3
+                self.conds.t3 = T3Cond(
+                    speaker_emb=current_conditionals.speaker_emb,
+                    cond_prompt_speech_tokens=(
+                        current_conditionals.cond_prompt_speech_tokens
+                    ),
+                    emotion_adv=exaggeration * torch.ones(1, 1, 1),
+                ).to(device=self.device)
+
+                synchronize_device()
+                exaggeration_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+
+            synchronize_device()
+            stage_started_at = time.perf_counter()
+
+            normalized_text = punc_norm(text)
+            text_tokens = self.tokenizer.text_to_tokens(
+                normalized_text,
+                language_id=normalized_language_id,
+            ).to(self.device)
+            text_token_count = int(text_tokens.numel())
+
+            text_tokens = torch.cat([text_tokens, text_tokens], dim=0)
+            text_tokens = F.pad(
+                text_tokens,
+                (1, 0),
+                value=self.t3.hp.start_text_token,
             )
-            wav = wav.squeeze(0).detach().cpu().numpy()
-            watermarked_wav = self.watermarker.apply_watermark(wav, sample_rate=self.sr)
-        return torch.from_numpy(watermarked_wav).unsqueeze(0)
+            text_tokens = F.pad(
+                text_tokens,
+                (0, 1),
+                value=self.t3.hp.stop_text_token,
+            )
+
+            synchronize_device()
+            tokenization_time_ms = (
+                time.perf_counter() - stage_started_at
+            ) * 1000.0
+
+            print(f"Normalized text       : {normalized_text}")
+            print(f"Text tokens           : {text_token_count}")
+            print("-" * 60)
+
+            with torch.inference_mode():
+                print("[Profile] Starting T3 inference...")
+                synchronize_device()
+                stage_started_at = time.perf_counter()
+
+                speech_tokens = self.t3.inference(
+                    t3_cond=self.conds.t3,
+                    text_tokens=text_tokens,
+                    max_new_tokens=1000,
+                    temperature=temperature,
+                    cfg_weight=cfg_weight,
+                    repetition_penalty=repetition_penalty,
+                    min_p=min_p,
+                    top_p=top_p,
+                )
+
+                synchronize_device()
+                t3_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+
+                speech_tokens = speech_tokens[0]
+                raw_speech_token_count = int(speech_tokens.numel())
+
+                synchronize_device()
+                stage_started_at = time.perf_counter()
+
+                speech_tokens = drop_invalid_tokens(speech_tokens)
+                speech_tokens = speech_tokens.to(self.device)
+
+                synchronize_device()
+                token_cleanup_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+                valid_speech_token_count = int(speech_tokens.numel())
+
+                print(
+                    "[Profile] T3 inference complete: "
+                    f"{valid_speech_token_count} valid speech tokens"
+                )
+                print("[Profile] Starting S3Gen inference...")
+
+                synchronize_device()
+                stage_started_at = time.perf_counter()
+
+                wav, _ = self.s3gen.inference(
+                    speech_tokens=speech_tokens,
+                    ref_dict=self.conds.gen,
+                )
+
+                synchronize_device()
+                s3gen_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+
+                wav = wav.squeeze(0).detach().cpu().numpy()
+                audio_sample_count = int(wav.size)
+                if self.sr > 0:
+                    audio_duration_seconds = audio_sample_count / self.sr
+
+                print("[Profile] S3Gen inference complete.")
+
+                stage_started_at = time.perf_counter()
+                watermarked_wav = self.watermarker.apply_watermark(
+                    wav,
+                    sample_rate=self.sr,
+                )
+                watermark_time_ms = (
+                    time.perf_counter() - stage_started_at
+                ) * 1000.0
+
+            stage_started_at = time.perf_counter()
+            output = torch.from_numpy(watermarked_wav).unsqueeze(0)
+            output_conversion_time_ms = (
+                time.perf_counter() - stage_started_at
+            ) * 1000.0
+
+            total_time_ms = (
+                time.perf_counter() - total_started_at
+            ) * 1000.0
+            real_time_factor = (
+                (total_time_ms / 1000.0) / audio_duration_seconds
+                if audio_duration_seconds > 0
+                else None
+            )
+
+            print()
+            print("-" * 60)
+            print("PROFILING RESULTS")
+            print("-" * 60)
+            print(f"Conditional preparation: {conditional_time_ms:>10.2f} ms")
+            print(f"Exaggeration update     : {exaggeration_time_ms:>10.2f} ms")
+            print(f"Text tokenization       : {tokenization_time_ms:>10.2f} ms")
+            print(f"T3 inference            : {t3_time_ms:>10.2f} ms")
+            print(f"Token cleanup           : {token_cleanup_time_ms:>10.2f} ms")
+            print(f"S3Gen inference         : {s3gen_time_ms:>10.2f} ms")
+            print(f"Watermark               : {watermark_time_ms:>10.2f} ms")
+            print(f"Output conversion       : {output_conversion_time_ms:>10.2f} ms")
+            print("-" * 60)
+            print(f"Raw speech tokens       : {raw_speech_token_count}")
+            print(f"Valid speech tokens     : {valid_speech_token_count}")
+            print(
+                f"Removed speech tokens   : "
+                f"{raw_speech_token_count - valid_speech_token_count}"
+            )
+            print(f"Audio samples           : {audio_sample_count}")
+            print(f"Audio duration          : {audio_duration_seconds:.2f} seconds")
+            print(
+                f"Real-time factor        : "
+                f"{real_time_factor:.3f}" if real_time_factor is not None
+                else "Real-time factor        : N/A"
+            )
+            print("-" * 60)
+            print(f"TOTAL GENERATION TIME   : {total_time_ms:>10.2f} ms")
+            print("=" * 60)
+            print()
+
+            return output
+
+        except Exception as error:
+            total_time_ms = (
+                time.perf_counter() - total_started_at
+            ) * 1000.0
+
+            print()
+            print("-" * 60)
+            print("CHATTERBOX GENERATION FAILED")
+            print("-" * 60)
+            print(f"Language               : {normalized_language_id or 'None'}")
+            print(f"Elapsed time           : {total_time_ms:.2f} ms")
+            print(f"Error type             : {type(error).__name__}")
+            print(f"Error                  : {error}")
+            print("=" * 60)
+            print()
+
+            raise
+

@@ -49,7 +49,6 @@ _BUILTIN_CONDS: Conditionals | None = None
 # --------------------------------------------------
 
 _LAST_VOICE_ID: str | None = None
-_LAST_CONDS: Conditionals | None = None
 
 DEVICE = (
     "cuda"
@@ -122,10 +121,10 @@ def unload_model():
     _MODEL = None
     _BUILTIN_CONDS = None
     global _LAST_VOICE_ID
-    global _LAST_CONDS
+
 
     _LAST_VOICE_ID = None
-    _LAST_CONDS = None
+
 
     if torch.cuda.is_available():
 
@@ -161,7 +160,6 @@ def _prepare_voice(
 ):
     global _BUILTIN_CONDS
     global _LAST_VOICE_ID
-    global _LAST_CONDS
 
     debug(
         f"Preparing voice '{voice}' ({language})"
@@ -174,6 +172,10 @@ def _prepare_voice(
 
     debug(
         f"Resolved voice id: {voice_id}"
+    )
+
+    debug(
+        f"Current loaded voice: {_LAST_VOICE_ID}"
     )
 
     # --------------------------------------------------
@@ -190,23 +192,18 @@ def _prepare_voice(
             _BUILTIN_CONDS
         )
 
+        _LAST_VOICE_ID = None
+
         return
 
     # --------------------------------------------------
-    # Cached conditionals
+    # Already loaded
     # --------------------------------------------------
 
-    if (
-        voice_id == _LAST_VOICE_ID
-        and _LAST_CONDS is not None
-    ):
+    if voice_id == _LAST_VOICE_ID:
 
         debug(
-            f"Using cached conditionals ({voice_id})"
-        )
-
-        chatterbox.conds = deepcopy(
-            _LAST_CONDS
+            f"Voice '{voice_id}' already loaded."
         )
 
         return
@@ -237,14 +234,10 @@ def _prepare_voice(
 
     _LAST_VOICE_ID = voice_id
 
-    _LAST_CONDS = deepcopy(
-        chatterbox.conds
+    debug(
+        f"Current loaded voice: {voice_id}"
     )
 
-    debug(
-        f"Cached voice: {voice_id}"
-    )
-    
 
 def synthesize(
     text: str,
