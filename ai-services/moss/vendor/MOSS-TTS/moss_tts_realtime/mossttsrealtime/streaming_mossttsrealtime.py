@@ -829,29 +829,47 @@ class AudioStreamDecoder:
         return torch.cat(frames, dim=0)
 
     def _decode(self, tokens: torch.Tensor) -> torch.Tensor:
-        device = self.device
-        if device is None:
-            if hasattr(self.codec, "device"):
-                device = self.codec.device
+            device = self.device
+
+            if device is None:
+                if hasattr(self.codec, "device"):
+                    device = self.codec.device
+                else:
+                    try:
+                        device = next(self.codec.parameters()).device
+                    except Exception:
+                        device = None
+
+            if device is not None:
+                tokens = tokens.to(device)
+
+            tokens_t = tokens.permute(1, 0)
+            decode_kwargs = dict(self.decode_kwargs) if self.decode_kwargs else {}
+
+            if self.decode_chunk_duration is None:
+                decoded = self.codec.decode(
+                    tokens_t,
+                    **decode_kwargs,
+                )
             else:
-                try:
-                    device = next(self.codec.parameters()).device
-                except Exception:
-                    device = None
-        if device is not None:
-            tokens = tokens.to(device)
-        tokens_t = tokens.permute(1, 0)
-        decode_kwargs = dict(self.decode_kwargs) if self.decode_kwargs else {}
-        decoded = self.codec.decode(tokens_t, chunk_duration=self.decode_chunk_duration)
-        if isinstance(decoded, dict):
-            wav = decoded["audio"][0]
-        else:
-            wav = decoded
-        if isinstance(wav, np.ndarray):
-            wav = torch.from_numpy(wav)
-        if wav.dim() > 1:
-            wav = wav.squeeze(0)
-        return wav
+                decoded = self.codec.decode(
+                    tokens_t,
+                    chunk_duration=self.decode_chunk_duration,
+                    **decode_kwargs,
+                )
+
+            if isinstance(decoded, dict):
+                wav = decoded["audio"][0]
+            else:
+                wav = decoded
+
+            if isinstance(wav, np.ndarray):
+                wav = torch.from_numpy(wav)
+
+            if wav.dim() > 1:
+                wav = wav.squeeze(0)
+
+            return wav
 
     def _apply_crossfade(self, wav: torch.Tensor, final_chunk: bool = False) -> torch.Tensor:
         if self.overlap_frames <= 0:
