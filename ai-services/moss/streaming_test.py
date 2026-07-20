@@ -75,6 +75,13 @@ def parse_args() -> argparse.Namespace:
         default=0.0,
         help="Delay in seconds between simulated text deltas.",
     )
+
+    parser.add_argument(
+        "--stream-mode",
+        choices=["chars","words"],
+        default="words",
+        help="How simulated translation text is streamed.",
+    )
     parser.add_argument(
         "--drain-step",
         type=int,
@@ -155,22 +162,37 @@ def text_delta_stream(
     *,
     chunk_chars: int,
     delay_seconds: float,
+    stream_mode: str="words",
 ) -> Iterator[str]:
-    """
-    Simulate incremental translated text from a streaming translation runtime.
-    """
-
-    if chunk_chars < 1:
-        raise ValueError("--delta-chars must be at least 1.")
+    """Simulate incremental translated text."""
 
     if delay_seconds < 0:
         raise ValueError("--delta-delay must not be negative.")
 
-    for start in range(0, len(text), chunk_chars):
-        if delay_seconds > 0 and start > 0:
-            time.sleep(delay_seconds)
+    if stream_mode == "words":
+        current=""
+        for word in text.split():
+            if current:
+                current+=" "
+            current+=word
+            if len(current)>=12 or word.endswith((".", "!", "?", ",", ";", ":")):
+                if delay_seconds>0:
+                    time.sleep(delay_seconds)
+                yield current + ("" if current.endswith((".", "!", "?")) else " ")
+                current=""
+        if current:
+            if delay_seconds>0:
+                time.sleep(delay_seconds)
+            yield current
+        return
 
-        yield text[start : start + chunk_chars]
+    if chunk_chars<1:
+        raise ValueError("--delta-chars must be at least 1.")
+
+    for start in range(0,len(text),chunk_chars):
+        if delay_seconds>0 and start>0:
+            time.sleep(delay_seconds)
+        yield text[start:start+chunk_chars]
 
 
 def normalize_chunk(chunk: torch.Tensor) -> np.ndarray:
@@ -279,6 +301,93 @@ def print_report(report: dict[str, object]) -> None:
         f"{report['gpu_peak_reserved_gb']:.3f} GB"
     )
     print(f"Output WAV:                {report['output_path']}")
+    print()
+    print("-" * 64)
+    print("Pipeline timings")
+    print("-" * 64)
+
+    timings = report.get("timings", {})
+    timing_rows = [
+        ("Engine startup", report.get("engine_startup_seconds", 0.0)),
+        ("Reference load", timings.get("reference_load_audio_seconds", 0.0)),
+        ("Reference resample", timings.get("reference_resample_seconds", 0.0)),
+        ("Reference tensor", timings.get("reference_tensor_prepare_seconds", 0.0)),
+        ("Reference codec encode", timings.get("reference_codec_encode_seconds", 0.0)),
+        ("Reference total", timings.get("reference_prepare_total_seconds", 0.0)),
+        ("Reset turn / prefill", timings.get("reset_turn_seconds", 0.0)),
+        ("Session setup total", timings.get("setup_total_seconds", 0.0)),
+        ("Text -> audio tokens", timings.get("text_to_first_audio_tokens_seconds", 0.0)),
+        ("First codec decode", timings.get("first_decode_seconds", 0.0)),
+        ("Audio tokens -> PCM", timings.get("audio_tokens_to_first_pcm_seconds", 0.0)),
+        ("Text -> first PCM", timings.get("text_to_first_pcm_seconds", 0.0)),
+        ("Push text total", timings.get("push_text_total_seconds", 0.0)),
+        ("Finish / drain", timings.get("finish_drain_seconds", 0.0)),
+        ("All codec decodes", timings.get("decode_total_seconds", 0.0)),
+        ("WAV write", report.get("wav_write_seconds", 0.0)),
+    ]
+
+    for label, value in timing_rows:
+        print(f"{label:.<32} {float(value):>9.3f} s")
+
+    print(f"{'Codec decode calls':.<32} {int(report.get('decode_call_count', 0)):>9d}")
+    print(f"{'First decode frames':.<32} {int(report.get('first_decode_frames', 0)):>9d}")
+
+    print()
+    print("-" * 64)
+    print("Generation phase summary")
+    print("-" * 64)
+
+    phases = report.get("phases", {})
+    for phase_name in ("push_text", "finish"):
+        phase = phases.get(phase_name, {})
+        heading = "push_text()" if phase_name == "push_text" else "finish()"
+        print(heading)
+        print(
+            f"  Token batches................. "
+            f"{int(phase.get('token_batch_count', 0)):>8d}"
+        )
+        print(
+            f"  Audio token frames............ "
+            f"{int(phase.get('audio_token_frames', 0)):>8d}"
+        )
+        print(
+            f"  Audio token values............ "
+            f"{int(phase.get('audio_token_values', 0)):>8d}"
+        )
+        print(
+            f"  Decoder calls................. "
+            f"{int(phase.get('decode_call_count', 0)):>8d}"
+        )
+        print(
+            f"  Decoder time.................. "
+            f"{float(phase.get('decode_seconds', 0.0)):>8.3f} s"
+        )
+        print(
+            f"  PCM chunks.................... "
+            f"{int(phase.get('pcm_chunk_count', 0)):>8d}"
+        )
+        print(
+            f"  PCM duration.................. "
+            f"{float(phase.get('pcm_duration_seconds', 0.0)):>8.3f} s"
+        )
+        print(
+            f"  Phase wall time............... "
+            f"{float(phase.get('wall_seconds', 0.0)):>8.3f} s"
+        )
+        print()
+
+    eos_seen = bool(report.get("audio_eos_seen", False))
+    print("EOS")
+    print(f"  Seen.......................... {'Yes' if eos_seen else 'No'}")
+    print(f"  Phase......................... {report.get('audio_eos_phase')}")
+    print(
+        f"  Token-value index............. "
+        f"{report.get('audio_eos_token_index')}"
+    )
+    print(
+        f"  Token-batch index............. "
+        f"{report.get('audio_eos_batch_index')}"
+    )
     print("=" * 64)
     print()
     print(json.dumps(report, indent=2))
@@ -302,10 +411,16 @@ def main() -> None:
 
     session: LiveTranslateMossStreamingSession | None = None
     audio_chunks: list[np.ndarray] = []
+    engine_startup_seconds = 0.0
+    wav_write_seconds = 0.0
 
     try:
         print("[1/4] Starting shared MOSS engine...")
+        stage_started_at = time.perf_counter()
         engine.startup()
+        if engine.device.type == "cuda":
+            torch.cuda.synchronize(engine.device)
+        engine_startup_seconds = time.perf_counter() - stage_started_at
 
         reset_cuda_metrics()
 
@@ -338,6 +453,7 @@ def main() -> None:
             normalized_text,
             chunk_chars=args.delta_chars,
             delay_seconds=args.delta_delay,
+            stream_mode=args.stream_mode,
         ):
             print(delta, end="", flush=True)
 
@@ -352,11 +468,13 @@ def main() -> None:
         print()
 
         print("[4/4] Writing benchmark WAV...")
+        stage_started_at = time.perf_counter()
         written_samples = write_pcm16_wav(
             output_path,
             chunks=audio_chunks,
             sample_rate=CODEC_SAMPLE_RATE,
         )
+        wav_write_seconds = time.perf_counter() - stage_started_at
 
         metrics = session.metrics()
         memory = cuda_memory_metrics()
@@ -389,6 +507,30 @@ def main() -> None:
                 if audio_duration > 0
                 else 0.0
             ),
+            "engine_startup_seconds": round(engine_startup_seconds, 3),
+            "wav_write_seconds": round(wav_write_seconds, 6),
+            "decode_call_count": metrics["decode_call_count"],
+            "first_decode_frames": metrics["first_decode_frames"],
+            "text_delta_count": metrics["text_delta_count"],
+            "total_token_batch_count": metrics[
+                "total_token_batch_count"
+            ],
+            "total_audio_token_values": metrics[
+                "total_audio_token_values"
+            ],
+            "total_audio_token_frames": metrics[
+                "total_audio_token_frames"
+            ],
+            "audio_eos_seen": metrics["audio_eos_seen"],
+            "audio_eos_phase": metrics["audio_eos_phase"],
+            "audio_eos_token_index": metrics[
+                "audio_eos_token_index"
+            ],
+            "audio_eos_batch_index": metrics[
+                "audio_eos_batch_index"
+            ],
+            "phases": metrics["phases"],
+            "timings": metrics["timings"],
             **memory,
         }
 

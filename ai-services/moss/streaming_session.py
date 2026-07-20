@@ -53,6 +53,41 @@ DEFAULT_INITIAL_CHUNK_FRAMES = 8
 DEFAULT_CODEC_ENCODE_CHUNK_DURATION = 8
 
 
+
+class ProfilingAudioStreamDecoder(AudioStreamDecoder):
+    """Audio decoder that reports token batches and decode timings."""
+
+    def __init__(
+        self,
+        *args,
+        on_token_batch=None,
+        on_decode_complete=None,
+        **kwargs,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self._on_token_batch = on_token_batch
+        self._on_decode_complete = on_decode_complete
+
+    def push_tokens(self, audio_tokens):
+        if self._on_token_batch is not None:
+            self._on_token_batch(audio_tokens)
+        return super().push_tokens(audio_tokens)
+
+    def _decode(self, tokens: torch.Tensor) -> torch.Tensor:
+        started_at = time.perf_counter()
+        waveform = super()._decode(tokens)
+        completed_at = time.perf_counter()
+
+        if self._on_decode_complete is not None:
+            self._on_decode_complete(
+                started_at,
+                completed_at,
+                int(tokens.shape[0]),
+            )
+
+        return waveform
+
+
 class LiveTranslateMossStreamingSession:
     """
     Own one independent MOSS streaming conversation.
@@ -153,8 +188,35 @@ class LiveTranslateMossStreamingSession:
         self.reference_audio_tokens: Optional[np.ndarray] = None
 
         self.created_at: Optional[float] = None
+        self.first_text_at: Optional[float] = None
+        self.first_audio_tokens_at: Optional[float] = None
+        self.first_decode_started_at: Optional[float] = None
+        self.first_decode_completed_at: Optional[float] = None
         self.first_audio_at: Optional[float] = None
         self.finished_at: Optional[float] = None
+
+        self.timings: dict[str, float] = {}
+
+        self._active_phase = "setup"
+        self.text_delta_count = 0
+
+        self.phase_metrics: dict[str, dict[str, float | int]] = {
+            "push_text": self._new_phase_metrics(),
+            "finish": self._new_phase_metrics(),
+        }
+
+        self.audio_eos_seen = False
+        self.audio_eos_phase: Optional[str] = None
+        self.audio_eos_token_index: Optional[int] = None
+        self.audio_eos_batch_index: Optional[int] = None
+
+        self.first_audio_tokens_at: Optional[float] = None
+        self.first_decode_started_at: Optional[float] = None
+        self.first_decode_completed_at: Optional[float] = None
+        self.first_decode_frames = 0
+
+        self.decode_call_count = 0
+        self.decode_total_seconds = 0.0
 
         self.chunk_count = 0
         self.sample_count = 0
@@ -187,14 +249,19 @@ class LiveTranslateMossStreamingSession:
         self._synchronize_cuda()
         self.created_at = time.perf_counter()
 
+        stage_started_at = time.perf_counter()
         self.processor = MossTTSRealtimeProcessor(tokenizer=tokenizer)
+        self.timings["processor_create_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         self.inferencer = MossTTSRealtimeInference(
             model=model,
             tokenizer=tokenizer,
             max_length=self.max_length,
         )
+        self.timings["inferencer_create_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         self.session = MossTTSRealtimeStreamingSession(
             inferencer=self.inferencer,
             processor=self.processor,
@@ -213,32 +280,48 @@ class LiveTranslateMossStreamingSession:
             repetition_penalty=self.repetition_penalty,
             repetition_window=self.repetition_window,
         )
+        self.timings["streaming_session_create_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         self.reference_audio_tokens = self._encode_reference_audio(
             self.reference_audio_path
         )
+        self.timings["reference_prepare_total_seconds"] = time.perf_counter() - stage_started_at
+
+        stage_started_at = time.perf_counter()
         self.session.set_voice_prompt_tokens(
             self.reference_audio_tokens
         )
+        self.timings["voice_prompt_set_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         initial_input_ids = self._build_initial_input_ids()
+        self.timings["prompt_build_seconds"] = time.perf_counter() - stage_started_at
+
+        stage_started_at = time.perf_counter()
         self.session.reset_turn(
             input_ids=initial_input_ids,
             include_system_prompt=False,
             reset_cache=True,
         )
+        self._synchronize_cuda()
+        self.timings["reset_turn_seconds"] = time.perf_counter() - stage_started_at
 
         # The current Hugging Face codec rejects non-positive
         # chunk_duration values. None means ordinary frame decoding and is
         # intentionally omitted by the patched vendored decoder.
-        self.decoder = AudioStreamDecoder(
+        stage_started_at = time.perf_counter()
+        self.decoder = ProfilingAudioStreamDecoder(
             codec=codec,
             chunk_frames=self.decode_chunk_frames,
             overlap_frames=self.decode_overlap_frames,
             initial_chunk_frames=self.initial_chunk_frames,
             decode_chunk_duration=None,
             device=engine.device,
+            on_token_batch=self._record_audio_token_batch,
+            on_decode_complete=self._record_decode_call,
         )
+        self.timings["decoder_create_seconds"] = time.perf_counter() - stage_started_at
 
         codebook_size = int(
             getattr(
@@ -248,6 +331,7 @@ class LiveTranslateMossStreamingSession:
             )
         )
 
+        stage_started_at = time.perf_counter()
         self.bridge = MossTTSRealtimeTextStreamBridge(
             session=self.session,
             decoder=self.decoder,
@@ -255,14 +339,18 @@ class LiveTranslateMossStreamingSession:
             audio_eos_token=self.inferencer.audio_eos_token,
             batch_size=1,
         )
+        self.timings["bridge_create_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         self._codec_stream_context = self._make_codec_stream_context(codec)
         self._codec_stream_context.__enter__()
+        self.timings["codec_context_enter_seconds"] = time.perf_counter() - stage_started_at
 
         self._started = True
 
         self._synchronize_cuda()
         setup_seconds = time.perf_counter() - self.created_at
+        self.timings["setup_total_seconds"] = setup_seconds
 
         logger.info(
             (
@@ -291,8 +379,28 @@ class LiveTranslateMossStreamingSession:
 
         assert self.bridge is not None
 
-        for waveform in self.bridge.push_text_delta(delta):
-            yield self._record_chunk(waveform)
+        if self.first_text_at is None:
+            self._synchronize_cuda()
+            self.first_text_at = time.perf_counter()
+
+        self.text_delta_count += 1
+        self._active_phase = "push_text"
+
+        push_started_at = time.perf_counter()
+        try:
+            for waveform in self.bridge.push_text_delta(delta):
+                yield self._record_chunk(waveform)
+        finally:
+            self._synchronize_cuda()
+            elapsed = time.perf_counter() - push_started_at
+            self.timings["push_text_total_seconds"] = (
+                self.timings.get("push_text_total_seconds", 0.0)
+                + elapsed
+            )
+            self.phase_metrics["push_text"]["wall_seconds"] = (
+                float(self.phase_metrics["push_text"]["wall_seconds"])
+                + elapsed
+            )
 
     def finish(self, *, drain_step: int = 1) -> Iterator[torch.Tensor]:
         """
@@ -305,6 +413,8 @@ class LiveTranslateMossStreamingSession:
             raise ValueError("drain_step must be at least 1.")
 
         assert self.bridge is not None
+        self._active_phase = "finish"
+        finish_started_at = time.perf_counter()
 
         try:
             for waveform in self.bridge.finish(drain_step=drain_step):
@@ -312,6 +422,9 @@ class LiveTranslateMossStreamingSession:
 
             self._synchronize_cuda()
             self.finished_at = time.perf_counter()
+            finish_seconds = self.finished_at - finish_started_at
+            self.timings["finish_drain_seconds"] = finish_seconds
+            self.phase_metrics["finish"]["wall_seconds"] = finish_seconds
             self._finished = True
 
             logger.info(
@@ -399,16 +512,93 @@ class LiveTranslateMossStreamingSession:
 
         return self.wall_seconds / duration
 
-    def metrics(self) -> dict[str, float | int | bool | str]:
-        """
-        Return current streaming measurements.
-        """
+    def metrics(self) -> dict[str, object]:
+        """Return streaming, timing, and phase-generation measurements."""
+
+        timings = {
+            name: round(value, 6)
+            for name, value in self.timings.items()
+        }
+        timings.update(
+            {
+                "text_to_first_audio_tokens_seconds": round(
+                    self._elapsed(
+                        self.first_text_at,
+                        self.first_audio_tokens_at,
+                    ),
+                    6,
+                ),
+                "audio_tokens_to_first_pcm_seconds": round(
+                    self._elapsed(
+                        self.first_audio_tokens_at,
+                        self.first_audio_at,
+                    ),
+                    6,
+                ),
+                "text_to_first_pcm_seconds": round(
+                    self._elapsed(
+                        self.first_text_at,
+                        self.first_audio_at,
+                    ),
+                    6,
+                ),
+                "first_decode_seconds": round(
+                    self._elapsed(
+                        self.first_decode_started_at,
+                        self.first_decode_completed_at,
+                    ),
+                    6,
+                ),
+                "decode_total_seconds": round(
+                    self.decode_total_seconds,
+                    6,
+                ),
+            }
+        )
+
+        phase_report: dict[str, dict[str, float | int]] = {}
+        for phase_name, values in self.phase_metrics.items():
+            pcm_samples = int(values["pcm_sample_count"])
+            phase_report[phase_name] = {
+                "token_batch_count": int(values["token_batch_count"]),
+                "audio_token_values": int(values["audio_token_values"]),
+                "audio_token_frames": int(values["audio_token_frames"]),
+                "decode_call_count": int(values["decode_call_count"]),
+                "decode_seconds": round(
+                    float(values["decode_seconds"]),
+                    6,
+                ),
+                "pcm_chunk_count": int(values["pcm_chunk_count"]),
+                "pcm_sample_count": pcm_samples,
+                "pcm_duration_seconds": round(
+                    pcm_samples / CODEC_SAMPLE_RATE,
+                    6,
+                ),
+                "wall_seconds": round(
+                    float(values["wall_seconds"]),
+                    6,
+                ),
+            }
+
+        total_token_batches = sum(
+            int(values["token_batch_count"])
+            for values in phase_report.values()
+        )
+        total_audio_token_values = sum(
+            int(values["audio_token_values"])
+            for values in phase_report.values()
+        )
+        total_audio_token_frames = sum(
+            int(values["audio_token_frames"])
+            for values in phase_report.values()
+        )
 
         return {
             "mode": "streaming",
             "reference_audio_path": str(self.reference_audio_path),
             "started": self._started,
             "finished": self._finished,
+            "text_delta_count": self.text_delta_count,
             "chunk_count": self.chunk_count,
             "sample_count": self.sample_count,
             "sample_rate": CODEC_SAMPLE_RATE,
@@ -422,6 +612,17 @@ class LiveTranslateMossStreamingSession:
             ),
             "wall_seconds": round(self.wall_seconds, 3),
             "real_time_factor": round(self.real_time_factor, 3),
+            "decode_call_count": self.decode_call_count,
+            "first_decode_frames": self.first_decode_frames,
+            "total_token_batch_count": total_token_batches,
+            "total_audio_token_values": total_audio_token_values,
+            "total_audio_token_frames": total_audio_token_frames,
+            "audio_eos_seen": self.audio_eos_seen,
+            "audio_eos_phase": self.audio_eos_phase,
+            "audio_eos_token_index": self.audio_eos_token_index,
+            "audio_eos_batch_index": self.audio_eos_batch_index,
+            "phases": phase_report,
+            "timings": timings,
         }
 
     def _build_initial_input_ids(self) -> np.ndarray:
@@ -475,11 +676,13 @@ class LiveTranslateMossStreamingSession:
         if codec is None:
             raise RuntimeError("Shared MOSS codec is unavailable.")
 
+        stage_started_at = time.perf_counter()
         waveform, source_sample_rate = sf.read(
             str(audio_path),
             dtype="float32",
             always_2d=True,
         )
+        self.timings["reference_load_audio_seconds"] = time.perf_counter() - stage_started_at
 
         if waveform.size == 0:
             raise ValueError("Reference audio is empty.")
@@ -488,12 +691,17 @@ class LiveTranslateMossStreamingSession:
         mono = waveform.mean(axis=1)
 
         if source_sample_rate != CODEC_SAMPLE_RATE:
+            stage_started_at = time.perf_counter()
             mono = self._resample(
                 mono,
                 source_sample_rate=source_sample_rate,
                 target_sample_rate=CODEC_SAMPLE_RATE,
             )
+            self.timings["reference_resample_seconds"] = time.perf_counter() - stage_started_at
+        else:
+            self.timings["reference_resample_seconds"] = 0.0
 
+        stage_started_at = time.perf_counter()
         wav_tensor = torch.from_numpy(
             np.ascontiguousarray(mono)
         ).to(
@@ -503,12 +711,17 @@ class LiveTranslateMossStreamingSession:
 
         # Match the existing batch inferencer: [batch, channels, samples].
         wav_tensor = wav_tensor.unsqueeze(0).unsqueeze(0)
+        self._synchronize_cuda()
+        self.timings["reference_tensor_prepare_seconds"] = time.perf_counter() - stage_started_at
 
+        stage_started_at = time.perf_counter()
         with torch.inference_mode():
             encode_result = codec.encode(
                 wav_tensor,
                 chunk_duration=self.codec_encode_chunk_duration,
             )
+        self._synchronize_cuda()
+        self.timings["reference_codec_encode_seconds"] = time.perf_counter() - stage_started_at
 
         audio_codes = self._extract_audio_codes(encode_result)
 
@@ -649,10 +862,126 @@ class LiveTranslateMossStreamingSession:
             self._synchronize_cuda()
             self.first_audio_at = time.perf_counter()
 
+        sample_count = int(chunk.numel())
         self.chunk_count += 1
-        self.sample_count += int(chunk.numel())
+        self.sample_count += sample_count
+
+        phase = self._phase()
+        metrics = self.phase_metrics[phase]
+        metrics["pcm_chunk_count"] = (
+            int(metrics["pcm_chunk_count"]) + 1
+        )
+        metrics["pcm_sample_count"] = (
+            int(metrics["pcm_sample_count"]) + sample_count
+        )
 
         return chunk
+
+    @staticmethod
+    def _new_phase_metrics() -> dict[str, float | int]:
+        return {
+            "token_batch_count": 0,
+            "audio_token_values": 0,
+            "audio_token_frames": 0,
+            "decode_call_count": 0,
+            "decode_seconds": 0.0,
+            "pcm_chunk_count": 0,
+            "pcm_sample_count": 0,
+            "wall_seconds": 0.0,
+        }
+
+    def _phase(self) -> str:
+        if self._active_phase in self.phase_metrics:
+            return self._active_phase
+        return "push_text"
+
+    def _record_audio_token_batch(self, audio_tokens) -> None:
+        recorded_at = time.perf_counter()
+
+        if self.first_audio_tokens_at is None:
+            self.first_audio_tokens_at = recorded_at
+
+        phase = self._phase()
+        metrics = self.phase_metrics[phase]
+
+        tokens = torch.as_tensor(audio_tokens).detach().to(device="cpu")
+        token_values = int(tokens.numel())
+
+        if tokens.ndim == 0:
+            token_frames = 1
+        elif tokens.ndim == 1:
+            token_frames = int(tokens.shape[0])
+        else:
+            # MOSS decoder input is normally [frames, codebooks].
+            token_frames = int(tokens.shape[0])
+
+        metrics["token_batch_count"] = int(metrics["token_batch_count"]) + 1
+        metrics["audio_token_values"] = (
+            int(metrics["audio_token_values"]) + token_values
+        )
+        metrics["audio_token_frames"] = (
+            int(metrics["audio_token_frames"]) + token_frames
+        )
+
+        if (
+            not self.audio_eos_seen
+            and self.inferencer is not None
+            and self.inferencer.audio_eos_token is not None
+        ):
+            eos_token = int(self.inferencer.audio_eos_token)
+            flat_tokens = tokens.reshape(-1)
+            eos_matches = torch.nonzero(
+                flat_tokens == eos_token,
+                as_tuple=False,
+            )
+
+            if eos_matches.numel() > 0:
+                position = int(eos_matches[0].item())
+                previous_values = (
+                    int(metrics["audio_token_values"]) - token_values
+                )
+                self.audio_eos_seen = True
+                self.audio_eos_phase = phase
+                self.audio_eos_token_index = previous_values + position
+                self.audio_eos_batch_index = int(
+                    metrics["token_batch_count"]
+                )
+
+    def _record_decode_call(
+        self,
+        started_at: float,
+        completed_at: float,
+        frame_count: int,
+    ) -> None:
+        self._synchronize_cuda()
+        completed_at = time.perf_counter()
+        elapsed = completed_at - started_at
+
+        phase = self._phase()
+        metrics = self.phase_metrics[phase]
+        metrics["decode_call_count"] = (
+            int(metrics["decode_call_count"]) + 1
+        )
+        metrics["decode_seconds"] = (
+            float(metrics["decode_seconds"]) + elapsed
+        )
+
+        self.decode_call_count += 1
+        self.decode_total_seconds += elapsed
+
+        if self.first_decode_started_at is None:
+            self.first_decode_started_at = started_at
+            self.first_decode_completed_at = completed_at
+            self.first_decode_frames = frame_count
+
+    @staticmethod
+    def _elapsed(
+        started_at: Optional[float],
+        completed_at: Optional[float],
+    ) -> float:
+        if started_at is None or completed_at is None:
+            return 0.0
+        return max(0.0, completed_at - started_at)
 
     def _close_codec_stream_context(self) -> None:
         context = self._codec_stream_context
