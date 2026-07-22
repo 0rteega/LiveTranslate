@@ -23,7 +23,7 @@ export default function TranslationSettingsCard({
         </h2>
 
         <p className="mt-2 text-sm text-gray-500">
-          Configure the local AI translation engine powered by Ollama.
+          Configure the local AI translation engine.
         </p>
 
       </div>

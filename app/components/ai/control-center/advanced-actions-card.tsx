@@ -55,7 +55,7 @@ export default function AdvancedActionsCard() {
             </p>
 
             <p className="mt-1 text-sm text-gray-500">
-              Reload the Ollama translation model.
+              Reload the translation model.
             </p>
 
           </div>
