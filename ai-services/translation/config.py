@@ -8,6 +8,7 @@ of the Translation Service.
 
 The translator itself should never hardcode:
 
+- provider
 - model
 - endpoint
 - prompt
@@ -17,13 +18,33 @@ The translator itself should never hardcode:
 This makes benchmarking and tuning much easier.
 """
 
+import os
+
 # --------------------------------------------------
-# Ollama
+# Translation Provider
 # --------------------------------------------------
 
-OLLAMA_URL = "http://localhost:11434"
+#
+# Active translation provider.
+#
+# Supported values:
+#
+# - ollama
+# - sglang
+#
+TRANSLATION_PROVIDER = os.getenv(
+    "TRANSLATION_PROVIDER",
+    "sglang"
+).lower()
 
-MODEL_NAME = "qwen3:14b"
+
+# --------------------------------------------------
+# SGLang
+# --------------------------------------------------
+
+SGLANG_URL = "http://localhost:8005/v1"
+
+SGLANG_MODEL = "Qwen/Qwen3-4B-FP8"
 
 # --------------------------------------------------
 # Parallel Translation
@@ -36,7 +57,7 @@ MODEL_NAME = "qwen3:14b"
 #
 # - CPU
 # - GPU
-# - Ollama
+# - Provider
 # - Model
 #
 TRANSLATION_WORKERS = 6
@@ -67,6 +88,25 @@ OLLAMA_OPTIONS = {
     # Conference sentences are short.
     # No need to allow hundreds of generated tokens.
     "num_predict": 96,
+
+}
+
+# --------------------------------------------------
+# SGLang Generation Options
+# --------------------------------------------------
+
+SGLANG_OPTIONS = {
+
+    # Deterministic conference translation.
+    "temperature": 0.1,
+
+    "top_p": 0.8,
+
+    "top_k": 20,
+
+    "max_tokens": 256,
+
+    "enable_thinking": False,
 
 }
 

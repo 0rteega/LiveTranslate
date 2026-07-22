@@ -1,14 +1,9 @@
 from fastapi import APIRouter
 
-from config import (
-    MODEL_NAME,
-    OLLAMA_URL,
-)
-
-from metrics import get
 from logs import logs
+from metrics import get
 from schemas import TranslateRequest
-from translator import translate_batch
+from translator import provider, translate_batch
 
 router = APIRouter()
 
@@ -19,10 +14,9 @@ router = APIRouter()
 
 @router.get("/health")
 def health():
-
     logs.add(
         "INFO",
-        "Health check requested."
+        "Health check requested.",
     )
 
     return {
@@ -40,18 +34,17 @@ def health():
 
 @router.get("/config")
 def config():
-
     logs.add(
         "INFO",
-        "Configuration requested."
+        "Configuration requested.",
     )
 
     return {
         "success": True,
         "data": {
-            "model": MODEL_NAME,
-            "provider": "Ollama",
-            "endpoint": OLLAMA_URL,
+            "provider": provider.name,
+            "model": provider.model,
+            "endpoint": provider.endpoint,
         },
     }
 
@@ -62,10 +55,9 @@ def config():
 
 @router.get("/metrics")
 def metrics():
-
     logs.add(
         "INFO",
-        "Metrics requested."
+        "Metrics requested.",
     )
 
     return {
@@ -80,34 +72,31 @@ def metrics():
 
 @router.post("/translate")
 def translate(request: TranslateRequest):
-
-    # target_languages is now:
-    # ["es", "fr", "de"]
-
     languages = ", ".join(
         request.target_languages
     )
 
     logs.add(
         "INFO",
-        f"Translation requested ({request.source_language} → {languages})."
+        (
+            "Translation requested "
+            f"({request.source_language} → {languages})."
+        ),
     )
 
     try:
-
         result = translate_batch(
-
             text=request.text,
-
             source_language=request.source_language,
-
             target_languages=request.target_languages,
-
         )
 
         logs.add(
             "INFO",
-            f"Translation completed ({len(request.target_languages)} languages)."
+            (
+                "Translation completed "
+                f"({len(request.target_languages)} languages)."
+            ),
         )
 
         return {
@@ -119,10 +108,9 @@ def translate(request: TranslateRequest):
         }
 
     except Exception as ex:
-
         logs.add(
             "ERROR",
-            f"Translation failed: {str(ex)}"
+            f"Translation failed: {str(ex)}",
         )
 
         raise
@@ -134,7 +122,6 @@ def translate(request: TranslateRequest):
 
 @router.get("/logs")
 def translation_logs():
-
     return {
         "success": True,
         "data": logs.get(),
@@ -147,12 +134,11 @@ def translation_logs():
 
 @router.delete("/logs")
 def clear_logs():
-
     logs.clear()
 
     logs.add(
         "INFO",
-        "Log history cleared."
+        "Log history cleared.",
     )
 
     return {

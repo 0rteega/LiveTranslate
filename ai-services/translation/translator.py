@@ -1,23 +1,17 @@
-from email.mime import text
-
-from providers.ollama import OllamaProvider
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-import json
 import time
 
-import requests
-provider = OllamaProvider()
-
-from config import (
-    MODEL_NAME,
-    OLLAMA_OPTIONS,
-    OLLAMA_URL,
-    TRANSLATION_SYSTEM_PROMPT,
-    TRANSLATION_WORKERS,
-)
-
+from config import TRANSLATION_WORKERS
 from metrics import record
+from providers.factory import create_provider
+
+
+# --------------------------------------------------
+# Translation Provider
+# --------------------------------------------------
+
+provider = create_provider()
 
 
 # --------------------------------------------------
@@ -26,71 +20,8 @@ from metrics import record
 
 @dataclass(slots=True)
 class TranslationResult:
-
     language: str
-
     text: str
-
-
-# --------------------------------------------------
-# Ollama
-# --------------------------------------------------
-
-def call_qwen(
-    source_language: str,
-    target_language: str,
-    text: str,
-) -> str:
-    """
-    Executes a single translation request against Ollama.
-    """
-
-    response = requests.post(
-        f"{OLLAMA_URL}/api/chat",
-        json={
-            "model": MODEL_NAME,
-            "stream": False,
-            "think": False,
-            "format": "json",
-            "options": OLLAMA_OPTIONS,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": TRANSLATION_SYSTEM_PROMPT,
-                },
-                {
-                    "role": "user",
-                    "content": f"{source_language}->{target_language}\n\n{text}",
-                },
-            ],
-        },
-        timeout=120,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    content = (
-        data.get("message", {})
-        .get("content", "{}")
-        .strip()
-    )
-
-    try:
-
-        parsed = json.loads(content)
-
-        return parsed["translation"]
-
-    except Exception:
-
-        print("Invalid JSON returned by model:")
-        print(content)
-
-        raise RuntimeError(
-            "Translation model returned invalid JSON."
-        )
 
 
 # --------------------------------------------------
@@ -103,14 +34,15 @@ def translate_language(
     target_language: str,
 ) -> TranslationResult:
     """
-    Translates one language.
+    Translates text into one target language using
+    the configured translation provider.
     """
 
     translation = provider.translate(
-            text=text,
-            source_language=source_language,
-            target_language=target_language,
-        )
+        text=text,
+        source_language=source_language,
+        target_language=target_language,
+    )
 
     return TranslationResult(
         language=target_language,
@@ -126,7 +58,11 @@ def translate_batch(
     text: str,
     source_language: str,
     target_languages: list[str],
-):
+) -> dict:
+    """
+    Translates text into multiple target languages
+    concurrently.
+    """
 
     start = time.perf_counter()
 
@@ -136,23 +72,17 @@ def translate_batch(
     )
 
     with ThreadPoolExecutor(
-        max_workers=workers
+        max_workers=workers,
     ) as executor:
-
         results = list(
-
             executor.map(
-
                 lambda language: translate_language(
                     text=text,
                     source_language=source_language,
                     target_language=language,
                 ),
-
                 target_languages,
-
             )
-
         )
 
     processing_ms = int(
@@ -162,17 +92,11 @@ def translate_batch(
     record(processing_ms)
 
     translations = {
-
         result.language: result.text
-
         for result in results
-
     }
 
     return {
-
         "translations": translations,
-
         "processing_ms": processing_ms,
-
     }
