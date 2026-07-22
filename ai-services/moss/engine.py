@@ -100,6 +100,8 @@ class MossEngine:
         logger.info("Starting MOSS provider...")
         logger.info("Target device: %s", self.device)
 
+        self._configure_float32_matmul()
+
         attention_backend = self._resolve_attention_backend()
         logger.info("Attention backend: %s", attention_backend)
 
@@ -405,6 +407,37 @@ class MossEngine:
             raise RuntimeError(
                 "MOSS engine is not ready. Start the provider before synthesis."
             )
+
+    def _configure_float32_matmul(self) -> None:
+        """
+        Enable TensorFloat32 acceleration for supported CUDA operations.
+
+        MOSS primarily runs in bfloat16 on CUDA, but some model and codec
+        operations may still use float32 matrix multiplication. TF32 allows
+        supported NVIDIA GPUs to accelerate those operations while retaining
+        float32 inputs and outputs.
+        """
+
+        if self.device.type != "cuda":
+            logger.info(
+                "Float32 matmul precision: highest (TF32 unavailable on %s).",
+                self.device.type,
+            )
+            return
+
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+
+        logger.info(
+            (
+                "Float32 matmul configuration: precision=%s, "
+                "cuda_matmul_tf32=%s, cudnn_tf32=%s"
+            ),
+            torch.get_float32_matmul_precision(),
+            torch.backends.cuda.matmul.allow_tf32,
+            torch.backends.cudnn.allow_tf32,
+        )
 
     @staticmethod
     def _resolve_device() -> torch.device:

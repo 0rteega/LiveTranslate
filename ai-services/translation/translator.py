@@ -1,9 +1,13 @@
+from email.mime import text
+
+from providers.ollama import OllamaProvider
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
 import time
 
 import requests
+provider = OllamaProvider()
 
 from config import (
     MODEL_NAME,
@@ -102,11 +106,11 @@ def translate_language(
     Translates one language.
     """
 
-    translation = call_qwen(
-        source_language=source_language,
-        target_language=target_language,
-        text=text,
-    )
+    translation = provider.translate(
+            text=text,
+            source_language=source_language,
+            target_language=target_language,
+        )
 
     return TranslationResult(
         language=target_language,

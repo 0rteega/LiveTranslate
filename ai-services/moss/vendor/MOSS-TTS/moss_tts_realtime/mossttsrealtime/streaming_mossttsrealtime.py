@@ -16,8 +16,10 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import re
 import sys
+import time
 from typing import Iterable, Iterator, List, Optional, Sequence
 
 import numpy as np
@@ -92,12 +94,264 @@ class MossTTSRealtimeInference:
         )
         self._compiled_local_transformer = None
 
+        # Generation profiling is opt-in because accurate CUDA timings require
+        # synchronization, which intentionally serializes GPU work.
+        self._profile_generation = self._env_flag(
+            "MOSS_PROFILE_GENERATION",
+            default=False,
+        )
+        self._generation_profile = self._new_generation_profile()
+
+        if self._profile_generation:
+            print(
+                "[MossTTSRealtime] Generation profiler enabled "
+                "(MOSS_PROFILE_GENERATION=1).",
+                flush=True,
+            )
+
         if sys.platform == "win32" and not self._use_dynamic_local_cache:
             print(
                 "[MossTTSRealtime] Windows detected; using eager local transformer "
                 "because Triton-backed torch.compile is unavailable.",
                 flush=True,
             )
+
+    @staticmethod
+    def _env_flag(name: str, default: bool = False) -> bool:
+        value = os.getenv(name)
+        if value is None:
+            return default
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+
+    def _new_generation_profile(self) -> dict:
+        return {
+            "generation_steps": 0,
+            "codebook_calls": 0,
+            "backbone_seconds": 0.0,
+            "local_wrapper_seconds": 0.0,
+            "transformer_seconds": 0.0,
+            "penalty_seconds": 0.0,
+            "sampling_seconds": 0.0,
+            "token_store_seconds": 0.0,
+            "state_update_seconds": 0.0,
+            "step_seconds": [],
+            "channel_transformer_seconds": [
+                0.0 for _ in range(self.channels)
+            ],
+            "channel_call_counts": [0 for _ in range(self.channels)],
+        }
+
+    def reset_generation_profile(self) -> None:
+        self._generation_profile = self._new_generation_profile()
+
+    def _profile_sync(self) -> None:
+        if self._profile_generation and self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+
+    def _profile_start(self) -> float:
+        self._profile_sync()
+        return time.perf_counter()
+
+    def _profile_stop(self, started_at: float) -> float:
+        self._profile_sync()
+        return time.perf_counter() - started_at
+
+    def get_generation_profile(self) -> dict:
+        profile = self._generation_profile
+        steps = int(profile["generation_steps"])
+        calls = int(profile["codebook_calls"])
+        step_times = list(profile["step_seconds"])
+
+        transformer_total = float(profile["transformer_seconds"])
+        penalty_total = float(profile["penalty_seconds"])
+        sampling_total = float(profile["sampling_seconds"])
+        token_store_total = float(profile["token_store_seconds"])
+        local_wrapper_total = float(profile["local_wrapper_seconds"])
+
+        measured_local = (
+            transformer_total
+            + penalty_total
+            + sampling_total
+            + token_store_total
+        )
+
+        channel_rows = []
+        for index, (total, count) in enumerate(
+            zip(
+                profile["channel_transformer_seconds"],
+                profile["channel_call_counts"],
+            )
+        ):
+            channel_rows.append(
+                {
+                    "channel": index,
+                    "calls": int(count),
+                    "total_seconds": float(total),
+                    "average_ms": (
+                        float(total) * 1000.0 / count if count else 0.0
+                    ),
+                }
+            )
+
+        return {
+            "enabled": self._profile_generation,
+            "generation_steps": steps,
+            "codebook_calls": calls,
+            "backbone_total_seconds": float(profile["backbone_seconds"]),
+            "backbone_average_ms": (
+                float(profile["backbone_seconds"]) * 1000.0 / steps
+                if steps
+                else 0.0
+            ),
+            "local_wrapper_total_seconds": local_wrapper_total,
+            "local_wrapper_average_ms": (
+                local_wrapper_total * 1000.0 / steps if steps else 0.0
+            ),
+            "transformer_total_seconds": transformer_total,
+            "transformer_average_ms": (
+                transformer_total * 1000.0 / calls if calls else 0.0
+            ),
+            "penalty_total_seconds": penalty_total,
+            "penalty_average_ms": (
+                penalty_total * 1000.0 / calls if calls else 0.0
+            ),
+            "sampling_total_seconds": sampling_total,
+            "sampling_average_ms": (
+                sampling_total * 1000.0 / calls if calls else 0.0
+            ),
+            "token_store_total_seconds": token_store_total,
+            "token_store_average_ms": (
+                token_store_total * 1000.0 / calls if calls else 0.0
+            ),
+            "state_update_total_seconds": float(
+                profile["state_update_seconds"]
+            ),
+            "state_update_average_ms": (
+                float(profile["state_update_seconds"]) * 1000.0 / steps
+                if steps
+                else 0.0
+            ),
+            "local_unaccounted_seconds": max(
+                0.0,
+                local_wrapper_total - measured_local,
+            ),
+            "step_average_ms": (
+                sum(step_times) * 1000.0 / len(step_times)
+                if step_times
+                else 0.0
+            ),
+            "step_min_ms": (
+                min(step_times) * 1000.0 if step_times else 0.0
+            ),
+            "step_max_ms": (
+                max(step_times) * 1000.0 if step_times else 0.0
+            ),
+            "channels": channel_rows,
+        }
+
+    def print_generation_profile(self) -> None:
+        if not self._profile_generation:
+            return
+
+        summary = self.get_generation_profile()
+
+        print("", flush=True)
+        print("=" * 64, flush=True)
+        print("MOSS Generation Profiler", flush=True)
+        print("=" * 64, flush=True)
+        print(
+            f"Generation steps............... "
+            f"{summary['generation_steps']:>10}",
+            flush=True,
+        )
+        print(
+            f"Codebook transformer calls..... "
+            f"{summary['codebook_calls']:>10}",
+            flush=True,
+        )
+        print(
+            f"Backbone total................. "
+            f"{summary['backbone_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Backbone average............... "
+            f"{summary['backbone_average_ms']:>10.3f} ms/step",
+            flush=True,
+        )
+        print(
+            f"Local wrapper total............ "
+            f"{summary['local_wrapper_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Local wrapper average.......... "
+            f"{summary['local_wrapper_average_ms']:>10.3f} ms/step",
+            flush=True,
+        )
+        print(
+            f"Transformer total.............. "
+            f"{summary['transformer_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Transformer average............ "
+            f"{summary['transformer_average_ms']:>10.3f} ms/call",
+            flush=True,
+        )
+        print(
+            f"Repetition penalty total....... "
+            f"{summary['penalty_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Sampling total................. "
+            f"{summary['sampling_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Token store total.............. "
+            f"{summary['token_store_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"State update total............. "
+            f"{summary['state_update_total_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Local unaccounted.............. "
+            f"{summary['local_unaccounted_seconds']:>10.3f} s",
+            flush=True,
+        )
+        print(
+            f"Generation step average........ "
+            f"{summary['step_average_ms']:>10.3f} ms",
+            flush=True,
+        )
+        print(
+            f"Generation step min............ "
+            f"{summary['step_min_ms']:>10.3f} ms",
+            flush=True,
+        )
+        print(
+            f"Generation step max............ "
+            f"{summary['step_max_ms']:>10.3f} ms",
+            flush=True,
+        )
+
+        print("", flush=True)
+        print("Transformer by codebook", flush=True)
+        print("-" * 64, flush=True)
+        for row in summary["channels"]:
+            print(
+                f"Codebook {row['channel']:>2}: "
+                f"calls={row['calls']:>4}, "
+                f"total={row['total_seconds']:>7.3f} s, "
+                f"avg={row['average_ms']:>8.3f} ms",
+                flush=True,
+            )
+        print("=" * 64, flush=True)
 
     @property
     def device(self):
@@ -143,6 +397,7 @@ class MossTTSRealtimeInference:
         self._is_stopping = None
         self._last_audio_tokens = None
         self._step_idx = 0
+        self.reset_generation_profile()
 
     def _normalize_input_ids(self, input_ids):
         if isinstance(input_ids, torch.Tensor):
@@ -236,6 +491,9 @@ class MossTTSRealtimeInference:
         if self.attention_mask is not None and self.past_key_values is not None:
             current_attention_mask = torch.cat([self.attention_mask, current_attention_mask], dim=-1)
 
+        backbone_started = (
+            self._profile_start() if self._profile_generation else 0.0
+        )
         outputs = self.model(
             input_ids=current_input_ids,
             attention_mask=current_attention_mask,
@@ -243,10 +501,26 @@ class MossTTSRealtimeInference:
             use_cache=True,
             return_dict=True,
         )
+        if self._profile_generation:
+            self._generation_profile["backbone_seconds"] += (
+                self._profile_stop(backbone_started)
+            )
+
+        state_started = (
+            time.perf_counter() if self._profile_generation else 0.0
+        )
         self.past_key_values = outputs.past_key_values
         self.attention_mask = current_attention_mask
 
         backbone_hidden_states = outputs.last_hidden_state[:, -1:, :]
+        if self._profile_generation:
+            self._generation_profile["state_update_seconds"] += (
+                time.perf_counter() - state_started
+            )
+
+        step_started = (
+            self._profile_start() if self._profile_generation else 0.0
+        )
         audio_tokens = self.generate_local_transformer(
             hidden_states=backbone_hidden_states,
             temperature=temperature,
@@ -259,10 +533,23 @@ class MossTTSRealtimeInference:
             gen_step=0,
         )
 
+        if self._profile_generation:
+            self._generation_profile["step_seconds"].append(
+                self._profile_stop(step_started)
+            )
+            self._generation_profile["generation_steps"] += 1
+
+        state_started = (
+            time.perf_counter() if self._profile_generation else 0.0
+        )
         self._generated_tokens = [audio_tokens]
         self._last_audio_tokens = audio_tokens
         self._is_stopping = audio_tokens[:, 0] == self.audio_eos_token
         self._step_idx = 1
+        if self._profile_generation:
+            self._generation_profile["state_update_seconds"] += (
+                time.perf_counter() - state_started
+            )
         return audio_tokens
 
     @torch.inference_mode()
@@ -299,6 +586,9 @@ class MossTTSRealtimeInference:
         step_ids = torch.cat([text_t[:, None, None], self._last_audio_tokens.unsqueeze(1)], dim=2)
         self.attention_mask = torch.cat([self.attention_mask, (~self._is_stopping).unsqueeze(-1)], dim=-1)
 
+        backbone_started = (
+            self._profile_start() if self._profile_generation else 0.0
+        )
         outputs = self.model(
             input_ids=step_ids,
             attention_mask=self.attention_mask,
@@ -306,10 +596,30 @@ class MossTTSRealtimeInference:
             use_cache=True,
             return_dict=True,
         )
+        if self._profile_generation:
+            self._generation_profile["backbone_seconds"] += (
+                self._profile_stop(backbone_started)
+            )
+
+        state_started = (
+            time.perf_counter() if self._profile_generation else 0.0
+        )
         self.past_key_values = outputs.past_key_values
         backbone_hidden_states = outputs.last_hidden_state[:, -1:, :]
 
-        history = torch.stack(self._generated_tokens, dim=1) if self._generated_tokens else None
+        history = (
+            torch.stack(self._generated_tokens, dim=1)
+            if self._generated_tokens
+            else None
+        )
+        if self._profile_generation:
+            self._generation_profile["state_update_seconds"] += (
+                time.perf_counter() - state_started
+            )
+
+        step_started = (
+            self._profile_start() if self._profile_generation else 0.0
+        )
         audio_tokens = self.generate_local_transformer(
             hidden_states=backbone_hidden_states,
             temperature=temperature,
@@ -322,10 +632,23 @@ class MossTTSRealtimeInference:
             gen_step=self._step_idx,
         )
 
+        if self._profile_generation:
+            self._generation_profile["step_seconds"].append(
+                self._profile_stop(step_started)
+            )
+            self._generation_profile["generation_steps"] += 1
+
+        state_started = (
+            time.perf_counter() if self._profile_generation else 0.0
+        )
         self._generated_tokens.append(audio_tokens)
         self._last_audio_tokens = audio_tokens
         self._is_stopping |= audio_tokens[:, 0] == self.audio_eos_token
         self._step_idx += 1
+        if self._profile_generation:
+            self._generation_profile["state_update_seconds"] += (
+                time.perf_counter() - state_started
+            )
         return audio_tokens
 
     @torch.inference_mode()
@@ -369,7 +692,22 @@ class MossTTSRealtimeInference:
         gen_step: int,
     ) -> torch.Tensor:
         runner = self._get_local_transformer_runner()
-        return runner(
+
+        if not self._profile_generation:
+            return runner(
+                hidden_states=hidden_states,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                do_sample=do_sample,
+                repetition_penalty=repetition_penalty,
+                repetition_window=repetition_window,
+                generated_tokens=generated_tokens,
+                gen_step=gen_step,
+            )
+
+        started_at = self._profile_start()
+        result = runner(
             hidden_states=hidden_states,
             temperature=temperature,
             top_p=top_p,
@@ -380,6 +718,10 @@ class MossTTSRealtimeInference:
             generated_tokens=generated_tokens,
             gen_step=gen_step,
         )
+        self._generation_profile["local_wrapper_seconds"] += (
+            self._profile_stop(started_at)
+        )
+        return result
 
     def _generate_local_transformer_impl(
         self,
@@ -406,6 +748,9 @@ class MossTTSRealtimeInference:
         for i in range(self.channels):
             cache_pos_t.fill_(i)
 
+            transformer_started = (
+                self._profile_start() if self._profile_generation else 0.0
+            )
             local_outputs = self.model.local_transformer(
                 input_ids=local_token,
                 inputs_embeds=local_inputs,
@@ -415,16 +760,45 @@ class MossTTSRealtimeInference:
                 use_cache=True,
                 logits_to_keep=1,
             )
+            if self._profile_generation:
+                transformer_seconds = self._profile_stop(
+                    transformer_started
+                )
+                self._generation_profile["transformer_seconds"] += (
+                    transformer_seconds
+                )
+                self._generation_profile[
+                    "channel_transformer_seconds"
+                ][i] += transformer_seconds
+                self._generation_profile["channel_call_counts"][i] += 1
+                self._generation_profile["codebook_calls"] += 1
+
             logits = local_outputs.logits
 
-            if repetition_penalty and repetition_penalty != 1.0 and generated_tokens is not None:
+            if (
+                repetition_penalty
+                and repetition_penalty != 1.0
+                and generated_tokens is not None
+            ):
+                penalty_started = (
+                    self._profile_start()
+                    if self._profile_generation
+                    else 0.0
+                )
                 logits = self.apply_repetition_penalty(
                     scores=logits,
                     history_tokens=generated_tokens[:, :gen_step, i],
                     penalty=float(repetition_penalty),
                     repetition_window=repetition_window,
                 )
+                if self._profile_generation:
+                    self._generation_profile["penalty_seconds"] += (
+                        self._profile_stop(penalty_started)
+                    )
 
+            sampling_started = (
+                self._profile_start() if self._profile_generation else 0.0
+            )
             local_token = self.sample_token(
                 logits=logits,
                 temperature=temperature,
@@ -432,7 +806,19 @@ class MossTTSRealtimeInference:
                 top_k=top_k,
                 do_sample=do_sample,
             )
+            if self._profile_generation:
+                self._generation_profile["sampling_seconds"] += (
+                    self._profile_stop(sampling_started)
+                )
+
+            token_store_started = (
+                self._profile_start() if self._profile_generation else 0.0
+            )
             output_token[:, i] = local_token.squeeze(-1)
+            if self._profile_generation:
+                self._generation_profile["token_store_seconds"] += (
+                    self._profile_stop(token_store_started)
+                )
 
             if i == 0:
                 local_inputs = None
@@ -1045,6 +1431,8 @@ class MossTTSRealtimeTextStreamBridge:
             yield from self._decode_audio_frames(more_frames)
             if self.session.inferencer.is_finished:
                 break
+
+        self.session.inferencer.print_generation_profile()
 
         final = self.decoder.flush()
         if final is not None and final.numel() > 0:
