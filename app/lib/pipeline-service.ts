@@ -6,6 +6,12 @@ export interface PipelineRequest {
   file: File;
   sourceLanguage: string;
   targetLanguage: string;
+
+  tts: {
+    provider: string;
+    model: string;
+    voice: string;
+  };
 }
 
 export interface PipelineResult {
@@ -30,19 +36,18 @@ export interface PipelineResult {
 export async function runPipeline(
   request: PipelineRequest
 ): Promise<PipelineResult> {
-
   const pipelineStart = performance.now();
 
   /* ------------------------------------------
    * Speech
    * ---------------------------------------- */
 
-  const speechResult = await transcribeAudio(
-    request.file
-  );
+  const speechResult = await transcribeAudio({
+    file: request.file,
+    language: request.sourceLanguage,
+  });
 
-  const transcript =
-    speechResult.data.text;
+  const transcript = speechResult.data.text;
 
   const speechTime =
     speechResult.data.processing_ms;
@@ -52,26 +57,25 @@ export async function runPipeline(
    * ---------------------------------------- */
 
   const translationResult = await translate({
-
     text: transcript,
-
     source_language: request.sourceLanguage,
-
     target_languages: [
-      {
-        code: request.targetLanguage,
-        name: request.targetLanguage,
-      },
+      request.targetLanguage,
     ],
-
   });
 
-    const translatedText =
+  const translatedText =
     translationResult.data.translations[
-    request.targetLanguage
+      request.targetLanguage
     ];
 
-    const translationTime =
+  if (!translatedText) {
+    throw new Error(
+      `Translation Service did not return a translation for ${request.targetLanguage}.`
+    );
+  }
+
+  const translationTime =
     translationResult.data.processing_ms;
 
   /* ------------------------------------------
@@ -79,17 +83,16 @@ export async function runPipeline(
    * ---------------------------------------- */
 
   const ttsResult = await speak({
-
     text: translatedText,
-
     language: request.targetLanguage,
-
+    provider: request.tts.provider,
+    model: request.tts.model,
+    voice: request.tts.voice,
   });
 
   const pipelineEnd = performance.now();
 
   return {
-
     speech: {
       transcript,
       processing_ms: speechTime,
@@ -102,12 +105,12 @@ export async function runPipeline(
 
     tts: {
       audio_url: ttsResult.data.audio_url,
-      processing_ms: ttsResult.data.processing_ms,
+      processing_ms:
+        ttsResult.data.processing_ms,
     },
 
-    total_processing_ms:
-      Math.round(pipelineEnd - pipelineStart),
-
+    total_processing_ms: Math.round(
+      pipelineEnd - pipelineStart
+    ),
   };
-
 }

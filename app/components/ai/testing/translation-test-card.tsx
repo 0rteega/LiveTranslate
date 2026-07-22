@@ -98,7 +98,7 @@ export default function TranslationTestCard() {
         </h2>
 
         <p className="mt-2 text-muted-foreground">
-          Test the Translation Service using Ollama.
+          Test the active Translation Service provider.
         </p>
 
       </div>

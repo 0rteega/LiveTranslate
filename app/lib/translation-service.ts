@@ -1,27 +1,40 @@
-const TRANSLATION_API = "http://localhost:8001";
+type TargetLanguage = {
+  code: string;
+  name: string;
+};
 
-/* --------------------------------------------------------
- * Types
- * ------------------------------------------------------ */
+export type TranslateRequest = {
+  text: string;
+  source_language: string;
+  target_languages: string[];
+};
 
-export interface TranslationHealth {
+export type TranslateResponse = {
+  success: boolean;
+  data: {
+    translations: Record<string, string>;
+    processing_ms: number;
+  };
+};
+
+export type TranslationHealthResponse = {
   success: boolean;
   data: {
     status: string;
     service: string;
   };
-}
+};
 
-export interface TranslationConfig {
+export type TranslationConfigResponse = {
   success: boolean;
   data: {
-    model: string;
     provider: string;
+    model: string;
     endpoint: string;
   };
-}
+};
 
-export interface TranslationMetrics {
+export type TranslationMetricsResponse = {
   success: boolean;
   data: {
     requests: number;
@@ -30,142 +43,109 @@ export interface TranslationMetrics {
     fastest_ms: number | null;
     slowest_ms: number;
   };
-}
+};
 
-/* --------------------------------------------------------
- * Translation
- * ------------------------------------------------------ */
+const TRANSLATION_SERVICE_URL =
+  process.env.NEXT_PUBLIC_TRANSLATION_SERVICE_URL ??
+  process.env.TRANSLATION_SERVICE_URL ??
+  "http://localhost:8001";
 
-export interface TranslationRequest {
-
-  /**
-   * Original text
-   */
-  text: string;
-
-  /**
-   * Runtime source language
-   */
-  source_language: string;
-
-  /**
-   * Runtime target languages
-   *
-   * Example:
-   * ["es", "fr", "de"]
-   */
-  target_languages: string[];
-
-}
-
-export interface TranslationResponse {
-
-  success: boolean;
-
-  data: {
-
-    translations: Record<string, string>;
-
-    processing_ms: number;
-
-  };
-
-}
-
-/* --------------------------------------------------------
- * Health
- * ------------------------------------------------------ */
-
-export async function getTranslationHealth(): Promise<TranslationHealth> {
-
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
   const response = await fetch(
-    `${TRANSLATION_API}/health`,
+    `${TRANSLATION_SERVICE_URL}${path}`,
     {
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Translation Engine unavailable.");
-  }
-
-  return response.json();
-
-}
-
-/* --------------------------------------------------------
- * Configuration
- * ------------------------------------------------------ */
-
-export async function getTranslationConfig(): Promise<TranslationConfig> {
-
-  const response = await fetch(
-    `${TRANSLATION_API}/config`,
-    {
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      "Unable to retrieve Translation Engine configuration."
-    );
-  }
-
-  return response.json();
-
-}
-
-/* --------------------------------------------------------
- * Metrics
- * ------------------------------------------------------ */
-
-export async function getTranslationMetrics(): Promise<TranslationMetrics> {
-
-  const response = await fetch(
-    `${TRANSLATION_API}/metrics`,
-    {
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      "Unable to retrieve Translation Engine metrics."
-    );
-  }
-
-  return response.json();
-
-}
-
-/* --------------------------------------------------------
- * Translation
- * ------------------------------------------------------ */
-
-export async function translate(
-  request: TranslationRequest
-): Promise<TranslationResponse> {
-
-  const response = await fetch(
-    `${TRANSLATION_API}/translate`,
-    {
-      method: "POST",
-
+      ...init,
       headers: {
         "Content-Type": "application/json",
+        ...init?.headers,
       },
+      cache: "no-store",
+    }
+  );
 
+  let payload: unknown;
+
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(
+      `Translation Service returned an invalid response (${response.status})`
+    );
+  }
+
+  if (!response.ok) {
+    const errorMessage =
+      typeof payload === "object" &&
+      payload !== null &&
+      "detail" in payload
+        ? String(payload.detail)
+        : `Translation Service request failed (${response.status})`;
+
+    throw new Error(errorMessage);
+  }
+
+  return payload as T;
+}
+
+export async function translate(
+  request: TranslateRequest
+): Promise<TranslateResponse> {
+  if (!request.text.trim()) {
+    throw new Error("Translation text cannot be empty.");
+  }
+
+  if (request.target_languages.length === 0) {
+    return {
+      success: true,
+      data: {
+        translations: {},
+        processing_ms: 0,
+      },
+    };
+  }
+
+  return requestJson<TranslateResponse>(
+    "/translate",
+    {
+      method: "POST",
       body: JSON.stringify(request),
     }
   );
+}
 
-  if (!response.ok) {
-    throw new Error(
-      "Translation request failed."
-    );
-  }
+export async function translateBatch(
+  text: string,
+  sourceLanguage: string,
+  targetLanguages: TargetLanguage[]
+): Promise<Record<string, string>> {
+  const response = await translate({
+    text,
+    source_language: sourceLanguage,
+    target_languages: targetLanguages.map(
+      (language) => language.code
+    ),
+  });
 
-  return response.json();
+  return response.data.translations;
+}
 
+export async function getTranslationHealth(): Promise<TranslationHealthResponse> {
+  return requestJson<TranslationHealthResponse>(
+    "/health"
+  );
+}
+
+export async function getTranslationConfig(): Promise<TranslationConfigResponse> {
+  return requestJson<TranslationConfigResponse>(
+    "/config"
+  );
+}
+
+export async function getTranslationMetrics(): Promise<TranslationMetricsResponse> {
+  return requestJson<TranslationMetricsResponse>(
+    "/metrics"
+  );
 }

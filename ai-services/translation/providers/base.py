@@ -34,7 +34,7 @@ class TranslationProvider(ABC):
         Human-readable provider name.
 
         Examples:
-        - Ollama
+
         - SGLang
         """
 

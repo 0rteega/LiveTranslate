@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { sessionStore } from "@/lib/session-store";
 import { SUPPORTED_LANGUAGES } from "@/lib/constants";
-import { translateBatch } from "@/lib/ai/ollama";
+import { translateBatch } from "@/lib/translation-service";
 
 /*
   OLD ABACUS IMPLEMENTATION
@@ -59,7 +59,7 @@ export async function POST(
       timestamp,
     });
 
-    // Translate with Ollama
+    // Translate through the Translation Service
     const translations = await translateBatch(
       text,
       sourceLanguage,

@@ -62,34 +62,7 @@ SGLANG_MODEL = "Qwen/Qwen3-4B-FP8"
 #
 TRANSLATION_WORKERS = 6
 
-# --------------------------------------------------
-# Ollama Generation Options
-# --------------------------------------------------
 
-#
-# Translation should be deterministic.
-#
-# We prefer:
-#
-# - speed
-# - consistency
-#
-# instead of creativity.
-#
-
-OLLAMA_OPTIONS = {
-
-    # Translation should always be deterministic.
-    "temperature": 0,
-
-    # Keep probability focused.
-    "top_p": 0.9,
-
-    # Conference sentences are short.
-    # No need to allow hundreds of generated tokens.
-    "num_predict": 96,
-
-}
 
 # --------------------------------------------------
 # SGLang Generation Options
