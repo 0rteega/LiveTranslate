@@ -60,7 +60,7 @@ export interface TTSSpeakRequest {
   /**
    * Runtime-selected voice
    */
-  voice: string;
+  voice?: string;
 
 }
 
@@ -78,7 +78,7 @@ export interface TTSSpeakResponse {
 
     model: string;
 
-    voice: string;
+    voice?: string;
 
     processing_ms: number;
 

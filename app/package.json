@@ -2,7 +2,7 @@
   "name": "app",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 192.168.1.181 --experimental-https --experimental-https-key ./certificates/livetranslate-key.pem --experimental-https-cert ./certificates/livetranslate-cert.pem",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

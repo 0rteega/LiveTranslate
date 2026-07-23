@@ -1,97 +1,234 @@
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
 
-const API_URL = 'https://apps.abacus.ai/v1/chat/completions';
+import { getLanguage } from "@/app/runtime/language-registry";
+import { cleanFillers, isOnlyFillers } from "@/lib/text-cleanup";
+import { speak } from "@/lib/tts-service";
 
-// Map language codes to natural voice instructions
-const LANG_VOICE_PROMPT: Record<string, string> = {
-  en: 'Speak naturally in English with a clear, warm tone.',
-  es: 'Habla de forma natural en español con un tono cálido y claro.',
-  fr: 'Parlez naturellement en français avec un ton chaleureux et clair.',
-  de: 'Sprechen Sie natürlich auf Deutsch mit einem warmen, klaren Ton.',
-  it: 'Parla in modo naturale in italiano con un tono caldo e chiaro.',
-  nl: 'Spreek op een natuurlijke manier in het Nederlands met een warme, heldere toon.',
-  'pt-BR': 'Fale naturalmente em português brasileiro com um tom caloroso e claro.',
-  'pt-PT': 'Fale naturalmente em português europeu com um tom caloroso e claro.',
-};
+const TTS_SERVICE_URL =
+  process.env.TTS_SERVICE_URL ?? "http://localhost:8002";
+
+interface ConferenceTTSRequest {
+  text?: string;
+  language?: string;
+}
+
+function resolveAudioUrl(audioUrl: string): string {
+  return new URL(audioUrl, `${TTS_SERVICE_URL}/`).toString();
+}
+
+function resolveAudioFormat(
+  audioUrl: string,
+  contentType: string | null,
+): string {
+  const normalizedContentType = contentType?.toLowerCase() ?? "";
+
+  if (normalizedContentType.includes("mpeg")) {
+    return "mp3";
+  }
+
+  if (normalizedContentType.includes("wav")) {
+    return "wav";
+  }
+
+  if (normalizedContentType.includes("ogg")) {
+    return "ogg";
+  }
+
+  if (normalizedContentType.includes("webm")) {
+    return "webm";
+  }
+
+  try {
+    const pathname = new URL(audioUrl).pathname.toLowerCase();
+
+    if (pathname.endsWith(".mp3")) {
+      return "mp3";
+    }
+
+    if (pathname.endsWith(".ogg")) {
+      return "ogg";
+    }
+
+    if (pathname.endsWith(".webm")) {
+      return "webm";
+    }
+  } catch {
+    // Use WAV as the current local TTS default.
+  }
+
+  return "wav";
+}
+
+function browserTTSFallback(
+  text: string,
+  language: string,
+  error?: unknown,
+) {
+  if (error) {
+    console.error(
+      "[Conference TTS] Local synthesis failed. Falling back to browser TTS:",
+      error,
+    );
+  }
+
+  return NextResponse.json({
+    text,
+    language,
+    method: "browser_tts",
+  });
+}
 
 export async function POST(request: NextRequest) {
+  let fallbackText = "";
+  let fallbackLanguage = "en";
+
   try {
-    const body = await request.json();
-    const text = body?.text;
-    const language = body?.language ?? 'en';
+    const body = (await request.json()) as ConferenceTTSRequest;
+
+    const text =
+      typeof body.text === "string"
+        ? body.text.trim()
+        : "";
+
+    const languageCode =
+      typeof body.language === "string" && body.language.trim()
+        ? body.language.trim()
+        : "en";
+
+    fallbackText = text;
+    fallbackLanguage = languageCode;
 
     if (!text) {
-      return NextResponse.json({ error: 'No text provided' }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: "No text provided",
+        },
+        {
+          status: 400,
+        },
+      );
     }
 
-    // Clean any remaining filler words before sending to TTS
-    const { cleanFillers, isOnlyFillers } = await import('@/lib/text-cleanup');
     const cleanedText = cleanFillers(text);
+
     if (!cleanedText || isOnlyFillers(text)) {
-      return NextResponse.json({ text: '', language, method: 'skip' });
+      return NextResponse.json({
+        text: "",
+        language: languageCode,
+        method: "skip",
+      });
     }
 
-    const apiKey = process.env.ABACUSAI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ text, language, method: 'browser_tts' });
+    /*
+     * The language registry is the single source of truth for TTS routing.
+     * The conference frontend only supplies the language code.
+     */
+    const runtimeLanguage = getLanguage(languageCode);
+
+    if (!runtimeLanguage) {
+      console.warn(
+        `[Conference TTS] Unsupported language: ${languageCode}`,
+      );
+
+      return browserTTSFallback(
+        cleanedText,
+        languageCode,
+      );
     }
 
-    const voicePrompt = LANG_VOICE_PROMPT[language] || LANG_VOICE_PROMPT['en'];
+    /*
+     * Construct the provider request without forcing a voice.
+     *
+     * Kokoro registry entries include a voice.
+     * MOSS entries omit it because MOSS selects the voice from the language.
+     */
+    const synthesisRequest = {
+      text: cleanedText,
+      language: runtimeLanguage.code,
+      provider: runtimeLanguage.provider,
+      model: runtimeLanguage.model,
+      ...(runtimeLanguage.voice
+        ? { voice: runtimeLanguage.voice }
+        : {}),
+    };
 
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: 'gemini-2.5-flash-preview-tts',
-        modalities: ['text', 'audio'],
-        audio: { voice: 'nova', format: 'mp3' },
-        messages: [
-          {
-            role: 'system',
-            content: `You are a live conference interpreter reading translations aloud. ${voicePrompt} Read the text exactly as provided — do not add, change, or omit any words. Use a natural pace suitable for a live audience.`,
-          },
-          {
-            role: 'user',
-            content: cleanedText,
-          },
-        ],
-      }),
+    const synthesis = await speak(synthesisRequest);
+
+    if (!synthesis.success || !synthesis.data?.audio_url) {
+      throw new Error(
+        "The TTS Service returned no generated audio URL.",
+      );
+    }
+
+    const audioUrl = resolveAudioUrl(
+      synthesis.data.audio_url,
+    );
+
+    /*
+     * The local TTS service returns a generated audio URL.
+     * The current listener expects base64 audio, so this API route adapts
+     * the new service response to the existing frontend contract.
+     */
+    const audioResponse = await fetch(audioUrl, {
+      cache: "no-store",
     });
 
-    if (!response.ok) {
-      console.error('TTS API error:', response.status, await response.text().catch(() => ''));
-      // Fall back to browser TTS
-      return NextResponse.json({ text, language, method: 'browser_tts' });
+    if (!audioResponse.ok) {
+      const errorBody = await audioResponse
+        .text()
+        .catch(() => "");
+
+      throw new Error(
+        `Unable to retrieve generated TTS audio ` +
+          `(${audioResponse.status}). ${errorBody}`,
+      );
     }
 
-    const data = await response.json();
-    const audioData = data?.choices?.[0]?.message?.audio?.data;
+    const audioBuffer = await audioResponse.arrayBuffer();
 
-    if (!audioData) {
-      console.error('No audio data in TTS response');
-      return NextResponse.json({ text, language, method: 'browser_tts' });
+    if (audioBuffer.byteLength === 0) {
+      throw new Error(
+        "The generated TTS audio file was empty.",
+      );
     }
 
-    // Return the base64 audio
+    const audioBase64 =
+      Buffer.from(audioBuffer).toString("base64");
+
+    const format = resolveAudioFormat(
+      audioUrl,
+      audioResponse.headers.get("content-type"),
+    );
+
+    console.info("[Conference TTS] Synthesis completed", {
+      language: synthesis.data.language,
+      provider: synthesis.data.provider,
+      model: synthesis.data.model,
+      voice: synthesis.data.voice ?? null,
+      processing_ms: synthesis.data.processing_ms,
+      format,
+    });
+
     return NextResponse.json({
-      audio: audioData,
-      format: 'mp3',
-      text,
-      language,
-      method: 'neural_tts',
+      audio: audioBase64,
+      format,
+      text: cleanedText,
+      language: synthesis.data.language,
+      method: "neural_tts",
+
+      provider: synthesis.data.provider,
+      model: synthesis.data.model,
+      voice: synthesis.data.voice ?? null,
+      processing_ms: synthesis.data.processing_ms,
     });
-  } catch (error: any) {
-    console.error('TTS error:', error);
-    // Fall back to browser TTS on any error
-    return NextResponse.json({
-      text: (await request.clone().json().catch(() => ({})))?.text || '',
-      language: 'en',
-      method: 'browser_tts',
-    });
+  } catch (error) {
+    return browserTTSFallback(
+      fallbackText,
+      fallbackLanguage,
+      error,
+    );
   }
 }

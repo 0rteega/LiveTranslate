@@ -23,7 +23,7 @@ export default function LoginPage() {
         email: email.toLowerCase().trim(),
         password,
         redirect: false,
-        callbackUrl: '/admin',
+        callbackUrl: '/operator',
       });
       if (res?.error) {
         if (res.error.includes('PENDING_APPROVAL')) {
@@ -67,7 +67,7 @@ export default function LoginPage() {
         email: email.toLowerCase().trim(),
         password,
         redirect: true,
-        callbackUrl: '/admin',
+        callbackUrl: '/operator',
       });
     } catch {
       setError('Something went wrong. Please try again.');

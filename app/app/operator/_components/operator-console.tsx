@@ -21,6 +21,31 @@ interface Session {
   endedAt: string | null;
 }
 
+interface RecordedSegment {
+  blob: Blob;
+  captureStartedAt: number;
+  captureMs: number;
+}
+
+type ConferenceLatencyStatus = 'completed' | 'skipped' | 'failed';
+
+interface ConferenceLatencyMetric {
+  utteranceId: number;
+  sessionId: string;
+  recordedAt: string;
+  status: ConferenceLatencyStatus;
+  captureMs: number;
+  transcriptionMs: number;
+  translationMs: number;
+  totalMs: number;
+  audioBytes: number;
+  text: string;
+  skipReason?: string;
+  error?: string;
+}
+
+const MAX_LATENCY_HISTORY = 100;
+
 export function OperatorConsole() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
@@ -52,6 +77,8 @@ export function OperatorConsole() {
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const recentContextRef = useRef<string>('');
   const activeSessionRef = useRef<Session | null>(null);
+  const latencyHistoryRef = useRef<ConferenceLatencyMetric[]>([]);
+  const utteranceCounterRef = useRef(0);
 
   // Keep ref in sync with state so interval callbacks always see latest
   useEffect(() => {
@@ -189,9 +216,44 @@ export function OperatorConsole() {
   const recordingActiveRef = useRef(false);
   const mimeTypeRef = useRef('audio/webm');
 
-  // Start a single recording segment, returning a Promise that resolves to the audio blob
-  const recordSegment = (stream: MediaStream, durationMs: number): Promise<Blob | null> => {
+  const storeLatencyMetric = (metric: ConferenceLatencyMetric) => {
+    latencyHistoryRef.current = [
+      ...latencyHistoryRef.current,
+      metric,
+    ].slice(-MAX_LATENCY_HISTORY);
+
+    console.groupCollapsed(
+      `%c[Conference Latency #${metric.utteranceId}] ${Math.round(metric.totalMs)} ms`,
+      'color: #a78bfa; font-weight: 700;'
+    );
+    console.table({
+      captureMs: Math.round(metric.captureMs),
+      transcriptionMs: Math.round(metric.transcriptionMs),
+      translationMs: Math.round(metric.translationMs),
+      totalMs: Math.round(metric.totalMs),
+      audioBytes: metric.audioBytes,
+      status: metric.status,
+    });
+    console.log('Transcript:', metric.text || '(none)');
+    if (metric.skipReason) console.log('Skip reason:', metric.skipReason);
+    if (metric.error) console.error('Pipeline error:', metric.error);
+    console.log('Metric:', metric);
+    console.log('History size:', latencyHistoryRef.current.length);
+    console.groupEnd();
+  };
+
+  // Start a single recording segment, returning the audio blob and capture timing.
+  const recordSegment = (stream: MediaStream, durationMs: number): Promise<RecordedSegment | null> => {
     return new Promise((resolve) => {
+      let settled = false;
+      const captureStartedAt = performance.now();
+
+      const finish = (segment: RecordedSegment | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(segment);
+      };
+
       try {
         const mimeType = mimeTypeRef.current;
         const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 128000 });
@@ -203,13 +265,17 @@ export function OperatorConsole() {
 
         recorder.onstop = () => {
           if (chunks.length > 0) {
-            resolve(new Blob(chunks, { type: mimeType }));
+            finish({
+              blob: new Blob(chunks, { type: mimeType }),
+              captureStartedAt,
+              captureMs: performance.now() - captureStartedAt,
+            });
           } else {
-            resolve(null);
+            finish(null);
           }
         };
 
-        recorder.onerror = () => resolve(null);
+        recorder.onerror = () => finish(null);
         recorder.start();
         mediaRecorderRef.current = recorder;
 
@@ -218,11 +284,11 @@ export function OperatorConsole() {
           if (recorder.state === 'recording') {
             recorder.stop();
           } else {
-            resolve(null);
+            finish(null);
           }
         }, durationMs);
       } catch {
-        resolve(null);
+        finish(null);
       }
     });
   };
@@ -245,6 +311,8 @@ export function OperatorConsole() {
         : 'audio/webm';
 
       recentContextRef.current = '';
+      latencyHistoryRef.current = [];
+      utteranceCounterRef.current = 0;
       recordingActiveRef.current = true;
       setIsRecording(true);
       toast.success('Recording started');
@@ -252,9 +320,9 @@ export function OperatorConsole() {
       // Continuous cycle: record 3.5s → stop → process → immediately start next segment
       const SEGMENT_DURATION = 3500;
       while (recordingActiveRef.current && streamRef.current?.active) {
-        const blob = await recordSegment(stream, SEGMENT_DURATION);
-        if (blob && blob.size > 500 && recordingActiveRef.current) {
-          processAudioBlob(blob); // Fire and forget
+        const segment = await recordSegment(stream, SEGMENT_DURATION);
+        if (segment && segment.blob.size > 500 && recordingActiveRef.current) {
+          processAudioBlob(segment); // Fire and forget so capture continues immediately
         }
       }
     } catch (e: any) {
@@ -283,59 +351,102 @@ export function OperatorConsole() {
     setIsRecording(false);
   };
 
-  const processAudioBlob = async (blob: Blob) => {
+  const processAudioBlob = async ({ blob, captureStartedAt, captureMs }: RecordedSegment) => {
     if (blob.size < 500) return; // Skip very small chunks (likely silence)
 
+    const utteranceId = ++utteranceCounterRef.current;
+    const session = activeSessionRef.current;
+    let transcriptionMs = 0;
+    let translationMs = 0;
+    let translationStartedAt: number | null = null;
+    let text = '';
+
+    const completeMetric = (
+      status: ConferenceLatencyStatus,
+      details?: { skipReason?: string; error?: string }
+    ) => {
+      storeLatencyMetric({
+        utteranceId,
+        sessionId: session?.id ?? 'unknown',
+        recordedAt: new Date().toISOString(),
+        status,
+        captureMs,
+        transcriptionMs,
+        translationMs,
+        totalMs: performance.now() - captureStartedAt,
+        audioBytes: blob.size,
+        text,
+        ...details,
+      });
+    };
+
     try {
+      if (!session) {
+        throw new Error('No active session.');
+      }
 
-      //source language is the language of the speaker, which is set when creating the session
+      // Convert LiveTranslate language code to Faster Whisper language code.
+      const speechLanguage = toSpeechLanguage(session.sourceLanguage);
 
-const session = activeSessionRef.current;
+      const transcriptionStartedAt = performance.now();
+      text = (await transcribeAudio(blob, speechLanguage)).trim();
+      transcriptionMs = performance.now() - transcriptionStartedAt;
 
-if (!session) {
-    throw new Error("No active session.");
-}
+      // Filter out noise.
+      if (!text || text.length < 3 || /^[\s.…,;:!?\-–—]+$/.test(text)) {
+        completeMetric('skipped', { skipReason: 'Noise or empty transcription' });
+        return;
+      }
 
-// Convert LiveTranslate language code to Faster Whisper language code
-const speechLanguage = toSpeechLanguage(
-    session.sourceLanguage
-);
-
-const text = (
-    await transcribeAudio(
-        blob,
-        speechLanguage
-    )
-).trim();
-
-      // Filter out noise
-      if (!text || text.length < 3 || /^[\s.…,;:!?\-–—]+$/.test(text)) return;
-
-      // Deduplication: only skip exact duplicates
+      // Deduplication: only skip exact duplicates.
       const lastLine = recentContextRef.current;
       if (lastLine && text === lastLine) {
         console.log('Skipping exact duplicate transcript line');
+        completeMetric('skipped', { skipReason: 'Exact duplicate transcript' });
         return;
       }
       recentContextRef.current = text;
 
       setTranscript((prev) => [...(prev ?? []), text]);
 
-      // Step 2: Translate and broadcast — fire and forget
-      if (session?.id) {
-        setIsTranslating(true);
-        fetch(`/api/sessions/${session.id}/translate`, {
+      // Step 2: Translate and broadcast. This process still runs independently
+      // from the recording loop, but is awaited here so its latency is measurable.
+      setIsTranslating(true);
+      translationStartedAt = performance.now();
+
+      try {
+        const translationResponse = await fetch(`/api/sessions/${session.id}/translate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-                text,
-                 sourceLanguage: session.sourceLanguage,
-}),
-        })
-          .catch((err: any) => console.error('Translation broadcast error:', err))
-          .finally(() => setIsTranslating(false));
+            text,
+            sourceLanguage: session.sourceLanguage,
+          }),
+        });
+
+        translationMs = performance.now() - translationStartedAt;
+
+        if (!translationResponse.ok) {
+          const errorBody = await translationResponse.text().catch(() => '');
+          throw new Error(
+            `Translation broadcast failed (${translationResponse.status})${
+              errorBody ? `: ${errorBody}` : ''
+            }`
+          );
+        }
+      } finally {
+        setIsTranslating(false);
       }
+
+      completeMetric('completed');
     } catch (err: any) {
+      if (translationMs === 0 && translationStartedAt !== null) {
+        translationMs = performance.now() - translationStartedAt;
+      }
+
+      completeMetric('failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
       console.error('Processing error:', err);
     }
   };

@@ -33,3 +33,6 @@ docker-data/
 
 # Coverage
 coverage/
+
+#Certificates
+certificates/*.pem
