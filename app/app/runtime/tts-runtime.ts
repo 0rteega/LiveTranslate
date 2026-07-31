@@ -7,25 +7,28 @@ import {
 } from "./language-registry";
 
 export interface RuntimeTTSConfiguration {
-
   provider: string;
 
   model: string;
 
   voice: string;
-
 }
 
 export interface RuntimeTTSRequest {
-
   text: string;
 
   language: string;
 
+  sessionId?: string;
+
+  sessionName?: string;
+
+  runId?: string;
+
+  chunkSequence?: number;
 }
 
 export interface RuntimeTTSResult {
-
   audio_url: string;
 
   language: string;
@@ -37,26 +40,21 @@ export interface RuntimeTTSResult {
   voice: string;
 
   processingMs: number;
-
 }
 
 export function getTTSConfiguration(
   language: string
 ): RuntimeTTSConfiguration {
-
   const runtimeLanguage =
     getLanguage(language);
 
   if (!runtimeLanguage) {
-
     throw new Error(
       `Unsupported language: ${language}`
     );
-
   }
 
   return {
-
     provider:
       runtimeLanguage.provider,
 
@@ -65,22 +63,18 @@ export function getTTSConfiguration(
 
     voice:
       runtimeLanguage.voice,
-
   };
-
 }
 
 export async function synthesize(
   request: RuntimeTTSRequest
 ): Promise<RuntimeTTSResult> {
-
   const config =
     getTTSConfiguration(
       request.language
     );
 
   const response = await speak({
-
     text:
       request.text,
 
@@ -96,10 +90,20 @@ export async function synthesize(
     voice:
       config.voice,
 
+    session_id:
+      request.sessionId,
+
+    session_name:
+      request.sessionName,
+
+    run_id:
+      request.runId,
+
+    chunk_sequence:
+      request.chunkSequence,
   });
 
   return {
-
     audio_url:
       response.data.audio_url,
 
@@ -113,11 +117,9 @@ export async function synthesize(
       response.data.model,
 
     voice:
-      response.data.voice,
+      response.data.voice ?? config.voice,
 
     processingMs:
       response.data.processing_ms,
-
   };
-
 }

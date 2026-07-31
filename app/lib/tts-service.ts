@@ -36,7 +36,6 @@ export interface TTSMetrics {
  * ------------------------------------------------------ */
 
 export interface TTSSpeakRequest {
-
   /**
    * Text to synthesize
    */
@@ -62,14 +61,34 @@ export interface TTSSpeakRequest {
    */
   voice?: string;
 
+  /**
+   * Conference session identifier used for
+   * cross-service log correlation.
+   */
+  session_id?: string;
+
+  /**
+   * Human-readable conference session name.
+   */
+  session_name?: string;
+
+  /**
+   * Identifier shared by all requests generated
+   * during one recording run.
+   */
+  run_id?: string;
+
+  /**
+   * Audio/transcript chunk number associated
+   * with this synthesis request.
+   */
+  chunk_sequence?: number;
 }
 
 export interface TTSSpeakResponse {
-
   success: boolean;
 
   data: {
-
     audio_url: string;
 
     language: string;
@@ -81,9 +100,7 @@ export interface TTSSpeakResponse {
     voice?: string;
 
     processing_ms: number;
-
   };
-
 }
 
 /* --------------------------------------------------------
@@ -91,7 +108,6 @@ export interface TTSSpeakResponse {
  * ------------------------------------------------------ */
 
 export async function getTTSHealth(): Promise<TTSHealth> {
-
   const response = await fetch(
     `${TTS_API}/health`,
     {
@@ -106,7 +122,6 @@ export async function getTTSHealth(): Promise<TTSHealth> {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -114,7 +129,6 @@ export async function getTTSHealth(): Promise<TTSHealth> {
  * ------------------------------------------------------ */
 
 export async function getTTSConfig(): Promise<TTSConfig> {
-
   const response = await fetch(
     `${TTS_API}/config`,
     {
@@ -129,7 +143,6 @@ export async function getTTSConfig(): Promise<TTSConfig> {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -137,7 +150,6 @@ export async function getTTSConfig(): Promise<TTSConfig> {
  * ------------------------------------------------------ */
 
 export async function getTTSMetrics(): Promise<TTSMetrics> {
-
   const response = await fetch(
     `${TTS_API}/metrics`,
     {
@@ -152,7 +164,6 @@ export async function getTTSMetrics(): Promise<TTSMetrics> {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -162,7 +173,6 @@ export async function getTTSMetrics(): Promise<TTSMetrics> {
 export async function speak(
   request: TTSSpeakRequest
 ): Promise<TTSSpeakResponse> {
-
   const response = await fetch(
     `${TTS_API}/speak`,
     {
@@ -183,5 +193,4 @@ export async function speak(
   }
 
   return response.json();
-
 }

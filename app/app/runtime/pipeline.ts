@@ -21,17 +21,22 @@ import {
 /* -------------------------------------------------------------------------- */
 
 export interface PipelineRequest {
-
   audio: File;
 
   sourceLanguage: string;
 
   targetLanguages: string[];
 
+  sessionId?: string;
+
+  sessionName?: string;
+
+  runId?: string;
+
+  chunkSequence?: number;
 }
 
 export interface PipelineResult {
-
   transcript: string;
 
   detectedLanguage: string;
@@ -41,17 +46,15 @@ export interface PipelineResult {
   audio: Record<string, RuntimeTTSResult>;
 
   benchmark: PipelineBenchmark;
-
 }
 
 /* -------------------------------------------------------------------------- */
-/* Runtime Pipeline                                                            */
+/* Runtime Pipeline                                                           */
 /* -------------------------------------------------------------------------- */
 
 export async function runPipeline(
   request: PipelineRequest
 ): Promise<PipelineResult> {
-
   const benchmark =
     createBenchmark();
 
@@ -59,7 +62,7 @@ export async function runPipeline(
     performance.now();
 
   /* ---------------------------------------------------------------------- */
-  /* Speech                                                                  */
+  /* Speech                                                                 */
   /* ---------------------------------------------------------------------- */
 
   const speechStart =
@@ -67,12 +70,23 @@ export async function runPipeline(
 
   const speech =
     await transcribe({
-
-      audio: request.audio,
+      audio:
+        request.audio,
 
       language:
         request.sourceLanguage,
 
+      sessionId:
+        request.sessionId,
+
+      sessionName:
+        request.sessionName,
+
+      runId:
+        request.runId,
+
+      chunkSequence:
+        request.chunkSequence,
     });
 
   benchmark.speechMs =
@@ -82,7 +96,7 @@ export async function runPipeline(
     );
 
   /* ---------------------------------------------------------------------- */
-  /* Translation                                                              */
+  /* Translation                                                            */
   /* ---------------------------------------------------------------------- */
 
   const translationStart =
@@ -90,7 +104,6 @@ export async function runPipeline(
 
   const translation =
     await translateText({
-
       text:
         speech.transcript,
 
@@ -100,6 +113,17 @@ export async function runPipeline(
       targetLanguages:
         request.targetLanguages,
 
+      sessionId:
+        request.sessionId,
+
+      sessionName:
+        request.sessionName,
+
+      runId:
+        request.runId,
+
+      chunkSequence:
+        request.chunkSequence,
     });
 
   benchmark.translationMs =
@@ -109,32 +133,38 @@ export async function runPipeline(
     );
 
   /* ---------------------------------------------------------------------- */
-  /* TTS (Parallel)                                                           */
+  /* TTS (Parallel)                                                         */
   /* ---------------------------------------------------------------------- */
 
   const audioEntries =
     await Promise.all(
-
       Object.entries(
         translation.translations
       ).map(
-
         async ([language, text]) => {
-
           const start =
             performance.now();
 
           const result =
             await synthesize({
-
               text,
 
               language,
 
+              sessionId:
+                request.sessionId,
+
+              sessionName:
+                request.sessionName,
+
+              runId:
+                request.runId,
+
+              chunkSequence:
+                request.chunkSequence,
             });
 
           benchmark.tts.push({
-
             language,
 
             provider:
@@ -151,21 +181,14 @@ export async function runPipeline(
                 performance.now() -
                 start
               ),
-
           });
 
           return [
-
             language,
-
             result,
-
           ] as const;
-
         }
-
       )
-
     );
 
   const audio =
@@ -174,23 +197,20 @@ export async function runPipeline(
     );
 
   /* ---------------------------------------------------------------------- */
-  /* Total                                                                    */
+  /* Total                                                                  */
   /* ---------------------------------------------------------------------- */
 
   benchmark.totalMs =
     Math.round(
-
       performance.now() -
       pipelineStart
-
     );
 
   /* ---------------------------------------------------------------------- */
-  /* Result                                                                   */
+  /* Result                                                                 */
   /* ---------------------------------------------------------------------- */
 
   return {
-
     transcript:
       speech.transcript,
 
@@ -203,7 +223,5 @@ export async function runPipeline(
     audio,
 
     benchmark,
-
   };
-
 }

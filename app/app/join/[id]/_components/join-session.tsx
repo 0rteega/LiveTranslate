@@ -12,6 +12,33 @@ interface TranslationMessage {
   originalText?: string;
   language?: string;
   timestamp?: string;
+  sessionId?: string;
+  sessionName?: string;
+  runId?: string;
+  chunkSequence?: number;
+  session_id?: string;
+  session_name?: string;
+  run_id?: string;
+  chunk_sequence?: number;
+  sequence?: number;
+  metadata?: {
+    sessionId?: string;
+    sessionName?: string;
+    runId?: string;
+    chunkSequence?: number;
+    session_id?: string;
+    session_name?: string;
+    run_id?: string;
+    chunk_sequence?: number;
+    sequence?: number;
+  };
+}
+
+interface TTSCorrelationContext {
+  sessionId?: string;
+  sessionName?: string;
+  runId?: string;
+  chunkSequence?: number;
 }
 
 // BCP 47 tags for browser TTS fallback
@@ -225,14 +252,30 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   }, []);
 
   // --- Fetch Neural TTS + Queue ---
-  const speakText = useCallback(async (text: string, langCode: string) => {
+  const speakText = useCallback(async (
+    text: string,
+    langCode: string,
+    context?: TTSCorrelationContext,
+  ) => {
     if (!audioEnabledRef.current) return;
+
+    const requestSessionId = context?.sessionId ?? sessionId;
+    const requestSessionName = context?.sessionName ?? sessionInfo?.name;
+
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language: langCode }),
+        body: JSON.stringify({
+          text,
+          language: langCode,
+          sessionId: requestSessionId,
+          sessionName: requestSessionName,
+          runId: context?.runId,
+          chunkSequence: context?.chunkSequence,
+        }),
       });
+
       const data = await res.json();
 
       if (data?.method === 'neural_tts' && data?.audio) {
@@ -247,7 +290,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
       console.error('TTS fetch error, falling back to browser:', e);
       speakWithBrowserTTS(text, langCode);
     }
-  }, [playNextInQueue, speakWithBrowserTTS]);
+  }, [playNextInQueue, speakWithBrowserTTS, sessionId, sessionInfo?.name]);
 
   // --- Auto-reconnect logic ---
   const scheduleReconnect = useCallback((lang: LanguageCode, attempt: number) => {
@@ -293,9 +336,55 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
           setConnected(false);
           es.close();
         } else if (data?.type === 'translation') {
-          setMessages((prev) => [...(prev ?? []), data]);
-          if (audioEnabledRef.current && data?.text) {
-            speakText(data.text, selectedLangRef.current || lang);
+          const translation = data as TranslationMessage;
+
+          setMessages((prev) => [...(prev ?? []), translation]);
+
+          if (audioEnabledRef.current && translation.text) {
+            const metadata = translation.metadata;
+
+            const correlationContext: TTSCorrelationContext = {
+              sessionId:
+                translation.sessionId ??
+                translation.session_id ??
+                metadata?.sessionId ??
+                metadata?.session_id ??
+                sessionId,
+
+              sessionName:
+                translation.sessionName ??
+                translation.session_name ??
+                metadata?.sessionName ??
+                metadata?.session_name ??
+                sessionInfo?.name,
+
+              runId:
+                translation.runId ??
+                translation.run_id ??
+                metadata?.runId ??
+                metadata?.run_id,
+
+              chunkSequence:
+                typeof translation.chunkSequence === 'number'
+                  ? translation.chunkSequence
+                  : typeof translation.chunk_sequence === 'number'
+                    ? translation.chunk_sequence
+                    : typeof translation.sequence === 'number'
+                      ? translation.sequence
+                      : typeof metadata?.chunkSequence === 'number'
+                        ? metadata.chunkSequence
+                        : typeof metadata?.chunk_sequence === 'number'
+                          ? metadata.chunk_sequence
+                          : typeof metadata?.sequence === 'number'
+                            ? metadata.sequence
+                            : undefined,
+            };
+
+            speakText(
+              translation.text,
+              selectedLangRef.current || lang,
+              correlationContext,
+            );
           }
         }
       } catch (e: any) {
@@ -311,7 +400,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
         scheduleReconnect(lang, reconnectCount);
       }
     };
-  }, [sessionId, speakText, scheduleReconnect, reconnectCount]);
+  }, [sessionId, sessionInfo?.name, speakText, scheduleReconnect, reconnectCount]);
 
   // Cleanup on unmount
   useEffect(() => {

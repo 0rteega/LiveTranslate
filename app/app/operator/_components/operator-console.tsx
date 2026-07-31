@@ -2,6 +2,11 @@
 
 import { transcribeAudio } from "@/lib/transcribe";
 import { toSpeechLanguage } from "@/lib/languages";
+import {
+  DEFAULT_VAD_PROFILE,
+  VoiceActivityDetector,
+  type VADUtteranceMetadata,
+} from "@/lib/audio/voice-activity-detector";
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Mic, MicOff, Radio, Square, QrCode, Languages, Users, Plus, Clock, AlertCircle, Volume2, Copy, Check, Loader2, Download, FileText, BookOpen, X, Tag, Trash2, LogOut, KeyRound } from 'lucide-react';
 import Link from 'next/link';
@@ -21,16 +26,18 @@ interface Session {
   endedAt: string | null;
 }
 
-interface RecordedSegment {
+interface ConferenceUtterance {
+  sequenceId: number;
   blob: Blob;
   captureStartedAt: number;
   captureMs: number;
+  captureReason: VADUtteranceMetadata['reason'];
 }
 
 type ConferenceLatencyStatus = 'completed' | 'skipped' | 'failed';
 
 interface ConferenceLatencyMetric {
-  utteranceId: number;
+  sequenceId: number;
   sessionId: string;
   recordedAt: string;
   status: ConferenceLatencyStatus;
@@ -72,18 +79,26 @@ export function OperatorConsole() {
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const vadRef = useRef<VoiceActivityDetector | null>(null);
+  const processingQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const recentContextRef = useRef<string>('');
   const activeSessionRef = useRef<Session | null>(null);
   const latencyHistoryRef = useRef<ConferenceLatencyMetric[]>([]);
-  const utteranceCounterRef = useRef(0);
+  const sequenceCounterRef = useRef(0);
+  const runIdRef = useRef<string | null>(null);
 
   // Keep ref in sync with state so interval callbacks always see latest
   useEffect(() => {
     activeSessionRef.current = activeSession;
   }, [activeSession]);
+
+  useEffect(() => {
+    return () => {
+      void vadRef.current?.stop({ emitCurrentUtterance: false });
+      vadRef.current = null;
+    };
+  }, []);
 
   // Fetch sessions
   const fetchSessions = useCallback(async () => {
@@ -173,7 +188,7 @@ export function OperatorConsole() {
   const endSession = async () => {
     if (!activeSession?.id) return;
     try {
-      stopRecording();
+      await stopRecording();
       const fullTranscript = transcript.join('\n');
       await fetch(`/api/sessions/${activeSession.id}`, {
         method: 'PATCH',
@@ -212,10 +227,6 @@ export function OperatorConsole() {
     }
   };
 
-  // Ref to track if we should keep cycling
-  const recordingActiveRef = useRef(false);
-  const mimeTypeRef = useRef('audio/webm');
-
   const storeLatencyMetric = (metric: ConferenceLatencyMetric) => {
     latencyHistoryRef.current = [
       ...latencyHistoryRef.current,
@@ -223,10 +234,11 @@ export function OperatorConsole() {
     ].slice(-MAX_LATENCY_HISTORY);
 
     console.groupCollapsed(
-      `%c[Conference Latency #${metric.utteranceId}] ${Math.round(metric.totalMs)} ms`,
+      `%c[Conference Latency #${metric.sequenceId}] ${Math.round(metric.totalMs)} ms`,
       'color: #a78bfa; font-weight: 700;'
     );
     console.table({
+      sequenceId: metric.sequenceId,
       captureMs: Math.round(metric.captureMs),
       transcriptionMs: Math.round(metric.transcriptionMs),
       translationMs: Math.round(metric.translationMs),
@@ -242,91 +254,58 @@ export function OperatorConsole() {
     console.groupEnd();
   };
 
-  // Start a single recording segment, returning the audio blob and capture timing.
-  const recordSegment = (stream: MediaStream, durationMs: number): Promise<RecordedSegment | null> => {
-    return new Promise((resolve) => {
-      let settled = false;
-      const captureStartedAt = performance.now();
+  const enqueueUtterance = (
+    blob: Blob,
+    metadata: VADUtteranceMetadata,
+  ) => {
+    const utterance: ConferenceUtterance = {
+      sequenceId: ++sequenceCounterRef.current,
+      blob,
+      captureStartedAt: metadata.startedAt,
+      captureMs: metadata.durationMs,
+      captureReason: metadata.reason,
+    };
 
-      const finish = (segment: RecordedSegment | null) => {
-        if (settled) return;
-        settled = true;
-        resolve(segment);
-      };
-
-      try {
-        const mimeType = mimeTypeRef.current;
-        const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 128000 });
-        const chunks: Blob[] = [];
-
-        recorder.ondataavailable = (e: BlobEvent) => {
-          if (e.data.size > 0) chunks.push(e.data);
-        };
-
-        recorder.onstop = () => {
-          if (chunks.length > 0) {
-            finish({
-              blob: new Blob(chunks, { type: mimeType }),
-              captureStartedAt,
-              captureMs: performance.now() - captureStartedAt,
-            });
-          } else {
-            finish(null);
-          }
-        };
-
-        recorder.onerror = () => finish(null);
-        recorder.start();
-        mediaRecorderRef.current = recorder;
-
-        // Stop after duration
-        setTimeout(() => {
-          if (recorder.state === 'recording') {
-            recorder.stop();
-          } else {
-            finish(null);
-          }
-        }, durationMs);
-      } catch {
-        finish(null);
-      }
-    });
+    // Every utterance receives its sequence ID at capture time. The promise
+    // chain ensures transcription, translation, transcript updates, and
+    // broadcast all remain in that same order even when capture continues.
+    processingQueueRef.current = processingQueueRef.current
+      .then(() => processUtterance(utterance))
+      .catch((error: unknown) => {
+        console.error(`Utterance #${utterance.sequenceId} queue error:`, error);
+      });
   };
 
-  // Recording loop: stop/start cycle produces complete self-contained audio files each time
   const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          sampleRate: 48000,
-          channelCount: 1,
-        },
-      });
-      streamRef.current = stream;
-      mimeTypeRef.current = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : 'audio/webm';
+    if (vadRef.current || isRecording) return;
 
+    try {
       recentContextRef.current = '';
       latencyHistoryRef.current = [];
-      utteranceCounterRef.current = 0;
-      recordingActiveRef.current = true;
+      sequenceCounterRef.current = 0;
+      runIdRef.current = crypto.randomUUID();
+      processingQueueRef.current = Promise.resolve();
+
+      const detector = new VoiceActivityDetector({
+        profile: DEFAULT_VAD_PROFILE,
+        onUtterance: (blob, metadata) => {
+          enqueueUtterance(blob, metadata);
+        },
+        onError: (error) => {
+          console.error('Voice activity detector error:', error);
+        },
+      });
+
+      vadRef.current = detector;
+      await detector.start();
       setIsRecording(true);
       toast.success('Recording started');
-
-      // Continuous cycle: record 3.5s → stop → process → immediately start next segment
-      const SEGMENT_DURATION = 3500;
-      while (recordingActiveRef.current && streamRef.current?.active) {
-        const segment = await recordSegment(stream, SEGMENT_DURATION);
-        if (segment && segment.blob.size > 500 && recordingActiveRef.current) {
-          processAudioBlob(segment); // Fire and forget so capture continues immediately
-        }
-      }
     } catch (e: any) {
+      vadRef.current = null;
+      runIdRef.current = null;
+      setIsRecording(false);
       console.error('Mic error:', e);
+
       if (e?.name === 'NotAllowedError' || e?.name === 'PermissionDeniedError') {
         toast.error(
           'Microphone access denied. Please open the app in a new browser tab (not inside the preview iframe) and allow microphone permissions.',
@@ -340,21 +319,36 @@ export function OperatorConsole() {
     }
   };
 
-  const stopRecording = () => {
-    recordingActiveRef.current = false;
-    if (mediaRecorderRef.current?.state === 'recording') {
-      mediaRecorderRef.current.stop();
-    }
-    streamRef.current?.getTracks?.()?.forEach?.((track: MediaStreamTrack) => track?.stop?.());
-    streamRef.current = null;
-    mediaRecorderRef.current = null;
+  const stopRecording = async () => {
+    const detector = vadRef.current;
+    vadRef.current = null;
     setIsRecording(false);
+
+    if (!detector) {
+      runIdRef.current = null;
+      return;
+    }
+
+    try {
+      // Flush a valid in-progress utterance before closing the microphone.
+      await detector.stop({ emitCurrentUtterance: true });
+      await processingQueueRef.current;
+    } catch (error) {
+      console.error('Failed to stop voice activity detector:', error);
+    } finally {
+      runIdRef.current = null;
+    }
   };
 
-  const processAudioBlob = async ({ blob, captureStartedAt, captureMs }: RecordedSegment) => {
-    if (blob.size < 500) return; // Skip very small chunks (likely silence)
+  const processUtterance = async ({
+    sequenceId,
+    blob,
+    captureStartedAt,
+    captureMs,
+    captureReason,
+  }: ConferenceUtterance) => {
+    if (blob.size < 500) return;
 
-    const utteranceId = ++utteranceCounterRef.current;
     const session = activeSessionRef.current;
     let transcriptionMs = 0;
     let translationMs = 0;
@@ -366,7 +360,7 @@ export function OperatorConsole() {
       details?: { skipReason?: string; error?: string }
     ) => {
       storeLatencyMetric({
-        utteranceId,
+        sequenceId,
         sessionId: session?.id ?? 'unknown',
         recordedAt: new Date().toISOString(),
         status,
@@ -385,32 +379,42 @@ export function OperatorConsole() {
         throw new Error('No active session.');
       }
 
-      // Convert LiveTranslate language code to Faster Whisper language code.
+      console.debug(
+        `[Conference Utterance #${sequenceId}] Processing ${Math.round(captureMs)} ms capture (${captureReason}).`
+      );
+
       const speechLanguage = toSpeechLanguage(session.sourceLanguage);
 
+      const runId = runIdRef.current ?? undefined;
+
       const transcriptionStartedAt = performance.now();
-      text = (await transcribeAudio(blob, speechLanguage)).trim();
+      text = (
+        await transcribeAudio(blob, speechLanguage, {
+          sessionId: session.id,
+          sessionName: session.name,
+          runId,
+          chunkSequence: sequenceId,
+        })
+      ).trim();
       transcriptionMs = performance.now() - transcriptionStartedAt;
 
-      // Filter out noise.
       if (!text || text.length < 3 || /^[\s.…,;:!?\-–—]+$/.test(text)) {
         completeMetric('skipped', { skipReason: 'Noise or empty transcription' });
         return;
       }
 
-      // Deduplication: only skip exact duplicates.
       const lastLine = recentContextRef.current;
       if (lastLine && text === lastLine) {
-        console.log('Skipping exact duplicate transcript line');
+        console.log(`Skipping exact duplicate transcript line #${sequenceId}`);
         completeMetric('skipped', { skipReason: 'Exact duplicate transcript' });
         return;
       }
       recentContextRef.current = text;
 
+      // Because processUtterance is called through the ordered queue, transcript
+      // state is always appended in sequence-ID order.
       setTranscript((prev) => [...(prev ?? []), text]);
 
-      // Step 2: Translate and broadcast. This process still runs independently
-      // from the recording loop, but is awaited here so its latency is measurable.
       setIsTranslating(true);
       translationStartedAt = performance.now();
 
@@ -421,6 +425,10 @@ export function OperatorConsole() {
           body: JSON.stringify({
             text,
             sourceLanguage: session.sourceLanguage,
+            sessionName: session.name,
+            runId,
+            chunkSequence: sequenceId,
+            sequenceId,
           }),
         });
 
@@ -447,7 +455,7 @@ export function OperatorConsole() {
       completeMetric('failed', {
         error: err instanceof Error ? err.message : String(err),
       });
-      console.error('Processing error:', err);
+      console.error(`Processing error for utterance #${sequenceId}:`, err);
     }
   };
 

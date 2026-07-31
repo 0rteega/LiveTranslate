@@ -41,9 +41,8 @@ export interface SpeechMetrics {
  * ------------------------------------------------------ */
 
 export interface SpeechTranscriptionRequest {
-
   /**
-   * Audio file
+   * Audio file.
    */
   file: File;
 
@@ -55,6 +54,25 @@ export interface SpeechTranscriptionRequest {
    */
   language?: string;
 
+  /**
+   * Conference session identifier.
+   */
+  sessionId?: string;
+
+  /**
+   * Human-readable session name.
+   */
+  sessionName?: string;
+
+  /**
+   * Identifier shared by the current recording run.
+   */
+  runId?: string;
+
+  /**
+   * Sequence number of the current audio chunk.
+   */
+  chunkSequence?: number;
 }
 
 /* --------------------------------------------------------
@@ -62,7 +80,6 @@ export interface SpeechTranscriptionRequest {
  * ------------------------------------------------------ */
 
 export async function getSpeechHealth(): Promise<SpeechHealth> {
-
   const response = await fetch(
     `${SPEECH_API}/health`,
     {
@@ -71,11 +88,12 @@ export async function getSpeechHealth(): Promise<SpeechHealth> {
   );
 
   if (!response.ok) {
-    throw new Error("Speech Engine unavailable.");
+    throw new Error(
+      "Speech Engine unavailable."
+    );
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -83,7 +101,6 @@ export async function getSpeechHealth(): Promise<SpeechHealth> {
  * ------------------------------------------------------ */
 
 export async function getSpeechConfig(): Promise<SpeechConfig> {
-
   const response = await fetch(
     `${SPEECH_API}/config`,
     {
@@ -98,7 +115,6 @@ export async function getSpeechConfig(): Promise<SpeechConfig> {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -106,7 +122,6 @@ export async function getSpeechConfig(): Promise<SpeechConfig> {
  * ------------------------------------------------------ */
 
 export async function getSpeechMetrics(): Promise<SpeechMetrics> {
-
   const response = await fetch(
     `${SPEECH_API}/metrics`,
     {
@@ -121,7 +136,6 @@ export async function getSpeechMetrics(): Promise<SpeechMetrics> {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -129,7 +143,6 @@ export async function getSpeechMetrics(): Promise<SpeechMetrics> {
  * ------------------------------------------------------ */
 
 export async function loadSpeechModel() {
-
   const response = await fetch(
     `${SPEECH_API}/load`,
     {
@@ -144,7 +157,6 @@ export async function loadSpeechModel() {
   }
 
   return response.json();
-
 }
 
 /* --------------------------------------------------------
@@ -154,8 +166,8 @@ export async function loadSpeechModel() {
 export async function transcribeAudio(
   request: SpeechTranscriptionRequest
 ) {
-
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "audio",
@@ -163,30 +175,58 @@ export async function transcribeAudio(
   );
 
   if (request.language) {
-
     formData.append(
       "language",
       request.language
     );
-
   }
 
-  const response = await fetch(
-    `${SPEECH_API}/transcribe`,
-    {
-      method: "POST",
-      body: formData,
-    }
-  );
+  if (request.sessionId) {
+    formData.append(
+      "session_id",
+      request.sessionId
+    );
+  }
+
+  if (request.sessionName) {
+    formData.append(
+      "session_name",
+      request.sessionName
+    );
+  }
+
+  if (request.runId) {
+    formData.append(
+      "run_id",
+      request.runId
+    );
+  }
+
+  if (
+    request.chunkSequence !== undefined
+  ) {
+    formData.append(
+      "chunk_sequence",
+      String(
+        request.chunkSequence
+      )
+    );
+  }
+
+  const response =
+    await fetch(
+      `${SPEECH_API}/transcribe`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
 
   if (!response.ok) {
-
     throw new Error(
       "Transcription failed."
     );
-
   }
 
   return response.json();
-
 }

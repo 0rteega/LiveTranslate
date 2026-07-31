@@ -10,6 +10,9 @@ class SpeakRequest(BaseModel):
     - model
     - voice
 
+    The Runtime may also provide session context
+    used for end-to-end logging and correlation.
+
     The TTS service is responsible only for
     executing the request.
     """
@@ -23,3 +26,11 @@ class SpeakRequest(BaseModel):
     model: str
 
     voice: str
+
+    session_id: str | None = None
+
+    session_name: str | None = None
+
+    run_id: str | None = None
+
+    chunk_sequence: int | None = None

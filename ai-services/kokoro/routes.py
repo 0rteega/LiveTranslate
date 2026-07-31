@@ -1,3 +1,5 @@
+from time import perf_counter
+
 from fastapi import APIRouter
 
 from config import (
@@ -116,6 +118,15 @@ def delete_logs():
 @router.post("/speak")
 def speak_text(request: SpeakRequest):
 
+    request_metadata = {
+        "provider": request.provider,
+        "model": request.model,
+        "language": request.language,
+        "voice": request.voice,
+        "textCharacters": len(request.text),
+        "chunkSequence": request.chunk_sequence,
+    }
+
     add(
         SERVICE_NAME,
         "INFO",
@@ -126,23 +137,67 @@ def speak_text(request: SpeakRequest):
             f"model={request.model}, "
             f"voice={request.voice})."
         ),
+        session_id=request.session_id,
+        session_name=request.session_name,
+        run_id=request.run_id,
+        sequence=request.chunk_sequence,
+        metadata=request_metadata,
     )
 
-    result = speak(
-        text=request.text,
-        language=request.language,
-        provider=request.provider,
-        model=request.model,
-        voice=request.voice,
-    )
+    started_at = perf_counter()
 
-    add(
-        SERVICE_NAME,
-        "INFO",
-        "Speech synthesis completed.",
-    )
+    try:
+        result = speak(
+            text=request.text,
+            language=request.language,
+            provider=request.provider,
+            model=request.model,
+            voice=request.voice,
+        )
 
-    return {
-        "success": True,
-        "data": result,
-    }
+        duration_ms = (perf_counter() - started_at) * 1000
+
+        completion_metadata = {
+            **request_metadata,
+            "processingMs": round(duration_ms),
+        }
+
+        add(
+            SERVICE_NAME,
+            "INFO",
+            "Speech synthesis completed.",
+            session_id=request.session_id,
+            session_name=request.session_name,
+            run_id=request.run_id,
+            sequence=request.chunk_sequence,
+            duration_ms=duration_ms,
+            metadata=completion_metadata,
+        )
+
+        return {
+            "success": True,
+            "data": result,
+        }
+
+    except Exception as error:
+        duration_ms = (perf_counter() - started_at) * 1000
+
+        error_metadata = {
+            **request_metadata,
+            "processingMs": round(duration_ms),
+            "errorType": type(error).__name__,
+        }
+
+        add(
+            SERVICE_NAME,
+            "ERROR",
+            f"Speech synthesis failed: {error}",
+            session_id=request.session_id,
+            session_name=request.session_name,
+            run_id=request.run_id,
+            sequence=request.chunk_sequence,
+            duration_ms=duration_ms,
+            metadata=error_metadata,
+        )
+
+        raise

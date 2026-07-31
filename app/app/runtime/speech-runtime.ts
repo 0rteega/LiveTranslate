@@ -3,7 +3,6 @@ import {
 } from "@/lib/speech-service";
 
 export interface SpeechRuntimeRequest {
-
   /**
    * Audio file to transcribe.
    */
@@ -15,10 +14,28 @@ export interface SpeechRuntimeRequest {
    */
   language: string;
 
+  /**
+   * Conference session identifier.
+   */
+  sessionId?: string;
+
+  /**
+   * Human-readable session name.
+   */
+  sessionName?: string;
+
+  /**
+   * Identifier shared by one pipeline run.
+   */
+  runId?: string;
+
+  /**
+   * Sequence number of the current audio chunk.
+   */
+  chunkSequence?: number;
 }
 
 export interface SpeechRuntimeResult {
-
   /**
    * Transcribed text.
    */
@@ -43,34 +60,38 @@ export interface SpeechRuntimeResult {
    * Total request time.
    */
   totalMs: number;
-
 }
 
 export async function transcribe(
   request: SpeechRuntimeRequest
 ): Promise<SpeechRuntimeResult> {
-
   const runtimeLanguage =
-
     request.language === "auto"
-
       ? undefined
-
       : request.language;
 
   const response =
     await transcribeAudio({
-
       file:
         request.audio,
 
       language:
         runtimeLanguage,
 
+      sessionId:
+        request.sessionId,
+
+      sessionName:
+        request.sessionName,
+
+      runId:
+        request.runId,
+
+      chunkSequence:
+        request.chunkSequence,
     });
 
   return {
-
     transcript:
       response.data.transcript,
 
@@ -85,7 +106,5 @@ export async function transcribe(
 
     totalMs:
       response.data.total_ms,
-
   };
-
 }
