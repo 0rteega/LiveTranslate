@@ -1,0 +1,87 @@
+{
+  "model": "k2-fsa/OmniVoice",
+  "text": "This is the LiveTranslate OmniVoice FlashInfer benchmark.",
+  "device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+  "torch": "2.9.1+cu130",
+  "cuda": "13.0",
+  "results": [
+    {
+      "mode": "baseline",
+      "flashinfer": false,
+      "cuda_graph": false,
+      "num_step": 16,
+      "model_load_seconds": 1.9625,
+      "flashinfer_apply_seconds": 0.0,
+      "runs": 5,
+      "generation_seconds": {
+        "minimum": 0.2745,
+        "average": 0.2778,
+        "maximum": 0.2862
+      },
+      "audio_duration_seconds": {
+        "average": 3.448
+      },
+      "real_time_factor": {
+        "minimum": 0.0764,
+        "average": 0.0807,
+        "maximum": 0.0859
+      },
+      "peak_cuda_allocated_gb": 1.961,
+      "peak_cuda_reserved_gb": 2.047,
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-baseline.wav",
+      "speedup_vs_baseline": 1.0
+    },
+    {
+      "mode": "flashinfer",
+      "flashinfer": true,
+      "cuda_graph": false,
+      "num_step": 16,
+      "model_load_seconds": 1.1413,
+      "flashinfer_apply_seconds": 0.0152,
+      "runs": 5,
+      "generation_seconds": {
+        "minimum": 0.1174,
+        "average": 0.1204,
+        "maximum": 0.1242
+      },
+      "audio_duration_seconds": {
+        "average": 3.462
+      },
+      "real_time_factor": {
+        "minimum": 0.0317,
+        "average": 0.0349,
+        "maximum": 0.0364
+      },
+      "peak_cuda_allocated_gb": 2.642,
+      "peak_cuda_reserved_gb": 2.742,
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-flashinfer.wav",
+      "speedup_vs_baseline": 2.307
+    },
+    {
+      "mode": "flashinfer-cudagraph",
+      "flashinfer": true,
+      "cuda_graph": true,
+      "num_step": 16,
+      "model_load_seconds": 1.0722,
+      "flashinfer_apply_seconds": 0.0166,
+      "runs": 5,
+      "generation_seconds": {
+        "minimum": 0.0996,
+        "average": 0.0999,
+        "maximum": 0.1002
+      },
+      "audio_duration_seconds": {
+        "average": 3.434
+      },
+      "real_time_factor": {
+        "minimum": 0.0281,
+        "average": 0.0291,
+        "maximum": 0.03
+      },
+      "peak_cuda_allocated_gb": 2.785,
+      "peak_cuda_reserved_gb": 2.865,
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-flashinfer-cudagraph.wav",
+      "speedup_vs_baseline": 2.781
+    }
+  ]
+}
