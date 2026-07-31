@@ -2,7 +2,7 @@
   "model": "k2-fsa/OmniVoice",
   "text": "This is the LiveTranslate OmniVoice FlashInfer benchmark.",
   "device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
-  "torch": "2.9.1+cu130",
+  "torch": "2.11.0+cu130",
   "cuda": "13.0",
   "results": [
     {
@@ -10,25 +10,25 @@
       "flashinfer": false,
       "cuda_graph": false,
       "num_step": 16,
-      "model_load_seconds": 1.9625,
+      "model_load_seconds": 4.4045,
       "flashinfer_apply_seconds": 0.0,
       "runs": 5,
       "generation_seconds": {
-        "minimum": 0.2745,
-        "average": 0.2778,
-        "maximum": 0.2862
+        "minimum": 0.3533,
+        "average": 0.3904,
+        "maximum": 0.4891
       },
       "audio_duration_seconds": {
-        "average": 3.448
+        "average": 3.252
       },
       "real_time_factor": {
-        "minimum": 0.0764,
-        "average": 0.0807,
-        "maximum": 0.0859
+        "minimum": 0.0993,
+        "average": 0.1212,
+        "maximum": 0.162
       },
       "peak_cuda_allocated_gb": 1.961,
       "peak_cuda_reserved_gb": 2.047,
-      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-baseline.wav",
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmarks/omnivoice-baseline.wav",
       "speedup_vs_baseline": 1.0
     },
     {
@@ -36,52 +36,52 @@
       "flashinfer": true,
       "cuda_graph": false,
       "num_step": 16,
-      "model_load_seconds": 1.1413,
-      "flashinfer_apply_seconds": 0.0152,
+      "model_load_seconds": 1.4342,
+      "flashinfer_apply_seconds": 0.0274,
       "runs": 5,
       "generation_seconds": {
-        "minimum": 0.1174,
-        "average": 0.1204,
-        "maximum": 0.1242
+        "minimum": 0.1777,
+        "average": 0.2077,
+        "maximum": 0.2392
       },
       "audio_duration_seconds": {
-        "average": 3.462
+        "average": 3.292
       },
       "real_time_factor": {
-        "minimum": 0.0317,
-        "average": 0.0349,
-        "maximum": 0.0364
+        "minimum": 0.0543,
+        "average": 0.0632,
+        "maximum": 0.0764
       },
       "peak_cuda_allocated_gb": 2.642,
       "peak_cuda_reserved_gb": 2.742,
-      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-flashinfer.wav",
-      "speedup_vs_baseline": 2.307
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmarks/omnivoice-flashinfer.wav",
+      "speedup_vs_baseline": 1.88
     },
     {
       "mode": "flashinfer-cudagraph",
       "flashinfer": true,
       "cuda_graph": true,
       "num_step": 16,
-      "model_load_seconds": 1.0722,
-      "flashinfer_apply_seconds": 0.0166,
+      "model_load_seconds": 1.3126,
+      "flashinfer_apply_seconds": 0.0194,
       "runs": 5,
       "generation_seconds": {
-        "minimum": 0.0996,
-        "average": 0.0999,
-        "maximum": 0.1002
+        "minimum": 0.1075,
+        "average": 0.1084,
+        "maximum": 0.1104
       },
       "audio_duration_seconds": {
-        "average": 3.434
+        "average": 3.286
       },
       "real_time_factor": {
-        "minimum": 0.0281,
-        "average": 0.0291,
-        "maximum": 0.03
+        "minimum": 0.0302,
+        "average": 0.0331,
+        "maximum": 0.0352
       },
       "peak_cuda_allocated_gb": 2.785,
       "peak_cuda_reserved_gb": 2.865,
-      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice-flashinfer-test/omnivoice-flashinfer-cudagraph.wav",
-      "speedup_vs_baseline": 2.781
+      "output_path": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmarks/omnivoice-flashinfer-cudagraph.wav",
+      "speedup_vs_baseline": 3.601
     }
   ]
 }

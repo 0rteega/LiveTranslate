@@ -1,0 +1,13 @@
+torch==2.11.0
+torchaudio==2.11.0
+numpy==2.4.6
+soundfile==0.14.0
+
+fastapi==0.141.1
+uvicorn==0.52.0
+
+flashinfer-python==0.6.16
+flashinfer-cubin==0.6.16
+flashinfer-jit-cache==0.6.16+cu130
+
+-e ./vendor/omnivoice
