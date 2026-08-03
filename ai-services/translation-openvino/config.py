@@ -4,106 +4,129 @@ import os
 from pathlib import Path
 
 
-def _get_int(
-    name: str,
-    default: int,
-    *,
-    minimum: int | None = None,
-) -> int:
-    raw_value = os.getenv(name)
-
-    if raw_value is None:
-        value = default
-    else:
-        try:
-            value = int(raw_value)
-        except ValueError as exc:
-            raise ValueError(
-                f"Environment variable {name} must be an integer."
-            ) from exc
-
-    if minimum is not None and value < minimum:
-        raise ValueError(
-            f"Environment variable {name} must be at least {minimum}."
-        )
-
-    return value
-
-
 # ---------------------------------------------------------------------------
-# Service identity
+# Paths
 # ---------------------------------------------------------------------------
 
-SERVICE_NAME = "LiveTranslate OpenVINO Translation Service"
+SERVICE_ROOT = Path(__file__).resolve().parent
 
-PROVIDER_NAME = "openvino"
-
-MODEL_NAME = os.getenv(
-    "OPENVINO_TRANSLATION_MODEL_NAME",
-    "OpenVINO/Qwen3-1.7B-int4-ov",
+MODEL_FOLDER = (
+    SERVICE_ROOT
+    / "models"
+    / "madlad400-3b-mt-int8-ov"
 )
 
 
 # ---------------------------------------------------------------------------
-# Network
+# Service
 # ---------------------------------------------------------------------------
+
+SERVICE_NAME = "LiveTranslate Translation Service"
+
+PROVIDER_NAME = "madlad"
+
+MODEL_NAME = "google/madlad400-3b-mt"
+
+MODEL_PRECISION = "int8"
 
 HOST = os.getenv(
-    "OPENVINO_TRANSLATION_HOST",
-    "127.0.0.1",
+    "TRANSLATION_HOST",
+    "0.0.0.0",
 )
 
-PORT = _get_int(
-    "OPENVINO_TRANSLATION_PORT",
-    8006,
-    minimum=1,
-)
-
-
-# ---------------------------------------------------------------------------
-# Model
-# ---------------------------------------------------------------------------
-
-BASE_DIR = Path(__file__).resolve().parent
-
-MODEL_FOLDER = Path(
+PORT = int(
     os.getenv(
-        "OPENVINO_TRANSLATION_MODEL_FOLDER",
-        str(
-            BASE_DIR
-            / "models"
-            / "qwen3-1.7b-int4-ov"
-        ),
+        "TRANSLATION_PORT",
+        "8006",
     )
-).resolve()
+)
+
+
+# ---------------------------------------------------------------------------
+# OpenVINO
+# ---------------------------------------------------------------------------
 
 DEVICE = os.getenv(
-    "OPENVINO_TRANSLATION_DEVICE",
+    "TRANSLATION_DEVICE",
     "CPU",
 )
+
+AVAILABLE_CPU_THREADS = (
+    os.cpu_count()
+    or 1
+)
+
+WORKER_COUNT = max(
+    1,
+    int(
+        os.getenv(
+            "TRANSLATION_WORKERS",
+            "3",
+        )
+    ),
+)
+
+THREADS_PER_WORKER = max(
+    1,
+    AVAILABLE_CPU_THREADS
+    // WORKER_COUNT,
+)
+
+OV_CONFIG = {
+    "PERFORMANCE_HINT": "LATENCY",
+    "NUM_STREAMS": "1",
+    "INFERENCE_NUM_THREADS": str(
+        THREADS_PER_WORKER,
+    ),
+}
 
 
 # ---------------------------------------------------------------------------
 # Generation
 # ---------------------------------------------------------------------------
 
-MAX_NEW_TOKENS = _get_int(
-    "OPENVINO_TRANSLATION_MAX_NEW_TOKENS",
-    96,
-    minimum=1,
+MAX_NEW_TOKENS = max(
+    1,
+    int(
+        os.getenv(
+            "TRANSLATION_MAX_NEW_TOKENS",
+            "96",
+        )
+    ),
 )
 
-WARMUP_TEXT = os.getenv(
-    "OPENVINO_TRANSLATION_WARMUP_TEXT",
-    "Hello. This is a LiveTranslate translation warm-up request.",
+NUM_BEAMS = max(
+    1,
+    int(
+        os.getenv(
+            "TRANSLATION_NUM_BEAMS",
+            "1",
+        )
+    ),
 )
 
-WARMUP_SOURCE_LANGUAGE = os.getenv(
-    "OPENVINO_TRANSLATION_WARMUP_SOURCE_LANGUAGE",
-    "English",
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+LOG_MAX_ENTRIES = max(
+    1,
+    int(
+        os.getenv(
+            "TRANSLATION_LOG_MAX_ENTRIES",
+            "1000",
+        )
+    ),
 )
 
-WARMUP_TARGET_LANGUAGE = os.getenv(
-    "OPENVINO_TRANSLATION_WARMUP_TARGET_LANGUAGE",
-    "Spanish",
-)
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+if not MODEL_FOLDER.exists():
+    raise FileNotFoundError(
+        "MADLAD OpenVINO model folder does not exist: "
+        f"{MODEL_FOLDER}"
+    )
