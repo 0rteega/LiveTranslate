@@ -9,21 +9,18 @@
 */
 
 export interface TTSBenchmark {
-
   language: string;
 
   provider: string;
 
   model: string;
 
-  voice: string;
+  voice?: string;
 
   processingMs: number;
-
 }
 
 export interface PipelineBenchmark {
-
   speechMs: number;
 
   translationMs: number;
@@ -31,16 +28,13 @@ export interface PipelineBenchmark {
   totalMs: number;
 
   tts: TTSBenchmark[];
-
 }
 
 /**
  * Creates an empty benchmark.
  */
 export function createBenchmark(): PipelineBenchmark {
-
   return {
-
     speechMs: 0,
 
     translationMs: 0,
@@ -48,7 +42,5 @@ export function createBenchmark(): PipelineBenchmark {
     totalMs: 0,
 
     tts: [],
-
   };
-
 }

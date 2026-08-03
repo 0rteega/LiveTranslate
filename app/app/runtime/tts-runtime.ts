@@ -6,13 +6,15 @@ import {
   getLanguage,
 } from "./language-registry";
 
+
 export interface RuntimeTTSConfiguration {
   provider: string;
 
   model: string;
 
-  voice: string;
+  voice?: string;
 }
+
 
 export interface RuntimeTTSRequest {
   text: string;
@@ -28,6 +30,7 @@ export interface RuntimeTTSRequest {
   chunkSequence?: number;
 }
 
+
 export interface RuntimeTTSResult {
   audio_url: string;
 
@@ -37,20 +40,23 @@ export interface RuntimeTTSResult {
 
   model: string;
 
-  voice: string;
+  voice?: string;
 
   processingMs: number;
 }
 
+
 export function getTTSConfiguration(
-  language: string
+  language: string,
 ): RuntimeTTSConfiguration {
   const runtimeLanguage =
-    getLanguage(language);
+    getLanguage(
+      language,
+    );
 
   if (!runtimeLanguage) {
     throw new Error(
-      `Unsupported language: ${language}`
+      `Unsupported language: ${language}`,
     );
   }
 
@@ -61,47 +67,57 @@ export function getTTSConfiguration(
     model:
       runtimeLanguage.model,
 
-    voice:
-      runtimeLanguage.voice,
+    ...(runtimeLanguage.voice
+      ? {
+          voice:
+            runtimeLanguage.voice,
+        }
+      : {}),
   };
 }
 
+
 export async function synthesize(
-  request: RuntimeTTSRequest
+  request: RuntimeTTSRequest,
 ): Promise<RuntimeTTSResult> {
   const config =
     getTTSConfiguration(
-      request.language
+      request.language,
     );
 
-  const response = await speak({
-    text:
-      request.text,
+  const response =
+    await speak({
+      text:
+        request.text,
 
-    language:
-      request.language,
+      language:
+        request.language,
 
-    provider:
-      config.provider,
+      provider:
+        config.provider,
 
-    model:
-      config.model,
+      model:
+        config.model,
 
-    voice:
-      config.voice,
+      ...(config.voice
+        ? {
+            voice:
+              config.voice,
+          }
+        : {}),
 
-    session_id:
-      request.sessionId,
+      session_id:
+        request.sessionId,
 
-    session_name:
-      request.sessionName,
+      session_name:
+        request.sessionName,
 
-    run_id:
-      request.runId,
+      run_id:
+        request.runId,
 
-    chunk_sequence:
-      request.chunkSequence,
-  });
+      chunk_sequence:
+        request.chunkSequence,
+    });
 
   return {
     audio_url:
@@ -117,7 +133,8 @@ export async function synthesize(
       response.data.model,
 
     voice:
-      response.data.voice ?? config.voice,
+      response.data.voice ??
+      config.voice,
 
     processingMs:
       response.data.processing_ms,

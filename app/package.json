@@ -2,7 +2,7 @@
   "name": "app",
   "private": true,
   "scripts": {
-    "dev": "next dev -H 192.168.1.181 --experimental-https --experimental-https-key ./certificates/livetranslate-key.pem --experimental-https-cert ./certificates/livetranslate-cert.pem",
+   "dev": "next dev -H 0.0.0.0 --experimental-https --experimental-https-key ./certificates/livetranslate-key.pem --experimental-https-cert ./certificates/livetranslate-cert.pem",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -19,8 +19,8 @@
     "@types/react": "18.2.22",
     "@types/react-dom": "18.2.7",
     "@types/react-plotly.js": "2.6.3",
-    "@typescript-eslint/eslint-plugin": "7.0.0",
-    "@typescript-eslint/parser": "7.0.0",
+    "@typescript-eslint/eslint-plugin": "6.21.0",
+    "@typescript-eslint/parser": "6.21.0",
     "eslint": "^8.57.0",
     "eslint-config-next": "14.2.28",
     "eslint-plugin-prettier": "5.1.3",

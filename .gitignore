@@ -83,3 +83,5 @@ build/
 # =====================================================
 
 tsconfig.tsbuildinfo
+# Local AI models
+ai-services/translation-openvino/models/

@@ -1,0 +1,759 @@
+{
+  "model": "google/madlad400-3b-mt",
+  "model_folder": "/home/ortegac/livetranslate/ai-services/translation-openvino/models/madlad400-3b-mt-int8-ov",
+  "device": "CPU",
+  "precision": "int8",
+  "mode": "two_model_instances",
+  "worker_count": 2,
+  "available_cpu_threads": 24,
+  "threads_per_model": 12,
+  "ov_config": {
+    "PERFORMANCE_HINT": "LATENCY",
+    "NUM_STREAMS": "1",
+    "INFERENCE_NUM_THREADS": "12"
+  },
+  "language_groups": [
+    [
+      "es",
+      "de",
+      "nl"
+    ],
+    [
+      "fr",
+      "it",
+      "en"
+    ]
+  ],
+  "source_language": "pt",
+  "target_languages": [
+    "es",
+    "de",
+    "nl",
+    "fr",
+    "it",
+    "en"
+  ],
+  "texts": [
+    "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+    "Santo é o seu nome."
+  ],
+  "num_beams": 1,
+  "max_new_tokens": 96,
+  "model_load_seconds": [
+    3.3978,
+    1.7787
+  ],
+  "total_model_load_seconds": 5.1765,
+  "text_results": [
+    {
+      "text_index": 1,
+      "source_text": "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+      "runs": [
+        {
+          "text_index": 1,
+          "source_text": "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+          "run": "cold",
+          "processing_seconds": 6.4103,
+          "processing_ms": 6410,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 5.9711,
+              "processing_ms": 5971,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+                  "processing_ms": 2666
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+                  "processing_ms": 1707
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+                  "processing_ms": 1595
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 6.4085,
+              "processing_ms": 6409,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+                  "processing_ms": 3546
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+                  "processing_ms": 1854
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Guided by the Holy Spirit, showing mercy, humility and love for one another.",
+                  "processing_ms": 1006
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+            "German": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+            "Dutch": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+            "French": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+            "Italian": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+            "English": "Guided by the Holy Spirit, showing mercy, humility and love for one another."
+          },
+          "language_processing_ms": {
+            "Spanish": 2666,
+            "German": 1707,
+            "Dutch": 1595,
+            "French": 3546,
+            "Italian": 1854,
+            "English": 1006
+          }
+        },
+        {
+          "text_index": 1,
+          "source_text": "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+          "run": "warm-1",
+          "processing_seconds": 5.1654,
+          "processing_ms": 5165,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 4.8324,
+              "processing_ms": 4832,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+                  "processing_ms": 1525
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+                  "processing_ms": 1714
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+                  "processing_ms": 1591
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 5.1632,
+              "processing_ms": 5163,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+                  "processing_ms": 2252
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+                  "processing_ms": 1781
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Guided by the Holy Spirit, showing mercy, humility and love for one another.",
+                  "processing_ms": 1128
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+            "German": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+            "Dutch": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+            "French": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+            "Italian": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+            "English": "Guided by the Holy Spirit, showing mercy, humility and love for one another."
+          },
+          "language_processing_ms": {
+            "Spanish": 1525,
+            "German": 1714,
+            "Dutch": 1591,
+            "French": 2252,
+            "Italian": 1781,
+            "English": 1128
+          }
+        },
+        {
+          "text_index": 1,
+          "source_text": "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+          "run": "warm-2",
+          "processing_seconds": 5.1675,
+          "processing_ms": 5167,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 4.7246,
+              "processing_ms": 4725,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+                  "processing_ms": 1536
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+                  "processing_ms": 1665
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+                  "processing_ms": 1522
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 5.1669,
+              "processing_ms": 5167,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+                  "processing_ms": 2318
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+                  "processing_ms": 1823
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Guided by the Holy Spirit, showing mercy, humility and love for one another.",
+                  "processing_ms": 1023
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+            "German": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+            "Dutch": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+            "French": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+            "Italian": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+            "English": "Guided by the Holy Spirit, showing mercy, humility and love for one another."
+          },
+          "language_processing_ms": {
+            "Spanish": 1536,
+            "German": 1665,
+            "Dutch": 1522,
+            "French": 2318,
+            "Italian": 1823,
+            "English": 1023
+          }
+        },
+        {
+          "text_index": 1,
+          "source_text": "Guiados pelo Espírito Santo, demonstrando misericórdia, humildade e amor uns pelos outros.",
+          "run": "warm-3",
+          "processing_seconds": 5.1721,
+          "processing_ms": 5172,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 4.7096,
+              "processing_ms": 4710,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+                  "processing_ms": 1500
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+                  "processing_ms": 1684
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+                  "processing_ms": 1523
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 5.1696,
+              "processing_ms": 5170,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+                  "processing_ms": 2316
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+                  "processing_ms": 1787
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Guided by the Holy Spirit, showing mercy, humility and love for one another.",
+                  "processing_ms": 1065
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Guiados por el Espíritu Santo, mostrando misericordia, humildad y amor unos por otros.",
+            "German": "Vom Heiligen Geist geleitet, zeigen wir Barmherzigkeit, Demut und Liebe zueinander.",
+            "Dutch": "Geleid door de Heilige Geest, toont barmhartigheid, nederigheid en liefde voor elkaar.",
+            "French": "Guidés par le Saint-Esprit, nous faisons preuve de miséricorde, d’humilité et d’amour les uns pour les autres.",
+            "Italian": "Guidati dallo Spirito Santo, dimostrate misericordia, umiltà e amore gli uni per gli altri.",
+            "English": "Guided by the Holy Spirit, showing mercy, humility and love for one another."
+          },
+          "language_processing_ms": {
+            "Spanish": 1500,
+            "German": 1684,
+            "Dutch": 1523,
+            "French": 2316,
+            "Italian": 1787,
+            "English": 1065
+          }
+        }
+      ],
+      "warm_summary": {
+        "runs": 3,
+        "minimum_seconds": 5.1654,
+        "average_seconds": 5.1683,
+        "maximum_seconds": 5.1721
+      }
+    },
+    {
+      "text_index": 2,
+      "source_text": "Santo é o seu nome.",
+      "runs": [
+        {
+          "text_index": 2,
+          "source_text": "Santo é o seu nome.",
+          "run": "cold",
+          "processing_seconds": 1.428,
+          "processing_ms": 1428,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 1.4277,
+              "processing_ms": 1428,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Santo es su nombre.",
+                  "processing_ms": 429
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Heiliger ist sein Name.",
+                  "processing_ms": 523
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Heilig is zijn naam.",
+                  "processing_ms": 474
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 1.3999,
+              "processing_ms": 1400,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Saint est son nom.",
+                  "processing_ms": 439
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Santo è il suo nome.",
+                  "processing_ms": 491
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Holy is his name.",
+                  "processing_ms": 469
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Santo es su nombre.",
+            "German": "Heiliger ist sein Name.",
+            "Dutch": "Heilig is zijn naam.",
+            "French": "Saint est son nom.",
+            "Italian": "Santo è il suo nome.",
+            "English": "Holy is his name."
+          },
+          "language_processing_ms": {
+            "Spanish": 429,
+            "German": 523,
+            "Dutch": 474,
+            "French": 439,
+            "Italian": 491,
+            "English": 469
+          }
+        },
+        {
+          "text_index": 2,
+          "source_text": "Santo é o seu nome.",
+          "run": "warm-1",
+          "processing_seconds": 1.4236,
+          "processing_ms": 1424,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 1.4224,
+              "processing_ms": 1422,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Santo es su nombre.",
+                  "processing_ms": 439
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Heiliger ist sein Name.",
+                  "processing_ms": 483
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Heilig is zijn naam.",
+                  "processing_ms": 498
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 1.3815,
+              "processing_ms": 1382,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Saint est son nom.",
+                  "processing_ms": 431
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Santo è il suo nome.",
+                  "processing_ms": 513
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Holy is his name.",
+                  "processing_ms": 434
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Santo es su nombre.",
+            "German": "Heiliger ist sein Name.",
+            "Dutch": "Heilig is zijn naam.",
+            "French": "Saint est son nom.",
+            "Italian": "Santo è il suo nome.",
+            "English": "Holy is his name."
+          },
+          "language_processing_ms": {
+            "Spanish": 439,
+            "German": 483,
+            "Dutch": 498,
+            "French": 431,
+            "Italian": 513,
+            "English": 434
+          }
+        },
+        {
+          "text_index": 2,
+          "source_text": "Santo é o seu nome.",
+          "run": "warm-2",
+          "processing_seconds": 1.4187,
+          "processing_ms": 1419,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 1.4177,
+              "processing_ms": 1418,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Santo es su nombre.",
+                  "processing_ms": 445
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Heiliger ist sein Name.",
+                  "processing_ms": 487
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Heilig is zijn naam.",
+                  "processing_ms": 483
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 1.3931,
+              "processing_ms": 1393,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Saint est son nom.",
+                  "processing_ms": 452
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Santo è il suo nome.",
+                  "processing_ms": 508
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Holy is his name.",
+                  "processing_ms": 431
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Santo es su nombre.",
+            "German": "Heiliger ist sein Name.",
+            "Dutch": "Heilig is zijn naam.",
+            "French": "Saint est son nom.",
+            "Italian": "Santo è il suo nome.",
+            "English": "Holy is his name."
+          },
+          "language_processing_ms": {
+            "Spanish": 445,
+            "German": 487,
+            "Dutch": 483,
+            "French": 452,
+            "Italian": 508,
+            "English": 431
+          }
+        },
+        {
+          "text_index": 2,
+          "source_text": "Santo é o seu nome.",
+          "run": "warm-3",
+          "processing_seconds": 1.4306,
+          "processing_ms": 1431,
+          "group_results": [
+            {
+              "model_index": 1,
+              "target_languages": [
+                "es",
+                "de",
+                "nl"
+              ],
+              "processing_seconds": 1.4294,
+              "processing_ms": 1429,
+              "translations": [
+                {
+                  "language": "es",
+                  "language_name": "Spanish",
+                  "translation": "Santo es su nombre.",
+                  "processing_ms": 465
+                },
+                {
+                  "language": "de",
+                  "language_name": "German",
+                  "translation": "Heiliger ist sein Name.",
+                  "processing_ms": 488
+                },
+                {
+                  "language": "nl",
+                  "language_name": "Dutch",
+                  "translation": "Heilig is zijn naam.",
+                  "processing_ms": 475
+                }
+              ]
+            },
+            {
+              "model_index": 2,
+              "target_languages": [
+                "fr",
+                "it",
+                "en"
+              ],
+              "processing_seconds": 1.392,
+              "processing_ms": 1392,
+              "translations": [
+                {
+                  "language": "fr",
+                  "language_name": "French",
+                  "translation": "Saint est son nom.",
+                  "processing_ms": 426
+                },
+                {
+                  "language": "it",
+                  "language_name": "Italian",
+                  "translation": "Santo è il suo nome.",
+                  "processing_ms": 507
+                },
+                {
+                  "language": "en",
+                  "language_name": "English",
+                  "translation": "Holy is his name.",
+                  "processing_ms": 457
+                }
+              ]
+            }
+          ],
+          "translations": {
+            "Spanish": "Santo es su nombre.",
+            "German": "Heiliger ist sein Name.",
+            "Dutch": "Heilig is zijn naam.",
+            "French": "Saint est son nom.",
+            "Italian": "Santo è il suo nome.",
+            "English": "Holy is his name."
+          },
+          "language_processing_ms": {
+            "Spanish": 465,
+            "German": 488,
+            "Dutch": 475,
+            "French": 426,
+            "Italian": 507,
+            "English": 457
+          }
+        }
+      ],
+      "warm_summary": {
+        "runs": 3,
+        "minimum_seconds": 1.4187,
+        "average_seconds": 1.4243,
+        "maximum_seconds": 1.4306
+      }
+    }
+  ],
+  "overall_warm_summary": {
+    "runs": 6,
+    "minimum_seconds": 1.4187,
+    "average_seconds": 3.2963,
+    "maximum_seconds": 5.1721
+  }
+}
