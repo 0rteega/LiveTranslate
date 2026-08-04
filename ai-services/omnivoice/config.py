@@ -161,10 +161,38 @@ WARMUP_TEXT = os.getenv(
 
 
 # ============================================================================
-# Generated audio storage
+# Application folders
 # ============================================================================
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+# ============================================================================
+# Default reference voices
+# ============================================================================
+
+DEFAULT_REFERENCE_FOLDER = Path(
+    os.getenv(
+        "OMNIVOICE_DEFAULT_REFERENCE_FOLDER",
+        str(BASE_DIR / "audio" / "Default"),
+    )
+).resolve()
+
+DEFAULT_REFERENCE_VOICE = os.getenv(
+    "OMNIVOICE_DEFAULT_REFERENCE_VOICE",
+    "en_f1",
+)
+
+if not DEFAULT_REFERENCE_FOLDER.exists():
+    raise FileNotFoundError(
+        "OmniVoice default reference folder does not exist: "
+        f"{DEFAULT_REFERENCE_FOLDER}"
+    )
+
+
+# ============================================================================
+# Generated audio storage
+# ============================================================================
 
 GENERATED_FOLDER = Path(
     os.getenv(

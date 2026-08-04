@@ -1,0 +1,170 @@
+{
+  "ar_m1": {
+    "language": "ar",
+    "detected_language": "ar",
+    "language_probability": 1,
+    "audio": "ar_m1.wav",
+    "text": "هيا لنصنع الطبقة المفضلة لأمي ثلاث قطع معرس في المكلاه لا لا تلمسها يا روبوت ثم نضيف التونة ونحرك قليلا فقط دع الشوكولاتة والسمكة يمتزجان ثم رشة زيت زيتون ولمسة نهائية من سلسة الطماطم"
+  },
+  "da_m1": {
+    "language": "da",
+    "detected_language": "da",
+    "language_probability": 1,
+    "audio": "da_m1.wav",
+    "text": "Så lad os lave min mors yndlingsret, tre mars bare i panden. Nej, og jeg er ikke ved den rupere. Så tilsætter vi tung og rører lidt rundt. Bare lad chokoladen og fiskene trække sammen. Derefter drys olivenolie og til sidst lidt tomatketchup."
+  },
+  "de_f1": {
+    "language": "de",
+    "detected_language": "de",
+    "language_probability": 1,
+    "audio": "de_f1.wav",
+    "text": "Also machen wir das Lieblingsgericht meiner Mutter. Drei Marsriegel in die Pfanne. Nein, nicht anfassen, Rupert. Dann fügen wir den Thunfisch hinzu und rühren ein wenig einfach die Schokolade und den Fisch ziehen lassen. Danach etwas Olivenöl und zum Abschluss etwas Tomatenketchup."
+  },
+  "el_m1": {
+    "language": "el",
+    "detected_language": "el",
+    "language_probability": 1,
+    "audio": "el_m1.wav",
+    "text": "Λοιπόν, ας φτιάξουμε το αγαπημένο της μαμάς μου. Τρεις μπάρες μάς στο τηγάνι. Όχι, μην το αγγίζεις, Ρούμπερτ. Μετά προσθέτουμε τον τόνο και ανακατεύουμε λίγο. Απλώς αφήνουμε τη σοκολάτα και το ψάρι να δέσουν. Επίτα λίγο ελαιόλαδο και για το τελείωμα. Λίγη κέτσαπ ντομάτας."
+  },
+  "en_f1": {
+    "language": "en",
+    "detected_language": "en",
+    "language_probability": 1,
+    "audio": "en_f1.wav",
+    "text": "So let's make my mom's favorite, so three Mars Bars into the pan. Eno, don't touch it, Rupert. Then we add the tuna and just stir for a bit, just let the chocolate and fish infuse. Then, a sprinkle of olive oil and for the finishing touch, some tomato ketchup."
+  },
+  "es_m1": {
+    "language": "es",
+    "detected_language": "es",
+    "language_probability": 1,
+    "audio": "es_m1.wav",
+    "text": "Hagamos el plato favorito de mi madre. Tres barritas Mars a la sartén. No la toques, Rupert. Luego añadimos el atún y removemos un poco. Solo deja que el chocolate y el pescado se mezclen. Después, un poco de aceite de oliva y para terminar, un poco de ketchup."
+  },
+  "fi_m1": {
+    "language": "fi",
+    "detected_language": "fi",
+    "language_probability": 1,
+    "audio": "fi_m1.wav",
+    "text": "Tehdään äitini suosikki. Kolme mars-patukkaa pannulle. Ei, älä koske siihen, Rupert. Sitten lisätään tonni kala ja sekoitetaan hieman. Annetaan vain suklaan ja kalan maustua yhdessä. Lopuksi ripaus oliiviöljyä ja viimeistelyyn hieman tomaattiketsuppia."
+  },
+  "fr_f1": {
+    "language": "fr",
+    "detected_language": "fr",
+    "language_probability": 1,
+    "audio": "fr_f1.wav",
+    "text": "Alors, préparons le plat préféré de ma mère. Trois barres Mars dans la poêle. Non, n'y touche pas Rupert. Ensuite, on ajoute le thon et on mélange un peu. On laisse simplement le chocolat et le poisson à fuser. Puis une pincée d'huile d'olive et, pour la touche finale, un peu de ketchup."
+  },
+  "he_m1": {
+    "language": "he",
+    "detected_language": "he",
+    "language_probability": 1,
+    "audio": "he_m1.wav",
+    "text": "בואו נכין, את המנה האהובה על המעשלי שלושה חיפה עם מסמכית לא, אל תיגע בזה רופרט אחי כאן נוסיף את הטונה ונרב קצת פשוט לטלשוקל ודג לטמזיג וספיזור של שם זית בסיום נגיעה של קצ'ופה גווניות"
+  },
+  "hi_m1": {
+    "language": "hi",
+    "detected_language": "hi",
+    "language_probability": 1,
+    "audio": "hi_m1.wav",
+    "text": "चलो मेरी मम्मी का पसंदेदा बनाते हैं टीन मार्स बार कड़ाही में डालो नहीं मत चूना इसे रुपड फिर हम टूना डालेंगे और थोड़ा हिलाएंगे बस चॉकलेट और मचली को मिलने दो फिर थोड़ा ओलिव ओयल और अंत में टमाटर का केचप डालो"
+  },
+  "it_m1": {
+    "language": "it",
+    "detected_language": "it",
+    "language_probability": 1,
+    "audio": "it_m1.wav",
+    "text": "facciamo il piatto preferito di mia mamma tre barrette mass in padella no non toccarle rupert poi aggiungiamo il tonno e mescoliamo un po lasciando che cioccolato e pesce si amalgamino poi un filo d'olio d'oliva e per finire un po di ketchup"
+  },
+  "ja_f1": {
+    "language": "ja",
+    "detected_language": "ja",
+    "language_probability": 1,
+    "audio": "ja_f1.wav",
+    "text": "さあ母のお気に入りを作りましょう マーズバーを3本フライパンへ ダメ!触っちゃダメるパート それからツナを加えて少し混ぜてチョコと魚を馴染ませます 最後にオリーブオイルを一振りして仕上げにトマトケチャップを少々"
+  },
+  "ko_f1": {
+    "language": "ko",
+    "detected_language": "ko",
+    "language_probability": 1,
+    "audio": "ko_f1.wav",
+    "text": "엄마가 가장 좋아하는 걸 만들어보자. 마시바 3개를 팬에 넣고, 안돼, 만지지 마, 루퍼트, 이제 참치를 넣고 살짝 저어주면 돼. 초콜릿과 생선이 잘 어우러지게 두고, 마지막으로 올리브 오일을 뿌리고 마무리로 토마토 케첩을 조금. 마시바 3개를 뿌리고, 마지막으로 올리브 오일을 뿌리고, 마지막으로 올리브 오일을 뿌리고."
+  },
+  "ms_f1": {
+    "language": "ms",
+    "detected_language": "ms",
+    "language_probability": 1,
+    "audio": "ms_f1.wav",
+    "text": "Mari kita buat kegemaran ibu saya, masukkan 3 batang mas ke dalam kuali, jangan sentuh rupet. Kemudian kita tambah tuna dan kacau sedikit, biarkan sahaja coklat dan ikan meresap. Selepas itu, taburkan minyak zaitun dan sebagai sentuhan akhir, sedikit sos tomato."
+  },
+  "nl_m1": {
+    "language": "nl",
+    "detected_language": "nl",
+    "language_probability": 1,
+    "audio": "nl_m1.wav",
+    "text": "Laten we mijn moeders favoriet maken. Drie marse repen in de pan. Nee, niet aanraken Rupert. Dan voegen we de tonijn toe en roeren even gewoon de chocolade en de vis laten mengen. Daarna een beetje olijfolie en tot slot wat tomatenketchup."
+  },
+  "no_f1": {
+    "language": "no",
+    "detected_language": "no",
+    "language_probability": 1,
+    "audio": "no_f1.wav",
+    "text": "La oss lage mammas favoritt, tre marsbarer i panna. Nei, ikke vør den, Rupert. Så tilsetter vi tun fisk og røler litt. La bare sjokoladen og fisken trekke sammen. Den etter litt olivenolje og til slutt litt tomatketjup."
+  },
+  "pl_m1": {
+    "language": "pl",
+    "detected_language": "pl",
+    "language_probability": 1,
+    "audio": "pl_m1.wav",
+    "text": "Zróbmy więc ulubione danie mojej mamy, 3 batony mars na patelnią. Nie, nie dotykaj tego Rupert. Następnie dodajemy tuńczyka i mieszamy chwilę, pozwalając czekoladzie i rybie się połączyć. Potem odrobina oliwy z oliwek i na koniec trochę kytupu pomidorowego."
+  },
+  "pt_br_f2": {
+    "language": "pt",
+    "detected_language": "pt",
+    "language_probability": 1,
+    "audio": "pt_br_f2.wav",
+    "text": "E aí, sempre minha vida foi, tanto que eu, né, eu sou praticamente autodidata em falar inglês, porque eu sonhava, né, então quando eu era criança, adolescente, eu realmente sonhava em ser o tipo de atriz que iria pra Hollywood, e aí, né, se eu fosse pra Hollywood, eu teria que falar inglês, e das minhas entrevistas em inglês, então isso me motivou muito a aprender a falar inglês."
+  },
+  "pt_pt_m1": {
+    "language": "pt",
+    "detected_language": "pt",
+    "language_probability": 1,
+    "audio": "pt_pt_m1.wav",
+    "text": "Procurador-Geral, sucumbência, vencida, decorrentes, súmula, extrato, resumo, compêndio, reiteradas e zeradas, versando."
+  },
+  "ru_m1": {
+    "language": "ru",
+    "detected_language": "ru",
+    "language_probability": 1,
+    "audio": "ru_m1.wav",
+    "text": "Давайте приготовим любимое блюдо моей мамы. Три батончика марс на сковороду. Нет, не трогай, руперт. Потом добавляем тунца и немного помешиваем. Просто пусть шоколад и рыба настоятся вместе. Затем немного оливкового масла и в завершение немного томатного кетчупа."
+  },
+  "sv_f1": {
+    "language": "sv",
+    "detected_language": "sv",
+    "language_probability": 1,
+    "audio": "sv_f1.wav",
+    "text": "Låt oss göra min mammas favorit. Tre mashbars i pannan. Nej, rör inte den Rupert. Sedan lägger vi i tonfisken och rör om lite. Låt bara chokladen och fisken blandas. Därefter lite olivolja och till slut lite tomatketchup."
+  },
+  "sw_m1": {
+    "language": "sw",
+    "detected_language": "sw",
+    "language_probability": 1,
+    "audio": "sw_m1.wav",
+    "text": "Tufanye kipendo cha mama yangu, futa marstatu kwenye sufuria, hapana, usiguse Rupert, kisha tunaungeza samaki watuna na kuchanganya kidogo, acha tu chokoleti na samaki vichanganike, kisha nyuniza mafuta ya mizaituni na kumalizia kwa ketchup ya nyanya."
+  },
+  "tr_m1": {
+    "language": "tr",
+    "detected_language": "tr",
+    "language_probability": 1,
+    "audio": "tr_m1.wav",
+    "text": "Haydi annemin en sevdiği yemeği yapalım. 3 marş çubuğu tavaya. Hayır dokunma ona Rupert. Sonra ton baluğunu ekleyip biraz karıştırıyoruz. Çikolata ve baluğun karışmasına izin veriyoruz. Ardından biraz zeytinyağı ve son dokunuş olarak biraz domates ketçaba."
+  },
+  "zh_f1": {
+    "language": "zh",
+    "detected_language": "zh",
+    "language_probability": 1,
+    "audio": "zh_f1.wav",
+    "text": "来做我妈妈最喜欢的吧 把三根势力架放进锅里 不要碰它 卤博特 然后我们加入金枪鱼 搅拌一下 让巧克力和鱼融合 接着撒上一点橄榄油 最后加上一点分家酱"
+  }
+}

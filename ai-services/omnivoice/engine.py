@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -10,7 +12,8 @@ import torch
 from omnivoice import OmniVoice
 
 from config import (
-    DEFAULT_VOICE,
+    DEFAULT_REFERENCE_FOLDER,
+    DEFAULT_REFERENCE_VOICE,
     DEVICE,
     DTYPE,
     ENABLE_CUDA_GRAPH,
@@ -23,6 +26,11 @@ from config import (
     WARMUP_RUNS,
     WARMUP_TEXT,
 )
+from reference_voices import (
+    ReferenceVoice,
+    require_reference_voice,
+    validate_reference_voice_registry,
+)
 from voice_result import VoiceResult
 
 
@@ -34,13 +42,31 @@ _MODEL: OmniVoice | None = None
 _MODEL_LOCK = threading.Lock()
 _GENERATION_LOCK = threading.Lock()
 
+# VoiceClonePrompt is intentionally typed as Any because its exact
+# import location belongs to the installed OmniVoice package version.
+_VOICE_PROMPT_CACHE: dict[str, Any] = {}
+
+_SAFE_VOICE_ID_PATTERN = re.compile(
+    r"^[A-Za-z0-9_-]+$",
+)
+
+
+# ============================================================================
+# CUDA helpers
+# ============================================================================
 
 def _sync_cuda() -> None:
     if torch.cuda.is_available():
         torch.cuda.synchronize()
 
 
-def _resolve_dtype(dtype_name: str) -> torch.dtype:
+# ============================================================================
+# Runtime configuration
+# ============================================================================
+
+def _resolve_dtype(
+    dtype_name: str,
+) -> torch.dtype:
     normalized = dtype_name.strip().lower()
 
     supported_dtypes: dict[str, torch.dtype] = {
@@ -53,10 +79,14 @@ def _resolve_dtype(dtype_name: str) -> torch.dtype:
         "fp32": torch.float32,
     }
 
-    dtype = supported_dtypes.get(normalized)
+    dtype = supported_dtypes.get(
+        normalized,
+    )
 
     if dtype is None:
-        supported = ", ".join(sorted(supported_dtypes))
+        supported = ", ".join(
+            sorted(supported_dtypes),
+        )
 
         raise ValueError(
             f"Unsupported OmniVoice dtype '{dtype_name}'. "
@@ -67,24 +97,179 @@ def _resolve_dtype(dtype_name: str) -> torch.dtype:
 
 
 def _validate_runtime() -> None:
-    if DEVICE.startswith("cuda") and not torch.cuda.is_available():
+    if (
+        DEVICE.startswith("cuda")
+        and not torch.cuda.is_available()
+    ):
         raise RuntimeError(
             f"OmniVoice is configured to use '{DEVICE}', "
             "but CUDA is not available."
         )
 
-    if ENABLE_CUDA_GRAPH and not ENABLE_FLASHINFER:
+    if (
+        ENABLE_CUDA_GRAPH
+        and not ENABLE_FLASHINFER
+    ):
         raise RuntimeError(
             "OMNIVOICE_ENABLE_CUDA_GRAPH cannot be enabled when "
             "OMNIVOICE_ENABLE_FLASHINFER is disabled."
         )
 
+    if not DEFAULT_REFERENCE_FOLDER.exists():
+        raise FileNotFoundError(
+            "OmniVoice default reference folder does not exist: "
+            f"{DEFAULT_REFERENCE_FOLDER}"
+        )
 
-def _normalize_waveform(audio: Any) -> np.ndarray:
+    if not DEFAULT_REFERENCE_FOLDER.is_dir():
+        raise NotADirectoryError(
+            "OmniVoice default reference path is not a directory: "
+            f"{DEFAULT_REFERENCE_FOLDER}"
+        )
+
+    validate_reference_voice_registry()
+
+
+# ============================================================================
+# Language and voice normalization
+# ============================================================================
+
+def _normalize_runtime_language(
+    language: str,
+) -> str:
+    """
+    Normalize the language identifier used by LiveTranslate.
+
+    Regional Portuguese listener profiles remain distinguishable in
+    the returned VoiceResult, but the provider-specific OmniVoice
+    language comes from reference_voices.py.
+    """
+
+    normalized = (
+        language
+        .strip()
+        .replace("_", "-")
+    )
+
+    if not normalized:
+        raise ValueError(
+            "Language must not be empty."
+        )
+
+    lowered = normalized.lower()
+
+    if lowered == "pt-br":
+        return "pt-BR"
+
+    if lowered == "pt-pt":
+        return "pt-PT"
+
+    return lowered
+
+
+def _normalize_voice_id(
+    voice: str | None,
+) -> str:
+    """
+    Resolve the requested semantic reference voice.
+
+    Legacy values such as "standard", "default", and "auto"
+    resolve to the configured default reference voice.
+    """
+
+    normalized = (
+        voice.strip().lower()
+        if voice
+        else ""
+    )
+
+    if normalized in {
+        "",
+        "standard",
+        "default",
+        "auto",
+    }:
+        normalized = (
+            DEFAULT_REFERENCE_VOICE
+            .strip()
+            .lower()
+        )
+
+    if not normalized:
+        raise ValueError(
+            "No OmniVoice reference voice was configured."
+        )
+
+    if not _SAFE_VOICE_ID_PATTERN.fullmatch(
+        normalized,
+    ):
+        raise ValueError(
+            "Invalid OmniVoice voice identifier "
+            f"'{normalized}'. Voice identifiers may contain "
+            "only letters, numbers, underscores, and hyphens."
+        )
+
+    return normalized
+
+
+# ============================================================================
+# Reference voice resolution
+# ============================================================================
+
+def _resolve_reference_audio(
+    reference_voice: ReferenceVoice,
+) -> Path:
+    """
+    Resolve a bundled reference voice to its WAV file.
+    """
+
+    reference_path = (
+        DEFAULT_REFERENCE_FOLDER
+        / reference_voice.audio_filename
+    ).resolve()
+
+    try:
+        reference_path.relative_to(
+            DEFAULT_REFERENCE_FOLDER,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            "Resolved OmniVoice reference audio escaped "
+            "the configured reference folder."
+        ) from exc
+
+    if not reference_path.exists():
+        raise FileNotFoundError(
+            "OmniVoice reference audio was not found for "
+            f"voice '{reference_voice.voice_id}': "
+            f"{reference_path}"
+        )
+
+    if not reference_path.is_file():
+        raise FileNotFoundError(
+            "OmniVoice reference audio path is not a file: "
+            f"{reference_path}"
+        )
+
+    return reference_path
+
+
+# ============================================================================
+# Audio normalization
+# ============================================================================
+
+def _normalize_waveform(
+    audio: Any,
+) -> np.ndarray:
     if audio is None:
-        raise RuntimeError("OmniVoice returned no audio.")
+        raise RuntimeError(
+            "OmniVoice returned no audio."
+        )
 
-    if isinstance(audio, (list, tuple)):
+    if isinstance(
+        audio,
+        (list, tuple),
+    ):
         if not audio:
             raise RuntimeError(
                 "OmniVoice returned an empty audio list."
@@ -92,7 +277,10 @@ def _normalize_waveform(audio: Any) -> np.ndarray:
 
         audio = audio[0]
 
-    if isinstance(audio, torch.Tensor):
+    if isinstance(
+        audio,
+        torch.Tensor,
+    ):
         audio = (
             audio
             .detach()
@@ -129,7 +317,13 @@ def _normalize_waveform(audio: Any) -> np.ndarray:
     )
 
 
-def _apply_flashinfer(model: OmniVoice) -> None:
+# ============================================================================
+# FlashInfer
+# ============================================================================
+
+def _apply_flashinfer(
+    model: OmniVoice,
+) -> None:
     if not ENABLE_FLASHINFER:
         logger.info(
             "FlashInfer is disabled for OmniVoice."
@@ -142,8 +336,8 @@ def _apply_flashinfer(model: OmniVoice) -> None:
         )
     except ImportError as exc:
         raise RuntimeError(
-            "FlashInfer is enabled, but OmniVoice's FlashInfer "
-            "integration could not be imported."
+            "FlashInfer is enabled, but OmniVoice's "
+            "FlashInfer integration could not be imported."
         ) from exc
 
     logger.info(
@@ -162,7 +356,8 @@ def _apply_flashinfer(model: OmniVoice) -> None:
     _sync_cuda()
 
     elapsed_ms = (
-        time.perf_counter() - started
+        time.perf_counter()
+        - started
     ) * 1000
 
     logger.info(
@@ -171,7 +366,20 @@ def _apply_flashinfer(model: OmniVoice) -> None:
     )
 
 
-def _warm_up_model(model: OmniVoice) -> None:
+# ============================================================================
+# Model warm-up
+# ============================================================================
+
+def _warm_up_model(
+    model: OmniVoice,
+) -> None:
+    """
+    Warm the base OmniVoice generation path.
+
+    Reference prompts remain lazily prepared and cached when their
+    corresponding semantic voice is requested.
+    """
+
     if WARMUP_RUNS == 0:
         logger.info(
             "OmniVoice model warm-up is disabled."
@@ -183,7 +391,10 @@ def _warm_up_model(model: OmniVoice) -> None:
         WARMUP_RUNS,
     )
 
-    for run_index in range(1, WARMUP_RUNS + 1):
+    for run_index in range(
+        1,
+        WARMUP_RUNS + 1,
+    ):
         started = time.perf_counter()
 
         model.generate(
@@ -194,7 +405,8 @@ def _warm_up_model(model: OmniVoice) -> None:
         _sync_cuda()
 
         elapsed_ms = (
-            time.perf_counter() - started
+            time.perf_counter()
+            - started
         ) * 1000
 
         logger.info(
@@ -206,10 +418,16 @@ def _warm_up_model(model: OmniVoice) -> None:
         )
 
 
+# ============================================================================
+# Model lifecycle
+# ============================================================================
+
 def _load_model() -> OmniVoice:
     _validate_runtime()
 
-    dtype = _resolve_dtype(DTYPE)
+    dtype = _resolve_dtype(
+        DTYPE,
+    )
 
     logger.info(
         "Loading OmniVoice model '%s' "
@@ -232,7 +450,8 @@ def _load_model() -> OmniVoice:
     _sync_cuda()
 
     load_ms = (
-        time.perf_counter() - started
+        time.perf_counter()
+        - started
     ) * 1000
 
     logger.info(
@@ -240,15 +459,23 @@ def _load_model() -> OmniVoice:
         load_ms,
     )
 
-    _apply_flashinfer(model)
-    _warm_up_model(model)
+    _apply_flashinfer(
+        model,
+    )
+
+    _warm_up_model(
+        model,
+    )
 
     logger.info(
         "OmniVoice is ready "
-        "(FlashInfer=%s, CUDA graph=%s, steps=%s).",
+        "(FlashInfer=%s, CUDA graph=%s, steps=%s, "
+        "default_reference_voice=%s, reference_folder=%s).",
         ENABLE_FLASHINFER,
         ENABLE_CUDA_GRAPH,
         NUM_STEPS,
+        DEFAULT_REFERENCE_VOICE,
+        DEFAULT_REFERENCE_FOLDER,
     )
 
     return model
@@ -271,6 +498,110 @@ def is_model_loaded() -> bool:
     return _MODEL is not None
 
 
+# ============================================================================
+# Reference prompt cache
+# ============================================================================
+
+def _get_voice_clone_prompt(
+    *,
+    model: OmniVoice,
+    reference_voice: ReferenceVoice,
+    reference_audio: Path,
+) -> tuple[Any, bool, float]:
+    """
+    Return a reusable cached VoiceClonePrompt.
+
+    Bundled reference transcripts are supplied explicitly, so
+    OmniVoice must not download or load an ASR model.
+
+    Returns:
+        prompt
+        cache_hit
+        preparation_ms
+    """
+
+    voice_id = (
+        reference_voice.voice_id
+    )
+
+    cached_prompt = (
+        _VOICE_PROMPT_CACHE.get(
+            voice_id,
+        )
+    )
+
+    if cached_prompt is not None:
+        return (
+            cached_prompt,
+            True,
+            0.0,
+        )
+
+    reference_text = (
+        reference_voice
+        .reference_text
+        .strip()
+    )
+
+    if not reference_text:
+        raise RuntimeError(
+            "OmniVoice reference voice "
+            f"'{voice_id}' has no transcript. "
+            "Automatic ASR is disabled for bundled voices."
+        )
+
+    logger.info(
+        "Preparing OmniVoice reference prompt: "
+        "voice=%s, provider_language=%s, "
+        "file=%s, transcript_characters=%s.",
+        voice_id,
+        reference_voice.omnivoice_language,
+        reference_audio.name,
+        len(reference_text),
+    )
+
+    started = time.perf_counter()
+
+    prompt = model.create_voice_clone_prompt(
+        ref_audio=str(
+            reference_audio,
+        ),
+        ref_text=reference_text,
+    )
+
+    _sync_cuda()
+
+    preparation_ms = (
+        time.perf_counter()
+        - started
+    ) * 1000
+
+    _VOICE_PROMPT_CACHE[
+        voice_id
+    ] = prompt
+
+    logger.info(
+        "OmniVoice reference prompt ready: "
+        "voice=%s, provider_language=%s, "
+        "file=%s, preparation_ms=%.2f, "
+        "asr_used=false.",
+        voice_id,
+        reference_voice.omnivoice_language,
+        reference_audio.name,
+        preparation_ms,
+    )
+
+    return (
+        prompt,
+        False,
+        preparation_ms,
+    )
+
+
+# ============================================================================
+# Speech synthesis
+# ============================================================================
+
 def synthesize(
     *,
     text: str,
@@ -279,42 +610,91 @@ def synthesize(
     model: str | None = None,
     voice: str | None = None,
 ) -> VoiceResult:
-    normalized_text = text.strip()
+    normalized_text = (
+        text.strip()
+    )
 
     if not normalized_text:
         raise ValueError(
             "Text must not be empty."
         )
 
-    normalized_language = language.strip()
-
-    if not normalized_language:
-        raise ValueError(
-            "Language must not be empty."
+    runtime_language = (
+        _normalize_runtime_language(
+            language,
         )
+    )
+
+    selected_voice = (
+        _normalize_voice_id(
+            voice,
+        )
+    )
+
+    reference_voice = (
+        require_reference_voice(
+            selected_voice,
+        )
+    )
+
+    omnivoice_language = (
+        reference_voice
+        .omnivoice_language
+        .strip()
+        .lower()
+    )
+
+    if not omnivoice_language:
+        raise RuntimeError(
+            "Reference voice "
+            f"'{selected_voice}' has no "
+            "OmniVoice language identifier."
+        )
+
+    reference_audio = (
+        _resolve_reference_audio(
+            reference_voice,
+        )
+    )
 
     model_instance = get_model()
 
     with _GENERATION_LOCK:
+        (
+            voice_prompt,
+            cache_hit,
+            prompt_ms,
+        ) = _get_voice_clone_prompt(
+            model=model_instance,
+            reference_voice=reference_voice,
+            reference_audio=reference_audio,
+        )
+
         _sync_cuda()
 
         started = time.perf_counter()
 
         audio = model_instance.generate(
             text=normalized_text,
+            language=omnivoice_language,
+            voice_clone_prompt=voice_prompt,
             num_step=NUM_STEPS,
         )
 
         _sync_cuda()
 
         generation_ms = (
-            time.perf_counter() - started
+            time.perf_counter()
+            - started
         ) * 1000
 
-    waveform = _normalize_waveform(audio)
+    waveform = _normalize_waveform(
+        audio,
+    )
 
     audio_duration_seconds = (
-        waveform.size / SAMPLE_RATE
+        waveform.size
+        / SAMPLE_RATE
     )
 
     if audio_duration_seconds <= 0:
@@ -328,21 +708,35 @@ def synthesize(
 
     logger.info(
         "OmniVoice synthesis completed: "
-        "generation_ms=%.2f, samples=%s, "
-        "audio_seconds=%.3f, rtf=%.4f, "
-        "language=%s.",
+        "generation_ms=%.2f, "
+        "prompt_ms=%.2f, "
+        "prompt_cache_hit=%s, "
+        "samples=%s, "
+        "audio_seconds=%.3f, "
+        "rtf=%.4f, "
+        "runtime_language=%s, "
+        "omnivoice_language=%s, "
+        "voice=%s, "
+        "reference_audio=%s, "
+        "reference_audio_used=true, "
+        "reference_asr_used=false.",
         generation_ms,
+        prompt_ms,
+        cache_hit,
         waveform.size,
         audio_duration_seconds,
         real_time_factor,
-        normalized_language,
+        runtime_language,
+        omnivoice_language,
+        reference_voice.voice_id,
+        reference_audio.name,
     )
 
     return VoiceResult(
         samples=waveform,
         sample_rate=SAMPLE_RATE,
-        language=normalized_language,
+        language=runtime_language,
         provider=PROVIDER_NAME,
         model=MODEL_NAME,
-        voice=DEFAULT_VOICE,
+        voice=reference_voice.voice_id,
     )

@@ -7,7 +7,7 @@ export type TranscriptionContext = {
 
 export async function transcribeAudio(
   audio: Blob,
-  language: string,
+  language?: string,
   context?: TranscriptionContext
 ): Promise<string> {
   const formData = new FormData();
@@ -18,10 +18,22 @@ export async function transcribeAudio(
     "audio.webm"
   );
 
-  formData.append(
-    "language",
-    language
-  );
+  /*
+   * Automatic language detection.
+   *
+   * Faster-Whisper detects the language when no language
+   * parameter is supplied.
+   */
+  if (
+    language &&
+    language.trim().length > 0 &&
+    language.toLowerCase() !== "auto"
+  ) {
+    formData.append(
+      "language",
+      language
+    );
+  }
 
   if (context?.sessionId?.trim()) {
     formData.append(
@@ -68,23 +80,29 @@ export async function transcribeAudio(
       "Speech Engine unavailable.";
 
     try {
-      const payload = await response.json();
+      const payload =
+        await response.json();
 
       if (
         typeof payload === "object" &&
         payload !== null &&
         "detail" in payload
       ) {
-        errorMessage = String(payload.detail);
+        errorMessage = String(
+          payload.detail
+        );
       }
     } catch {
-      // Preserve the default error message.
+      // Preserve default message.
     }
 
     throw new Error(errorMessage);
   }
 
-  const result = await response.json();
+  const result =
+    await response.json();
 
-  return result.data?.transcript ?? "";
+  return (
+    result.data?.transcript ?? ""
+  );
 }

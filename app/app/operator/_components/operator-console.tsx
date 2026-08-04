@@ -11,7 +11,11 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Mic, MicOff, Radio, Square, QrCode, Languages, Users, Plus, Clock, AlertCircle, Volume2, Copy, Check, Loader2, Download, FileText, BookOpen, X, Tag, Trash2, LogOut, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
-import { SUPPORTED_LANGUAGES } from '@/lib/constants';
+import {
+  SPEECH_LANGUAGES,
+  SPEECH_LANGUAGE_MAP,
+  SUPPORTED_LANGUAGES,
+} from "@/lib/constants";
 import { DOMAIN_DICTIONARIES } from '@/lib/dictionaries';
 import { toast } from 'sonner';
 
@@ -64,7 +68,10 @@ export function OperatorConsole() {
   const [isCreating, setIsCreating] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [sessionName, setSessionName] = useState('');
-  const [sourceLanguage, setSourceLanguage] = useState('en');
+  const [
+  sourceLanguage,
+  setSourceLanguage,
+] = useState("auto");
   const [selectedDomain, setSelectedDomain] = useState('church');
   const [customTerms, setCustomTerms] = useState<string[]>([]);
   const [newTerm, setNewTerm] = useState('');
@@ -159,7 +166,7 @@ export function OperatorConsole() {
         setSessions((prev) => [data.session, ...(prev ?? [])]);
         setShowNewSession(false);
         setSessionName('');
-        setSourceLanguage('en');
+        setSourceLanguage('auto');
         setSelectedDomain('church');
         setCustomTerms([]);
         setNewTerm('');
@@ -383,20 +390,33 @@ export function OperatorConsole() {
         `[Conference Utterance #${sequenceId}] Processing ${Math.round(captureMs)} ms capture (${captureReason}).`
       );
 
-      const speechLanguage = toSpeechLanguage(session.sourceLanguage);
+        const speechLanguage =
+          toSpeechLanguage(
+            session.sourceLanguage,
+          );
 
-      const runId = runIdRef.current ?? undefined;
+        const runId =
+          runIdRef.current ?? undefined;
 
-      const transcriptionStartedAt = performance.now();
-      text = (
-        await transcribeAudio(blob, speechLanguage, {
-          sessionId: session.id,
-          sessionName: session.name,
-          runId,
-          chunkSequence: sequenceId,
-        })
-      ).trim();
-      transcriptionMs = performance.now() - transcriptionStartedAt;
+        const transcriptionStartedAt =
+          performance.now();
+
+        text = (
+          await transcribeAudio(
+            blob,
+            speechLanguage,
+            {
+              sessionId: session.id,
+              sessionName: session.name,
+              runId,
+              chunkSequence: sequenceId,
+            },
+          )
+        ).trim();
+
+        transcriptionMs =
+          performance.now() -
+          transcriptionStartedAt;
 
       if (!text || text.length < 3 || /^[\s.…,;:!?\-–—]+$/.test(text)) {
         completeMetric('skipped', { skipReason: 'Noise or empty transcription' });
@@ -528,26 +548,49 @@ export function OperatorConsole() {
                       <Languages className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />
                       What language will the speaker be using?
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {SUPPORTED_LANGUAGES.map((lang) => (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {SPEECH_LANGUAGES.map((language) => {
+                      const selected =
+                        sourceLanguage === language.code;
+
+                      return (
                         <button
-                          key={lang.code}
+                          key={language.code}
                           type="button"
-                          onClick={() => setSourceLanguage(lang.code)}
+                          onClick={() =>
+                            setSourceLanguage(language.code)
+                          }
                           className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all text-left ${
-                            sourceLanguage === lang.code
-                              ? 'bg-violet-600/30 border-violet-500 text-white shadow-md shadow-violet-500/10'
-                              : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:border-white/20'
+                            selected
+                              ? "bg-violet-600/30 border-violet-500 text-white shadow-md shadow-violet-500/10"
+                              : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:border-white/20"
                           }`}
                         >
-                          <span className="text-xl">{lang.flag}</span>
-                          <div>
-                            <p className="text-sm font-medium">{lang.name}</p>
-                            <p className="text-xs text-white/50">{lang.nativeName}</p>
+                          <span
+                            className={
+                              language.code === "auto"
+                                ? "flex min-w-10 items-center justify-center text-xs font-bold tracking-wide text-violet-200"
+                                : "flex min-w-10 items-center justify-center text-sm font-semibold"
+                            }
+                          >
+                            {language.code === "auto"
+                              ? language.displayCode
+                              : language.flag}
+                          </span>
+
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">
+                              {language.name}
+                            </p>
+
+                            <p className="truncate text-xs text-white/50">
+                              {language.nativeName}
+                            </p>
                           </div>
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })}
+                  </div>
                   </div>
 
                   {/* Domain / Context Selection — temporarily hidden while testing raw transcription */}
@@ -562,7 +605,7 @@ export function OperatorConsole() {
                       Create Session
                     </button>
                     <button
-                      onClick={() => { setShowNewSession(false); setSourceLanguage('en'); setSelectedDomain('church'); setCustomTerms([]); setNewTerm(''); }}
+                      onClick={() => { setShowNewSession(false); setSourceLanguage('auto'); setSelectedDomain('church'); setCustomTerms([]); setNewTerm(''); }}
                       className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 font-medium transition-all"
                     >
                       Cancel
@@ -670,8 +713,28 @@ export function OperatorConsole() {
                   </span>
                   <span className="flex items-center gap-1.5 text-sm text-violet-300">
                     <Languages className="w-3.5 h-3.5" />
-                    {SUPPORTED_LANGUAGES.find(l => l.code === activeSession?.sourceLanguage)?.flag}{' '}
-                    {SUPPORTED_LANGUAGES.find(l => l.code === activeSession?.sourceLanguage)?.name ?? 'English'}
+                    {(() => {
+                      const language =
+                        SPEECH_LANGUAGE_MAP[
+                          activeSession?.sourceLanguage ?? "auto"
+                        ];
+
+                      return (
+                        <>
+                          <span>
+                            {language?.code === "auto"
+                              ? "✨"
+                              : language?.flag ?? "🌐"}
+                          </span>
+
+                          <span>
+                            {language?.name ??
+                              activeSession?.sourceLanguage ??
+                              "Automatic"}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </span>
 
                   <span className="flex items-center gap-1.5 text-sm text-white/50">
