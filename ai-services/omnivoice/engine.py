@@ -27,6 +27,7 @@ from config import (
     WARMUP_TEXT,
 )
 from reference_voices import (
+    REFERENCE_VOICES,
     ReferenceVoice,
     require_reference_voice,
     validate_reference_voice_registry,
@@ -45,6 +46,9 @@ _GENERATION_LOCK = threading.Lock()
 # VoiceClonePrompt is intentionally typed as Any because its exact
 # import location belongs to the installed OmniVoice package version.
 _VOICE_PROMPT_CACHE: dict[str, Any] = {}
+
+_REFERENCE_PROMPTS_READY = False
+_REFERENCE_PROMPT_LOAD_MS: float | None = None
 
 _SAFE_VOICE_ID_PATTERN = re.compile(
     r"^[A-Za-z0-9_-]+$",
@@ -141,7 +145,7 @@ def _normalize_runtime_language(
     Normalize the language identifier used by LiveTranslate.
 
     Regional Portuguese listener profiles remain distinguishable in
-    the returned VoiceResult, but the provider-specific OmniVoice
+    the returned VoiceResult, while the provider-specific OmniVoice
     language comes from reference_voices.py.
     """
 
@@ -367,17 +371,15 @@ def _apply_flashinfer(
 
 
 # ============================================================================
-# Model warm-up
+# Base model warm-up
 # ============================================================================
 
 def _warm_up_model(
     model: OmniVoice,
 ) -> None:
     """
-    Warm the base OmniVoice generation path.
-
-    Reference prompts remain lazily prepared and cached when their
-    corresponding semantic voice is requested.
+    Warm the base OmniVoice generation path before reference prompts
+    are prepared.
     """
 
     if WARMUP_RUNS == 0:
@@ -416,86 +418,6 @@ def _warm_up_model(
             WARMUP_RUNS,
             elapsed_ms,
         )
-
-
-# ============================================================================
-# Model lifecycle
-# ============================================================================
-
-def _load_model() -> OmniVoice:
-    _validate_runtime()
-
-    dtype = _resolve_dtype(
-        DTYPE,
-    )
-
-    logger.info(
-        "Loading OmniVoice model '%s' "
-        "(device=%s, dtype=%s, load_asr=%s).",
-        MODEL_NAME,
-        DEVICE,
-        DTYPE,
-        LOAD_ASR,
-    )
-
-    started = time.perf_counter()
-
-    model = OmniVoice.from_pretrained(
-        MODEL_NAME,
-        device_map=DEVICE,
-        dtype=dtype,
-        load_asr=LOAD_ASR,
-    )
-
-    _sync_cuda()
-
-    load_ms = (
-        time.perf_counter()
-        - started
-    ) * 1000
-
-    logger.info(
-        "OmniVoice model loaded in %.2f ms.",
-        load_ms,
-    )
-
-    _apply_flashinfer(
-        model,
-    )
-
-    _warm_up_model(
-        model,
-    )
-
-    logger.info(
-        "OmniVoice is ready "
-        "(FlashInfer=%s, CUDA graph=%s, steps=%s, "
-        "default_reference_voice=%s, reference_folder=%s).",
-        ENABLE_FLASHINFER,
-        ENABLE_CUDA_GRAPH,
-        NUM_STEPS,
-        DEFAULT_REFERENCE_VOICE,
-        DEFAULT_REFERENCE_FOLDER,
-    )
-
-    return model
-
-
-def get_model() -> OmniVoice:
-    global _MODEL
-
-    if _MODEL is not None:
-        return _MODEL
-
-    with _MODEL_LOCK:
-        if _MODEL is None:
-            _MODEL = _load_model()
-
-    return _MODEL
-
-
-def is_model_loaded() -> bool:
-    return _MODEL is not None
 
 
 # ============================================================================
@@ -598,6 +520,279 @@ def _get_voice_clone_prompt(
     )
 
 
+def _preload_reference_voice_prompts(
+    model: OmniVoice,
+) -> None:
+    """
+    Prepare and cache every bundled reference voice.
+
+    The service is not considered ready until all registered prompts
+    are loaded successfully.
+    """
+
+    global _REFERENCE_PROMPTS_READY
+    global _REFERENCE_PROMPT_LOAD_MS
+
+    _REFERENCE_PROMPTS_READY = False
+    _REFERENCE_PROMPT_LOAD_MS = None
+
+    registered_voice_count = len(
+        REFERENCE_VOICES,
+    )
+
+    if registered_voice_count == 0:
+        raise RuntimeError(
+            "No OmniVoice reference voices are registered."
+        )
+
+    logger.info(
+        "Preloading %s OmniVoice reference voice prompt(s).",
+        registered_voice_count,
+    )
+
+    preload_started = time.perf_counter()
+
+    try:
+        for index, voice_id in enumerate(
+            sorted(REFERENCE_VOICES),
+            start=1,
+        ):
+            reference_voice = (
+                require_reference_voice(
+                    voice_id,
+                )
+            )
+
+            reference_audio = (
+                _resolve_reference_audio(
+                    reference_voice,
+                )
+            )
+
+            (
+                _,
+                cache_hit,
+                preparation_ms,
+            ) = _get_voice_clone_prompt(
+                model=model,
+                reference_voice=reference_voice,
+                reference_audio=reference_audio,
+            )
+
+            logger.info(
+                "OmniVoice reference prompt preload "
+                "%s/%s completed: "
+                "voice=%s, provider_language=%s, "
+                "file=%s, cache_hit=%s, "
+                "preparation_ms=%.2f.",
+                index,
+                registered_voice_count,
+                reference_voice.voice_id,
+                reference_voice.omnivoice_language,
+                reference_audio.name,
+                cache_hit,
+                preparation_ms,
+            )
+
+    except Exception:
+        _VOICE_PROMPT_CACHE.clear()
+
+        _REFERENCE_PROMPTS_READY = False
+        _REFERENCE_PROMPT_LOAD_MS = None
+
+        logger.exception(
+            "OmniVoice reference prompt preloading failed. "
+            "The prompt cache was cleared."
+        )
+
+        raise
+
+    _sync_cuda()
+
+    total_ms = (
+        time.perf_counter()
+        - preload_started
+    ) * 1000
+
+    loaded_voice_count = len(
+        _VOICE_PROMPT_CACHE,
+    )
+
+    if loaded_voice_count != registered_voice_count:
+        _VOICE_PROMPT_CACHE.clear()
+
+        raise RuntimeError(
+            "OmniVoice reference prompt preload completed "
+            "with an unexpected cache size: "
+            f"registered={registered_voice_count}, "
+            f"loaded={loaded_voice_count}."
+        )
+
+    _REFERENCE_PROMPTS_READY = True
+    _REFERENCE_PROMPT_LOAD_MS = total_ms
+
+    logger.info(
+        "All OmniVoice reference prompts are ready: "
+        "loaded=%s, total=%s, total_ms=%.2f, "
+        "asr_used=false.",
+        loaded_voice_count,
+        registered_voice_count,
+        total_ms,
+    )
+
+
+def are_reference_prompts_ready() -> bool:
+    """
+    Return whether all registered reference prompts are cached.
+    """
+
+    return (
+        _REFERENCE_PROMPTS_READY
+        and len(_VOICE_PROMPT_CACHE)
+        == len(REFERENCE_VOICES)
+    )
+
+
+def get_reference_prompt_status() -> dict[str, object]:
+    """
+    Return the current bundled reference prompt status.
+    """
+
+    loaded_voices = sorted(
+        _VOICE_PROMPT_CACHE,
+    )
+
+    return {
+        "ready": are_reference_prompts_ready(),
+        "registered_voices": len(
+            REFERENCE_VOICES,
+        ),
+        "loaded_voices": len(
+            loaded_voices,
+        ),
+        "load_ms": (
+            round(
+                _REFERENCE_PROMPT_LOAD_MS,
+            )
+            if _REFERENCE_PROMPT_LOAD_MS
+            is not None
+            else None
+        ),
+        "voices": loaded_voices,
+    }
+
+
+# ============================================================================
+# Model lifecycle
+# ============================================================================
+
+def _load_model() -> OmniVoice:
+    _validate_runtime()
+
+    dtype = _resolve_dtype(
+        DTYPE,
+    )
+
+    logger.info(
+        "Loading OmniVoice model '%s' "
+        "(device=%s, dtype=%s, load_asr=%s).",
+        MODEL_NAME,
+        DEVICE,
+        DTYPE,
+        LOAD_ASR,
+    )
+
+    started = time.perf_counter()
+
+    model = OmniVoice.from_pretrained(
+        MODEL_NAME,
+        device_map=DEVICE,
+        dtype=dtype,
+        load_asr=LOAD_ASR,
+    )
+
+    _sync_cuda()
+
+    load_ms = (
+        time.perf_counter()
+        - started
+    ) * 1000
+
+    logger.info(
+        "OmniVoice model loaded in %.2f ms.",
+        load_ms,
+    )
+
+    _apply_flashinfer(
+        model,
+    )
+
+    _warm_up_model(
+        model,
+    )
+
+    _preload_reference_voice_prompts(
+        model,
+    )
+
+    if not are_reference_prompts_ready():
+        raise RuntimeError(
+            "OmniVoice model loaded, but bundled reference "
+            "voice prompts are not ready."
+        )
+
+    logger.info(
+        "OmniVoice is ready "
+        "(FlashInfer=%s, CUDA graph=%s, steps=%s, "
+        "default_reference_voice=%s, "
+        "reference_folder=%s, "
+        "reference_prompts=%s/%s, "
+        "reference_prompt_load_ms=%s).",
+        ENABLE_FLASHINFER,
+        ENABLE_CUDA_GRAPH,
+        NUM_STEPS,
+        DEFAULT_REFERENCE_VOICE,
+        DEFAULT_REFERENCE_FOLDER,
+        len(_VOICE_PROMPT_CACHE),
+        len(REFERENCE_VOICES),
+        (
+            round(
+                _REFERENCE_PROMPT_LOAD_MS,
+            )
+            if _REFERENCE_PROMPT_LOAD_MS
+            is not None
+            else None
+        ),
+    )
+
+    return model
+
+
+def get_model() -> OmniVoice:
+    global _MODEL
+
+    if _MODEL is not None:
+        return _MODEL
+
+    with _MODEL_LOCK:
+        if _MODEL is None:
+            _MODEL = _load_model()
+
+    return _MODEL
+
+
+def is_model_loaded() -> bool:
+    """
+    Return true only after the model and all bundled prompts
+    have completed initialization.
+    """
+
+    return (
+        _MODEL is not None
+        and are_reference_prompts_ready()
+    )
+
+
 # ============================================================================
 # Speech synthesis
 # ============================================================================
@@ -659,6 +854,11 @@ def synthesize(
 
     model_instance = get_model()
 
+    if not are_reference_prompts_ready():
+        raise RuntimeError(
+            "OmniVoice reference prompts are not ready."
+        )
+
     with _GENERATION_LOCK:
         (
             voice_prompt,
@@ -669,6 +869,13 @@ def synthesize(
             reference_voice=reference_voice,
             reference_audio=reference_audio,
         )
+
+        if not cache_hit:
+            logger.warning(
+                "OmniVoice prompt '%s' was unexpectedly absent "
+                "after startup preloading and had to be rebuilt.",
+                reference_voice.voice_id,
+            )
 
         _sync_cuda()
 
