@@ -57,7 +57,12 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [sessionInfo, setSessionInfo] = useState<{ name: string; sourceLanguage: string; status: string } | null>(null);
+  const [sessionInfo, setSessionInfo] = useState<{
+    name: string;
+    sourceLanguage: string;
+    status: string;
+    availableLanguages: LanguageCode[];
+  } | null>(null);
   const [reconnectCount, setReconnectCount] = useState(0);
   const [isReconnecting, setIsReconnecting] = useState(false);
 
@@ -87,10 +92,24 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
         if (res.ok) {
           const data = await res.json();
           if (data?.session) {
+            const availableLanguages = Array.isArray(
+              data.session.availableLanguages,
+            )
+              ? data.session.availableLanguages.filter(
+                  (language: unknown): language is LanguageCode =>
+                    typeof language === 'string' &&
+                    Object.prototype.hasOwnProperty.call(
+                      LANGUAGE_MAP,
+                      language,
+                    ),
+                )
+              : [];
+
             setSessionInfo({
               name: data.session.name,
               sourceLanguage: data.session.sourceLanguage,
               status: data.session.status,
+              availableLanguages,
             });
             if (data.session.status === 'ended') {
               setSessionEnded(true);
@@ -489,7 +508,18 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
   // --- Language selection screen ---
   if (!selectedLang) {
-    const sourceLang = sessionInfo?.sourceLanguage ? LANGUAGE_MAP[sessionInfo.sourceLanguage as LanguageCode] : null;
+    const sourceLang = sessionInfo?.sourceLanguage
+      ? LANGUAGE_MAP[sessionInfo.sourceLanguage as LanguageCode]
+      : null;
+
+    const availableListenerLanguages = sessionInfo
+      ? SUPPORTED_LANGUAGES.filter((language) =>
+          sessionInfo.availableLanguages.includes(
+            language.code as LanguageCode,
+          ),
+        )
+      : [];
+
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white">
         <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
@@ -526,19 +556,47 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
             Select the language you want to hear the conference in.
           </p>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <button
-                key={lang?.code}
-                onClick={() => handleLanguageSelect(lang?.code as LanguageCode)}
-                className="group p-4 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-violet-500/40 transition-all duration-300 text-left active:scale-[0.97]"
-              >
-                <span className="text-3xl sm:text-4xl block mb-2 sm:mb-3">{lang?.flag}</span>
-                <p className="font-display text-base sm:text-lg font-semibold">{lang?.name}</p>
-                <p className="text-xs sm:text-sm text-white/50">{lang?.nativeName}</p>
-              </button>
-            ))}
-          </div>
+          {!sessionInfo ? (
+            <div className="flex items-center justify-center gap-3 py-12 text-white/50">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Loading available languages...
+            </div>
+          ) : availableListenerLanguages.length === 0 ? (
+            <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-6 text-amber-200">
+              <AlertCircle className="mx-auto mb-3 h-7 w-7" />
+              <p className="font-medium">
+                No listener languages are configured for this session.
+              </p>
+              <p className="mt-1 text-sm text-amber-100/70">
+                Ask the conference operator to enable at least one language.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              {availableListenerLanguages.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() =>
+                    handleLanguageSelect(
+                      lang.code as LanguageCode,
+                    )
+                  }
+                  className="group p-4 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-violet-500/40 transition-all duration-300 text-left active:scale-[0.97]"
+                >
+                  <span className="text-3xl sm:text-4xl block mb-2 sm:mb-3">
+                    {lang.flag}
+                  </span>
+                  <p className="font-display text-base sm:text-lg font-semibold">
+                    {lang.name}
+                  </p>
+                  <p className="text-xs sm:text-sm text-white/50">
+                    {lang.nativeName}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );

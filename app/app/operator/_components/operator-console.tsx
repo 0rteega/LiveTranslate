@@ -24,6 +24,7 @@ interface Session {
   name: string;
   status: string;
   sourceLanguage: string;
+  availableLanguages: string[];
   domain: string;
   customTerms: string | null;
   createdAt: string;
@@ -72,6 +73,10 @@ export function OperatorConsole() {
   sourceLanguage,
   setSourceLanguage,
 ] = useState("auto");
+  const [
+    selectedListenerLanguages,
+    setSelectedListenerLanguages,
+  ] = useState<string[]>([]);
   const [selectedDomain, setSelectedDomain] = useState('church');
   const [customTerms, setCustomTerms] = useState<string[]>([]);
   const [newTerm, setNewTerm] = useState('');
@@ -140,12 +145,41 @@ export function OperatorConsole() {
     }
   }, [activeSession?.id, activeSession?.status]);
 
+  const toggleListenerLanguage = (
+    languageCode: string,
+  ) => {
+    setSelectedListenerLanguages(
+      (currentLanguages) =>
+        currentLanguages.includes(
+          languageCode,
+        )
+          ? currentLanguages.filter(
+              (code) =>
+                code !== languageCode,
+            )
+          : [
+              ...currentLanguages,
+              languageCode,
+            ],
+    );
+  };
+
   // Create session
   const createSession = async () => {
     if (!sessionName.trim()) {
       toast.error('Please enter a session name');
       return;
     }
+
+    if (
+      selectedListenerLanguages.length === 0
+    ) {
+      toast.error(
+        'Please select at least one listener language',
+      );
+      return;
+    }
+
     setIsCreating(true);
     try {
       const res = await fetch('/api/sessions', {
@@ -154,11 +188,21 @@ export function OperatorConsole() {
         body: JSON.stringify({
           name: sessionName.trim(),
           sourceLanguage,
+          availableLanguages:
+            selectedListenerLanguages,
           domain: selectedDomain,
           customTerms: customTerms.length > 0 ? customTerms.join(',') : null,
         }),
       });
       const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(
+          data?.error ??
+            'Failed to create session',
+        );
+      }
+
       if (data?.session) {
         setActiveSession(data.session);
         setTranscript([]);
@@ -167,6 +211,7 @@ export function OperatorConsole() {
         setShowNewSession(false);
         setSessionName('');
         setSourceLanguage('auto');
+        setSelectedListenerLanguages([]);
         setSelectedDomain('church');
         setCustomTerms([]);
         setNewTerm('');
@@ -175,7 +220,11 @@ export function OperatorConsole() {
         fetchQr(data.session.id);
       }
     } catch (e: any) {
-      toast.error('Failed to create session');
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : 'Failed to create session',
+      );
     } finally {
       setIsCreating(false);
     }
@@ -593,6 +642,77 @@ export function OperatorConsole() {
                   </div>
                   </div>
 
+                  {/* Listener Language Selection */}
+                  <div>
+                    <div className="mb-2 flex items-start justify-between gap-3">
+                      <div>
+                        <label className="block text-sm font-medium text-white/70">
+                          <Users className="mr-1.5 inline-block h-4 w-4 -mt-0.5" />
+                          Which languages will be available to listeners?
+                        </label>
+                        <p className="mt-1 text-xs text-white/45">
+                          Select one or more languages. Only these options will appear on the listener page.
+                        </p>
+                      </div>
+
+                      <span className="shrink-0 rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-200">
+                        {selectedListenerLanguages.length} selected
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                      {SUPPORTED_LANGUAGES.map(
+                        (language) => {
+                          const selected =
+                            selectedListenerLanguages.includes(
+                              language.code,
+                            );
+
+                          return (
+                            <button
+                              key={language.code}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                toggleListenerLanguage(
+                                  language.code,
+                                )
+                              }
+                              className={`relative flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                                selected
+                                  ? "border-violet-500 bg-violet-600/30 text-white shadow-md shadow-violet-500/10"
+                                  : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:bg-white/10"
+                              }`}
+                            >
+                              <span className="flex min-w-8 items-center justify-center text-xl">
+                                {language.flag}
+                              </span>
+
+                              <div className="min-w-0 pr-5">
+                                <p className="truncate text-sm font-medium">
+                                  {language.name}
+                                </p>
+                                <p className="truncate text-xs text-white/50">
+                                  {language.nativeName}
+                                </p>
+                              </div>
+
+                              <span
+                                className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border ${
+                                  selected
+                                    ? "border-violet-400 bg-violet-500 text-white"
+                                    : "border-white/20 bg-black/10 text-transparent"
+                                }`}
+                              >
+                                <Check className="h-3 w-3" />
+                              </span>
+                            </button>
+                          );
+                        },
+                      )}
+                    </div>
+                  </div>
+
                   {/* Domain / Context Selection — temporarily hidden while testing raw transcription */}
 
                   <div className="flex gap-3">
@@ -605,7 +725,7 @@ export function OperatorConsole() {
                       Create Session
                     </button>
                     <button
-                      onClick={() => { setShowNewSession(false); setSourceLanguage('auto'); setSelectedDomain('church'); setCustomTerms([]); setNewTerm(''); }}
+                      onClick={() => { setShowNewSession(false); setSessionName(''); setSourceLanguage('auto'); setSelectedListenerLanguages([]); setSelectedDomain('church'); setCustomTerms([]); setNewTerm(''); }}
                       className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 font-medium transition-all"
                     >
                       Cancel
@@ -614,7 +734,7 @@ export function OperatorConsole() {
                 </div>
               ) : (
                 <button
-                  onClick={() => setShowNewSession(true)}
+                  onClick={() => { setShowNewSession(true); setSelectedListenerLanguages([]); }}
                   className="px-8 py-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-semibold text-lg transition-all flex items-center gap-2 shadow-lg shadow-violet-500/25"
                 >
                   <Plus className="w-5 h-5" />
@@ -837,15 +957,33 @@ export function OperatorConsole() {
                   Translation Languages
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
-                  {SUPPORTED_LANGUAGES.map((lang) => (
-                    <div key={lang?.code} className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
-                      <span className="text-2xl">{lang?.flag}</span>
-                      <div>
-                        <p className="text-sm font-medium">{lang?.name}</p>
-                        <p className="text-xs text-white/40">{lang?.nativeName}</p>
+                  {SUPPORTED_LANGUAGES
+                    .filter((language) =>
+                      (
+                        activeSession?.availableLanguages ??
+                        []
+                      ).includes(
+                        language.code,
+                      ),
+                    )
+                    .map((lang) => (
+                      <div
+                        key={lang.code}
+                        className="flex items-center gap-3 rounded-xl bg-white/5 p-3"
+                      >
+                        <span className="text-2xl">
+                          {lang.flag}
+                        </span>
+                        <div>
+                          <p className="text-sm font-medium">
+                            {lang.name}
+                          </p>
+                          <p className="text-xs text-white/40">
+                            {lang.nativeName}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </div>
             </div>

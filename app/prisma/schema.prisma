@@ -19,16 +19,20 @@ model User {
 }
 
 model Session {
-  id              String   @id @default(cuid())
-  name            String
-  status          String   @default("active") // active, ended
-  sourceLanguage  String   @default("en")
-  domain          String   @default("general")
-  customTerms     String?  @db.Text
-  transcript      String?  @db.Text
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  endedAt         DateTime?
+  id                 String   @id @default(cuid())
+  name               String
+  status             String   @default("active") // active, ended
+  sourceLanguage     String   @default("en")
+
+  // Languages that will be available to listeners
+  availableLanguages String[] @default([])
+
+  domain             String   @default("general")
+  customTerms        String?  @db.Text
+  transcript         String?  @db.Text
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  endedAt            DateTime?
 
   @@index([status])
 }
