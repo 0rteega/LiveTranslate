@@ -21,56 +21,60 @@ export type TranslateRequest = {
 };
 
 export type TranslateResponse = {
-  success: boolean;
-  data: {
-    translations: Record<string, string>;
-    processing_ms: number;
-    total_ms?: number;
-    session_id?: string;
-    session_name?: string;
-    run_id?: string;
-    chunk_sequence?: number;
-    timings?: {
-      processing_ms: number;
-      measured_processing_ms: number;
-      total_ms: number;
-    };
-  };
+  translations: Record<string, string>;
+  processing_ms: number;
+  provider: string;
+  model: string;
+  precision: string;
+  device: string;
+  workers_used: number[];
+  worker_assignments: Record<string, number>;
+  language_processing_ms: Record<string, number>;
+  language_inference_ms: Record<string, number>;
+  language_tokenization_ms: Record<string, number>;
 };
 
 export type TranslationHealthResponse = {
-  success: boolean;
-  data: {
-    status: string;
-    service: string;
-  };
+  status: string;
+  service: string;
+  ready: boolean;
+  provider: string;
+  model: string;
+  precision: string;
+  device: string;
+  configured_workers: number;
+  loaded_workers: number;
+  pool_load_seconds: number | null;
 };
 
 export type TranslationConfigResponse = {
-  success: boolean;
-  data: {
-    provider: string;
-    model: string;
-    endpoint: string;
-  };
+  service: string;
+  provider: string;
+  model: string;
+  precision: string;
+  device: string;
+  host: string;
+  port: number;
+  configured_workers: number;
+  available_cpu_threads: number;
+  threads_per_worker: number;
+  max_new_tokens: number;
+  num_beams: number;
+  openvino_config: Record<string, string>;
 };
 
 export type TranslationMetricsResponse = {
-  success: boolean;
-  data: {
-    requests: number;
-    last_processing_ms: number;
-    average_processing_ms: number;
-    fastest_ms: number | null;
-    slowest_ms: number;
-  };
+  requests: number;
+  last_processing_ms: number;
+  average_processing_ms: number;
+  fastest_ms: number | null;
+  slowest_ms: number;
 };
 
 const TRANSLATION_SERVICE_URL =
-  process.env.NEXT_PUBLIC_TRANSLATION_SERVICE_URL ??
   process.env.TRANSLATION_SERVICE_URL ??
-  "http://localhost:8001";
-
+  process.env.NEXT_PUBLIC_TRANSLATION_SERVICE_URL ??
+  "http://127.0.0.1:8006";
 
 async function requestJson<T>(
   path: string,
@@ -112,7 +116,6 @@ async function requestJson<T>(
   return payload as T;
 }
 
-
 function normalizeContext(
   context?: TranslationContext
 ): Pick<
@@ -135,23 +138,26 @@ function normalizeContext(
     chunk_sequence:
       typeof context?.chunkSequence === "number" &&
       Number.isInteger(context.chunkSequence) &&
-      context.chunkSequence >= 1
+      context.chunkSequence >= 0
         ? context.chunkSequence
         : undefined,
   };
 }
 
-
 export async function translate(
   request: TranslateRequest
 ): Promise<TranslateResponse> {
-  if (!request.text.trim()) {
+  const text = request.text.trim();
+  const sourceLanguage =
+    request.source_language.trim().toLowerCase();
+
+  if (!text) {
     throw new Error(
       "Translation text cannot be empty."
     );
   }
 
-  if (!request.source_language.trim()) {
+  if (!sourceLanguage) {
     throw new Error(
       "Source language cannot be empty."
     );
@@ -160,36 +166,36 @@ export async function translate(
   const targetLanguages = Array.from(
     new Set(
       request.target_languages
-        .map((language) => language.trim())
-        .filter((language) => language.length > 0)
+        .map((language) =>
+          language.trim().toLowerCase()
+        )
+        .filter(
+          (language) =>
+            language.length > 0
+        )
     )
   );
 
   if (targetLanguages.length === 0) {
     return {
-      success: true,
-      data: {
-        translations: {},
-        processing_ms: 0,
-        total_ms: 0,
-        session_id: request.session_id,
-        session_name: request.session_name,
-        run_id: request.run_id,
-        chunk_sequence: request.chunk_sequence,
-        timings: {
-          processing_ms: 0,
-          measured_processing_ms: 0,
-          total_ms: 0,
-        },
-      },
+      translations: {},
+      processing_ms: 0,
+      provider: "madlad",
+      model: "google/madlad400-3b-mt",
+      precision: "int8",
+      device: "CPU",
+      workers_used: [],
+      worker_assignments: {},
+      language_processing_ms: {},
+      language_inference_ms: {},
+      language_tokenization_ms: {},
     };
   }
 
   const normalizedRequest: TranslateRequest = {
     ...request,
-    text: request.text.trim(),
-    source_language:
-      request.source_language.trim(),
+    text,
+    source_language: sourceLanguage,
     target_languages: targetLanguages,
   };
 
@@ -197,11 +203,12 @@ export async function translate(
     "/translate",
     {
       method: "POST",
-      body: JSON.stringify(normalizedRequest),
+      body: JSON.stringify(
+        normalizedRequest
+      ),
     }
   );
 }
-
 
 export async function translateBatch(
   text: string,
@@ -212,15 +219,15 @@ export async function translateBatch(
   const response = await translate({
     text,
     source_language: sourceLanguage,
-    target_languages: targetLanguages.map(
-      (language) => language.code
-    ),
+    target_languages:
+      targetLanguages.map(
+        (language) => language.code
+      ),
     ...normalizeContext(context),
   });
 
-  return response.data.translations;
+  return response.translations;
 }
-
 
 export async function getTranslationHealth():
 Promise<TranslationHealthResponse> {
@@ -229,14 +236,12 @@ Promise<TranslationHealthResponse> {
   );
 }
 
-
 export async function getTranslationConfig():
 Promise<TranslationConfigResponse> {
   return requestJson<TranslationConfigResponse>(
     "/config"
   );
 }
-
 
 export async function getTranslationMetrics():
 Promise<TranslationMetricsResponse> {
