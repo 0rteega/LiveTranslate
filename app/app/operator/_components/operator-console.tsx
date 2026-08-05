@@ -56,6 +56,37 @@ interface ConferenceLatencyMetric {
   error?: string;
 }
 
+interface ConferencePreparationResult {
+  success: boolean;
+  status: string;
+  totalMs?: number;
+  error?: string;
+  performance?: {
+    translationLastRunMs: number | null;
+    omnivoiceLastRunMsByVoice: Record<string, number | null>;
+    omnivoiceAverageLastRunMs: number | null;
+    speechLastRunMs: number | null;
+  };
+  services?: {
+    translation?: {
+      status: string;
+      ready: boolean;
+      lastRunMs?: number | null;
+    };
+    omnivoice?: {
+      status: string;
+      ready: boolean;
+      lastRunMsByVoice?: Record<string, number | null>;
+      averageLastRunMs?: number | null;
+    };
+    speech?: {
+      status: string;
+      ready: boolean;
+      lastRunMs?: number | null;
+    };
+  };
+}
+
 const MAX_LATENCY_HISTORY = 100;
 
 export function OperatorConsole() {
@@ -68,6 +99,8 @@ export function OperatorConsole() {
   const [listenerCount, setListenerCount] = useState(0);
   const [isCreating, setIsCreating] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
+  const [isPreparingConference, setIsPreparingConference] = useState(false);
+  const [preparationResult, setPreparationResult] = useState<ConferencePreparationResult | null>(null);
   const [sessionName, setSessionName] = useState('');
   const [
   sourceLanguage,
@@ -104,6 +137,11 @@ export function OperatorConsole() {
   useEffect(() => {
     activeSessionRef.current = activeSession;
   }, [activeSession]);
+
+  useEffect(() => {
+    setPreparationResult(null);
+    setIsPreparingConference(false);
+  }, [activeSession?.id]);
 
   useEffect(() => {
     return () => {
@@ -332,8 +370,66 @@ export function OperatorConsole() {
       });
   };
 
+  const prepareConference = async () => {
+    if (!activeSession?.id || isPreparingConference) {
+      return;
+    }
+
+    setIsPreparingConference(true);
+    setPreparationResult(null);
+
+    try {
+      const response = await fetch(
+        `/api/sessions/${activeSession.id}/prepare`,
+        {
+          method: 'POST',
+        },
+      );
+
+      const data =
+        (await response.json()) as ConferencePreparationResult;
+
+      setPreparationResult(data);
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error ??
+            'Conference preparation failed.',
+        );
+      }
+
+      toast.success(
+        `Conference ready in ${Math.round((data.totalMs ?? 0) / 100) / 10}s`,
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Conference preparation failed.';
+
+      setPreparationResult((current) =>
+        current ?? {
+          success: false,
+          status: 'failed',
+          error: message,
+        },
+      );
+
+      toast.error(message);
+    } finally {
+      setIsPreparingConference(false);
+    }
+  };
+
   const startRecording = async () => {
     if (vadRef.current || isRecording) return;
+
+    if (!preparationResult?.success) {
+      toast.error(
+        'Prepare the conference before starting the recording.',
+      );
+      return;
+    }
 
     try {
       recentContextRef.current = '';
@@ -764,6 +860,7 @@ export function OperatorConsole() {
                       onClick={() => {
                         if (s?.status === 'active') {
                           setActiveSession(s);
+                          setPreparationResult(null);
                           setTranscript([]);
                           recentContextRef.current = '';
                           fetchQr(s.id);
@@ -903,6 +1000,93 @@ export function OperatorConsole() {
               </div>
             )}
 
+            {/* Conference Preparation */}
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <h3 className="font-display text-lg font-semibold flex items-center gap-2">
+                    {preparationResult?.success ? (
+                      <Check className="w-5 h-5 text-green-400" />
+                    ) : isPreparingConference ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-violet-400" />
+                    ) : (
+                      <Clock className="w-5 h-5 text-violet-400" />
+                    )}
+                    Prepare Conference
+                  </h3>
+                  <p className="mt-2 text-sm text-white/60">
+                    Warm Translation, the selected listener voices, and Speech before recording starts.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={prepareConference}
+                  disabled={isPreparingConference || isRecording}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-3 font-semibold transition-all hover:from-violet-500 hover:to-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isPreparingConference ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Preparing...
+                    </>
+                  ) : preparationResult?.success ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      Prepare Again
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="h-4 w-4" />
+                      Prepare Conference
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {preparationResult?.success && preparationResult.performance && (
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-green-500/20 bg-green-500/10 p-4">
+                    <p className="text-xs uppercase tracking-wide text-green-300/70">Translation hot latency</p>
+                    <p className="mt-1 text-xl font-semibold text-green-300">
+                      {preparationResult.performance.translationLastRunMs ?? '—'} ms
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-green-500/20 bg-green-500/10 p-4">
+                    <p className="text-xs uppercase tracking-wide text-green-300/70">Voice average hot latency</p>
+                    <p className="mt-1 text-xl font-semibold text-green-300">
+                      {preparationResult.performance.omnivoiceAverageLastRunMs ?? '—'} ms
+                    </p>
+                    <div className="mt-2 space-y-1 text-xs text-white/55">
+                      {Object.entries(
+                        preparationResult.performance.omnivoiceLastRunMsByVoice ?? {},
+                      ).map(([voice, latency]) => (
+                        <div key={voice} className="flex justify-between gap-3">
+                          <span>{voice}</span>
+                          <span>{latency ?? '—'} ms</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-green-500/20 bg-green-500/10 p-4">
+                    <p className="text-xs uppercase tracking-wide text-green-300/70">Speech hot latency</p>
+                    <p className="mt-1 text-xl font-semibold text-green-300">
+                      {preparationResult.performance.speechLastRunMs ?? '—'} ms
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {preparationResult && !preparationResult.success && (
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{preparationResult.error ?? 'Conference preparation failed.'}</span>
+                </div>
+              )}
+            </div>
+
             {/* Recording Controls */}
             <div className="grid md:grid-cols-2 gap-4 sm:gap-6">
               {/* Mic Control */}
@@ -917,7 +1101,8 @@ export function OperatorConsole() {
                 <div className="flex items-center gap-4">
                   <button
                     onClick={isRecording ? stopRecording : startRecording}
-                    className={`px-8 py-4 rounded-xl font-semibold text-lg transition-all flex items-center gap-3 ${
+                    disabled={!isRecording && (!preparationResult?.success || isPreparingConference)}
+                    className={`px-8 py-4 rounded-xl font-semibold text-lg transition-all flex items-center gap-3 disabled:cursor-not-allowed disabled:opacity-50 ${
                       isRecording
                         ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
                         : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-lg shadow-violet-500/25'
@@ -1033,7 +1218,7 @@ export function OperatorConsole() {
 
             {/* Back */}
             <button
-              onClick={() => { setActiveSession(null); setTranscript([]); setQrData(null); }}
+              onClick={() => { setActiveSession(null); setPreparationResult(null); setTranscript([]); setQrData(null); }}
               className="text-white/50 hover:text-white/80 transition-colors text-sm"
             >
               ← Back to all sessions
