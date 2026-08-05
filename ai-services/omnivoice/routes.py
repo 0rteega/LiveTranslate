@@ -1,6 +1,13 @@
+from __future__ import annotations
+
 from time import perf_counter
 
 from fastapi import APIRouter
+from pydantic import (
+    BaseModel,
+    Field,
+    field_validator,
+)
 
 from config import (
     MODEL_NAME,
@@ -10,17 +17,26 @@ from config import (
 
 from logs import (
     add,
-    get as get_logs,
     clear as clear_logs,
+    get as get_logs,
 )
 
 from metrics import get as get_metrics
 
-from schemas import SpeakRequest
+from schemas import (
+    BatchSpeakRequest,
+    SpeakRequest,
+)
 
-from synthesizer import speak
+from synthesizer import (
+    speak,
+    speak_batch,
+)
+
 
 router = APIRouter()
+
+
 
 
 # --------------------------------------------------
@@ -52,6 +68,11 @@ def config():
         "data": {
             "provider": PROVIDER_NAME,
             "model": MODEL_NAME,
+            "batchSynthesis": {
+                "supported": True,
+                "maxBatchSize": 4,
+                "endpoint": "/speak/batch",
+            },
         },
     }
 
@@ -112,26 +133,32 @@ def delete_logs():
 
 
 # --------------------------------------------------
-# Speech Synthesis
+# Scalar Speech Synthesis
 # --------------------------------------------------
 
 @router.post("/speak")
-def speak_text(request: SpeakRequest):
+def speak_text(
+    request: SpeakRequest,
+):
 
     request_metadata = {
         "provider": request.provider,
         "model": request.model,
         "language": request.language,
         "voice": request.voice,
-        "textCharacters": len(request.text),
-        "chunkSequence": request.chunk_sequence,
+        "textCharacters": len(
+            request.text,
+        ),
+        "chunkSequence": (
+            request.chunk_sequence
+        ),
     }
 
     add(
         SERVICE_NAME,
         "INFO",
         (
-            f"Synthesis requested "
+            "Synthesis requested "
             f"(language={request.language}, "
             f"provider={request.provider}, "
             f"model={request.model}, "
@@ -140,7 +167,9 @@ def speak_text(request: SpeakRequest):
         session_id=request.session_id,
         session_name=request.session_name,
         run_id=request.run_id,
-        sequence=request.chunk_sequence,
+        sequence=(
+            request.chunk_sequence
+        ),
         metadata=request_metadata,
     )
 
@@ -155,11 +184,16 @@ def speak_text(request: SpeakRequest):
             voice=request.voice,
         )
 
-        duration_ms = (perf_counter() - started_at) * 1000
+        duration_ms = (
+            perf_counter()
+            - started_at
+        ) * 1000
 
         completion_metadata = {
             **request_metadata,
-            "processingMs": round(duration_ms),
+            "processingMs": round(
+                duration_ms,
+            ),
         }
 
         add(
@@ -167,11 +201,17 @@ def speak_text(request: SpeakRequest):
             "INFO",
             "Speech synthesis completed.",
             session_id=request.session_id,
-            session_name=request.session_name,
+            session_name=(
+                request.session_name
+            ),
             run_id=request.run_id,
-            sequence=request.chunk_sequence,
+            sequence=(
+                request.chunk_sequence
+            ),
             duration_ms=duration_ms,
-            metadata=completion_metadata,
+            metadata=(
+                completion_metadata
+            ),
         )
 
         return {
@@ -180,22 +220,228 @@ def speak_text(request: SpeakRequest):
         }
 
     except Exception as error:
-        duration_ms = (perf_counter() - started_at) * 1000
+        duration_ms = (
+            perf_counter()
+            - started_at
+        ) * 1000
 
         error_metadata = {
             **request_metadata,
-            "processingMs": round(duration_ms),
-            "errorType": type(error).__name__,
+            "processingMs": round(
+                duration_ms,
+            ),
+            "errorType": type(
+                error,
+            ).__name__,
         }
 
         add(
             SERVICE_NAME,
             "ERROR",
-            f"Speech synthesis failed: {error}",
+            (
+                "Speech synthesis "
+                f"failed: {error}"
+            ),
             session_id=request.session_id,
-            session_name=request.session_name,
+            session_name=(
+                request.session_name
+            ),
             run_id=request.run_id,
-            sequence=request.chunk_sequence,
+            sequence=(
+                request.chunk_sequence
+            ),
+            duration_ms=duration_ms,
+            metadata=error_metadata,
+        )
+
+        raise
+
+
+# --------------------------------------------------
+# Batched Speech Synthesis
+# --------------------------------------------------
+
+@router.post("/speak/batch")
+def speak_text_batch(
+    request: BatchSpeakRequest,
+):
+
+    batch_size = len(
+        request.requests,
+    )
+
+    languages = [
+        item.language
+        for item in request.requests
+    ]
+
+    voices = [
+        item.voice
+        for item in request.requests
+    ]
+
+    text_characters = [
+        len(
+            item.text,
+        )
+        for item in request.requests
+    ]
+
+    total_text_characters = sum(
+        text_characters,
+    )
+
+    request_metadata = {
+        "provider": PROVIDER_NAME,
+        "model": MODEL_NAME,
+        "batchSize": batch_size,
+        "languages": languages,
+        "voices": voices,
+        "textCharacters": (
+            text_characters
+        ),
+        "totalTextCharacters": (
+            total_text_characters
+        ),
+        "chunkSequence": (
+            request.chunk_sequence
+        ),
+    }
+
+    add(
+        SERVICE_NAME,
+        "INFO",
+        (
+            "Batch synthesis requested "
+            f"(batch_size={batch_size}, "
+            f"languages={languages}, "
+            f"voices={voices})."
+        ),
+        session_id=request.session_id,
+        session_name=request.session_name,
+        run_id=request.run_id,
+        sequence=(
+            request.chunk_sequence
+        ),
+        metadata=request_metadata,
+    )
+
+    started_at = perf_counter()
+
+    try:
+        result = speak_batch(
+            requests=[
+                {
+                    "text": item.text,
+                    "language": (
+                        item.language
+                    ),
+                    "voice": item.voice,
+                    "provider": (
+                        item.provider
+                    ),
+                    "model": item.model,
+                }
+                for item in (
+                    request.requests
+                )
+            ],
+        )
+
+        duration_ms = (
+            perf_counter()
+            - started_at
+        ) * 1000
+
+        completion_metadata = {
+            **request_metadata,
+            "processingMs": round(
+                duration_ms,
+            ),
+            "engineProcessingMs": (
+                result.get(
+                    "processing_ms",
+                )
+            ),
+            "generationMs": (
+                result.get(
+                    "generation_ms",
+                )
+            ),
+            "saveTotalMs": (
+                result.get(
+                    "save_total_ms",
+                )
+            ),
+            "averageProcessingMs": (
+                result.get(
+                    "average_processing_ms",
+                )
+            ),
+            "averageGenerationMs": (
+                result.get(
+                    "average_generation_ms",
+                )
+            ),
+        }
+
+        add(
+            SERVICE_NAME,
+            "INFO",
+            (
+                "Batch speech synthesis "
+                "completed."
+            ),
+            session_id=request.session_id,
+            session_name=(
+                request.session_name
+            ),
+            run_id=request.run_id,
+            sequence=(
+                request.chunk_sequence
+            ),
+            duration_ms=duration_ms,
+            metadata=(
+                completion_metadata
+            ),
+        )
+
+        return {
+            "success": True,
+            "data": result,
+        }
+
+    except Exception as error:
+        duration_ms = (
+            perf_counter()
+            - started_at
+        ) * 1000
+
+        error_metadata = {
+            **request_metadata,
+            "processingMs": round(
+                duration_ms,
+            ),
+            "errorType": type(
+                error,
+            ).__name__,
+        }
+
+        add(
+            SERVICE_NAME,
+            "ERROR",
+            (
+                "Batch speech synthesis "
+                f"failed: {error}"
+            ),
+            session_id=request.session_id,
+            session_name=(
+                request.session_name
+            ),
+            run_id=request.run_id,
+            sequence=(
+                request.chunk_sequence
+            ),
             duration_ms=duration_ms,
             metadata=error_metadata,
         )

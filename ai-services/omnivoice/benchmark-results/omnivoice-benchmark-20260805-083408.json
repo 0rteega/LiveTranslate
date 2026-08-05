@@ -1,0 +1,297 @@
+{
+  "configuration": {
+    "voices": [
+      "es_m1",
+      "en_f1",
+      "fr_f1",
+      "de_f1"
+    ],
+    "repetitions": 2,
+    "num_steps": 16,
+    "sample_rate": 24000,
+    "flashinfer": false,
+    "cuda_graph": false,
+    "torch_version": "2.11.0+cu130",
+    "cuda_version": "13.0",
+    "cuda_available": true,
+    "cuda_device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU"
+  },
+  "results": [
+    {
+      "mode": "sequential",
+      "repetition": 1,
+      "batch_size": 1,
+      "wall_ms": 5426.31,
+      "aggregate_audio_seconds": 21.52,
+      "aggregate_rtf": 0.2522,
+      "average_ms_per_audio": 1356.58,
+      "peak_cuda_allocated_mb": 2176.61,
+      "peak_cuda_reserved_mb": 2418.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 133920,
+          "audio_seconds": 5.58,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-01-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 115440,
+          "audio_seconds": 4.81,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-01-group-02-item-01-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 140880,
+          "audio_seconds": 5.87,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-01-group-03-item-01-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 126240,
+          "audio_seconds": 5.26,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-01-group-04-item-01-de_f1.wav"
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "sequential",
+      "repetition": 2,
+      "batch_size": 1,
+      "wall_ms": 3000.37,
+      "aggregate_audio_seconds": 21.4,
+      "aggregate_rtf": 0.1402,
+      "average_ms_per_audio": 750.09,
+      "peak_cuda_allocated_mb": 2176.61,
+      "peak_cuda_reserved_mb": 2418.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 135120,
+          "audio_seconds": 5.63,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-02-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 114960,
+          "audio_seconds": 4.79,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-02-group-02-item-01-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 140640,
+          "audio_seconds": 5.86,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-02-group-03-item-01-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 122880,
+          "audio_seconds": 5.12,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/sequential-run-02-group-04-item-01-de_f1.wav"
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "batch-2",
+      "repetition": 1,
+      "batch_size": 2,
+      "wall_ms": 3024.82,
+      "aggregate_audio_seconds": 21.4,
+      "aggregate_rtf": 0.1413,
+      "average_ms_per_audio": 756.2,
+      "peak_cuda_allocated_mb": 2405.63,
+      "peak_cuda_reserved_mb": 2710.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 136320,
+          "audio_seconds": 5.68,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-01-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 113280,
+          "audio_seconds": 4.72,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-01-group-01-item-02-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 140880,
+          "audio_seconds": 5.87,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-01-group-02-item-01-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 123120,
+          "audio_seconds": 5.13,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-01-group-02-item-02-de_f1.wav"
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "batch-2",
+      "repetition": 2,
+      "batch_size": 2,
+      "wall_ms": 2978.15,
+      "aggregate_audio_seconds": 21.41,
+      "aggregate_rtf": 0.1391,
+      "average_ms_per_audio": 744.54,
+      "peak_cuda_allocated_mb": 2405.63,
+      "peak_cuda_reserved_mb": 2710.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 136080,
+          "audio_seconds": 5.67,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-02-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 109200,
+          "audio_seconds": 4.55,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-02-group-01-item-02-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 142800,
+          "audio_seconds": 5.95,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-02-group-02-item-01-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 125760,
+          "audio_seconds": 5.24,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-2-run-02-group-02-item-02-de_f1.wav"
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "batch-4",
+      "repetition": 1,
+      "batch_size": 4,
+      "wall_ms": 3384.86,
+      "aggregate_audio_seconds": 21.46,
+      "aggregate_rtf": 0.1577,
+      "average_ms_per_audio": 846.22,
+      "peak_cuda_allocated_mb": 2864.03,
+      "peak_cuda_reserved_mb": 3200.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 133680,
+          "audio_seconds": 5.57,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-01-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 114960,
+          "audio_seconds": 4.79,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-01-group-01-item-02-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 142080,
+          "audio_seconds": 5.92,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-01-group-01-item-03-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 124320,
+          "audio_seconds": 5.18,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-01-group-01-item-04-de_f1.wav"
+        }
+      ],
+      "error": null
+    },
+    {
+      "mode": "batch-4",
+      "repetition": 2,
+      "batch_size": 4,
+      "wall_ms": 3568.26,
+      "aggregate_audio_seconds": 21.5,
+      "aggregate_rtf": 0.166,
+      "average_ms_per_audio": 892.06,
+      "peak_cuda_allocated_mb": 2864.03,
+      "peak_cuda_reserved_mb": 3200.0,
+      "audios": [
+        {
+          "voice_id": "es_m1",
+          "runtime_language": "es",
+          "omnivoice_language": "es",
+          "samples": 136320,
+          "audio_seconds": 5.68,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-02-group-01-item-01-es_m1.wav"
+        },
+        {
+          "voice_id": "en_f1",
+          "runtime_language": "en",
+          "omnivoice_language": "en",
+          "samples": 113520,
+          "audio_seconds": 4.73,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-02-group-01-item-02-en_f1.wav"
+        },
+        {
+          "voice_id": "fr_f1",
+          "runtime_language": "fr",
+          "omnivoice_language": "fr",
+          "samples": 140640,
+          "audio_seconds": 5.86,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-02-group-01-item-03-fr_f1.wav"
+        },
+        {
+          "voice_id": "de_f1",
+          "runtime_language": "de",
+          "omnivoice_language": "de",
+          "samples": 125520,
+          "audio_seconds": 5.23,
+          "output_file": "/home/ortegac/livetranslate/ai-services/omnivoice/benchmark-results/batch-4-run-02-group-01-item-04-de_f1.wav"
+        }
+      ],
+      "error": null
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 import torch
@@ -794,6 +794,132 @@ def is_model_loaded() -> bool:
 
 
 # ============================================================================
+# Batch synthesis helpers
+# ============================================================================
+
+MAX_SYNTHESIS_BATCH_SIZE = 4
+
+
+def _normalize_batch_waveforms(
+    audios: Any,
+    *,
+    expected_count: int,
+) -> list[np.ndarray]:
+    """
+    Normalize a batched OmniVoice response into one waveform per request.
+
+    OmniVoice normally returns a list for variable-length batched audio.
+    Tensor and NumPy batch outputs are also accepted when the first
+    dimension represents the batch.
+    """
+
+    if expected_count < 1:
+        raise ValueError(
+            "Expected batch size must be at least 1."
+        )
+
+    if expected_count == 1:
+        return [
+            _normalize_waveform(
+                audios,
+            )
+        ]
+
+    candidates: list[Any]
+
+    if isinstance(
+        audios,
+        torch.Tensor,
+    ):
+        if audios.ndim < 2:
+            raise RuntimeError(
+                "OmniVoice returned a tensor that does not contain "
+                f"a batch dimension: shape={tuple(audios.shape)}."
+            )
+
+        candidates = [
+            audios[index]
+            for index in range(
+                audios.shape[0],
+            )
+        ]
+
+    elif isinstance(
+        audios,
+        np.ndarray,
+    ):
+        if audios.ndim < 2:
+            raise RuntimeError(
+                "OmniVoice returned a NumPy array that does not contain "
+                f"a batch dimension: shape={audios.shape}."
+            )
+
+        candidates = [
+            audios[index]
+            for index in range(
+                audios.shape[0],
+            )
+        ]
+
+    elif isinstance(
+        audios,
+        (list, tuple),
+    ):
+        candidates = list(
+            audios,
+        )
+
+    else:
+        raise RuntimeError(
+            "OmniVoice returned an unsupported batched audio type: "
+            f"{type(audios).__name__}."
+        )
+
+    if len(candidates) != expected_count:
+        raise RuntimeError(
+            "OmniVoice returned an unexpected number of batched audios: "
+            f"expected={expected_count}, received={len(candidates)}."
+        )
+
+    return [
+        _normalize_waveform(
+            candidate,
+        )
+        for candidate in candidates
+    ]
+
+
+def _require_batch_string(
+    request: Mapping[str, object],
+    *,
+    field: str,
+    request_index: int,
+) -> str:
+    value = request.get(
+        field,
+    )
+
+    if not isinstance(
+        value,
+        str,
+    ):
+        raise ValueError(
+            f"Batch request {request_index} field '{field}' "
+            "must be a string."
+        )
+
+    normalized = value.strip()
+
+    if not normalized:
+        raise ValueError(
+            f"Batch request {request_index} field '{field}' "
+            "must not be empty."
+        )
+
+    return normalized
+
+
+# ============================================================================
 # Speech synthesis
 # ============================================================================
 
@@ -947,3 +1073,322 @@ def synthesize(
         model=MODEL_NAME,
         voice=reference_voice.voice_id,
     )
+
+
+def synthesize_batch(
+    *,
+    requests: Sequence[
+        Mapping[str, object]
+    ],
+) -> list[VoiceResult]:
+    """
+    Synthesize between one and four voice requests with one model.generate call.
+
+    Each request must contain:
+        text
+        language
+        voice
+
+    Optional provider/model values are intentionally accepted by callers but
+    are not required by the OmniVoice engine because this module already owns
+    the configured provider and model.
+    """
+
+    request_items = list(
+        requests,
+    )
+
+    if not request_items:
+        raise ValueError(
+            "At least one batch synthesis request is required."
+        )
+
+    if (
+        len(request_items)
+        > MAX_SYNTHESIS_BATCH_SIZE
+    ):
+        raise ValueError(
+            "OmniVoice batch synthesis supports at most "
+            f"{MAX_SYNTHESIS_BATCH_SIZE} requests per call."
+        )
+
+    model_instance = get_model()
+
+    if not are_reference_prompts_ready():
+        raise RuntimeError(
+            "OmniVoice reference prompts are not ready."
+        )
+
+    prepared_items: list[
+        dict[str, object]
+    ] = []
+
+    for request_index, request in enumerate(
+        request_items,
+        start=1,
+    ):
+        if not isinstance(
+            request,
+            Mapping,
+        ):
+            raise ValueError(
+                f"Batch request {request_index} must be a mapping."
+            )
+
+        normalized_text = (
+            _require_batch_string(
+                request,
+                field="text",
+                request_index=request_index,
+            )
+        )
+
+        runtime_language = (
+            _normalize_runtime_language(
+                _require_batch_string(
+                    request,
+                    field="language",
+                    request_index=request_index,
+                )
+            )
+        )
+
+        raw_voice = request.get(
+            "voice",
+        )
+
+        if (
+            raw_voice is not None
+            and not isinstance(
+                raw_voice,
+                str,
+            )
+        ):
+            raise ValueError(
+                f"Batch request {request_index} field 'voice' "
+                "must be a string or null."
+            )
+
+        selected_voice = (
+            _normalize_voice_id(
+                raw_voice,
+            )
+        )
+
+        reference_voice = (
+            require_reference_voice(
+                selected_voice,
+            )
+        )
+
+        omnivoice_language = (
+            reference_voice
+            .omnivoice_language
+            .strip()
+            .lower()
+        )
+
+        if not omnivoice_language:
+            raise RuntimeError(
+                "Reference voice "
+                f"'{selected_voice}' has no "
+                "OmniVoice language identifier."
+            )
+
+        reference_audio = (
+            _resolve_reference_audio(
+                reference_voice,
+            )
+        )
+
+        prepared_items.append(
+            {
+                "text": normalized_text,
+                "runtime_language": runtime_language,
+                "omnivoice_language": omnivoice_language,
+                "reference_voice": reference_voice,
+                "reference_audio": reference_audio,
+            }
+        )
+
+    with _GENERATION_LOCK:
+        voice_prompts: list[Any] = []
+        prompt_ms_total = 0.0
+        all_prompts_cached = True
+
+        for prepared_item in prepared_items:
+            reference_voice = prepared_item[
+                "reference_voice"
+            ]
+
+            reference_audio = prepared_item[
+                "reference_audio"
+            ]
+
+            (
+                voice_prompt,
+                cache_hit,
+                prompt_ms,
+            ) = _get_voice_clone_prompt(
+                model=model_instance,
+                reference_voice=reference_voice,
+                reference_audio=reference_audio,
+            )
+
+            if not cache_hit:
+                all_prompts_cached = False
+
+                logger.warning(
+                    "OmniVoice prompt '%s' was unexpectedly absent "
+                    "after startup preloading and had to be rebuilt.",
+                    reference_voice.voice_id,
+                )
+
+            prompt_ms_total += (
+                prompt_ms
+            )
+
+            voice_prompts.append(
+                voice_prompt,
+            )
+
+        _sync_cuda()
+
+        generation_started = (
+            time.perf_counter()
+        )
+
+        audios = model_instance.generate(
+            text=[
+                prepared_item["text"]
+                for prepared_item in prepared_items
+            ],
+            language=[
+                prepared_item[
+                    "omnivoice_language"
+                ]
+                for prepared_item in prepared_items
+            ],
+            voice_clone_prompt=voice_prompts,
+            num_step=NUM_STEPS,
+        )
+
+        _sync_cuda()
+
+        generation_ms = (
+            time.perf_counter()
+            - generation_started
+        ) * 1000
+
+    waveforms = (
+        _normalize_batch_waveforms(
+            audios,
+            expected_count=len(
+                prepared_items,
+            ),
+        )
+    )
+
+    results: list[
+        VoiceResult
+    ] = []
+
+    audio_durations: list[
+        float
+    ] = []
+
+    for prepared_item, waveform in zip(
+        prepared_items,
+        waveforms,
+        strict=True,
+    ):
+        audio_duration_seconds = (
+            waveform.size
+            / SAMPLE_RATE
+        )
+
+        if audio_duration_seconds <= 0:
+            reference_voice = prepared_item[
+                "reference_voice"
+            ]
+
+            raise RuntimeError(
+                "OmniVoice generated a zero-length waveform "
+                f"for voice '{reference_voice.voice_id}'."
+            )
+
+        audio_durations.append(
+            audio_duration_seconds,
+        )
+
+        reference_voice = prepared_item[
+            "reference_voice"
+        ]
+
+        results.append(
+            VoiceResult(
+                samples=waveform,
+                sample_rate=SAMPLE_RATE,
+                language=prepared_item[
+                    "runtime_language"
+                ],
+                provider=PROVIDER_NAME,
+                model=MODEL_NAME,
+                voice=reference_voice.voice_id,
+            )
+        )
+
+    total_audio_seconds = sum(
+        audio_durations,
+    )
+
+    aggregate_rtf = (
+        (generation_ms / 1000)
+        / total_audio_seconds
+    )
+
+    average_generation_ms = (
+        generation_ms
+        / len(results)
+    )
+
+    logger.info(
+        "OmniVoice batch synthesis completed: "
+        "batch_size=%s, "
+        "generation_ms=%.2f, "
+        "average_generation_ms=%.2f, "
+        "prompt_ms_total=%.2f, "
+        "all_prompts_cached=%s, "
+        "total_audio_seconds=%.3f, "
+        "aggregate_rtf=%.4f, "
+        "runtime_languages=%s, "
+        "omnivoice_languages=%s, "
+        "voices=%s, "
+        "reference_audio_used=true, "
+        "reference_asr_used=false.",
+        len(results),
+        generation_ms,
+        average_generation_ms,
+        prompt_ms_total,
+        all_prompts_cached,
+        total_audio_seconds,
+        aggregate_rtf,
+        [
+            prepared_item[
+                "runtime_language"
+            ]
+            for prepared_item in prepared_items
+        ],
+        [
+            prepared_item[
+                "omnivoice_language"
+            ]
+            for prepared_item in prepared_items
+        ],
+        [
+            result.voice
+            for result in results
+        ],
+    )
+
+    return results

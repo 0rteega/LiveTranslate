@@ -34,19 +34,27 @@ interface TranslationMessage {
   };
 }
 
-interface TTSCorrelationContext {
+interface TTSAudioMessage {
+  type: 'tts_audio';
+  audio: string;
+  format?: string;
+  text?: string;
+  language?: string;
+  provider?: string;
+  model?: string;
+  voice?: string;
+  processingMs?: number;
+  timestamp?: string;
   sessionId?: string;
   sessionName?: string;
   runId?: string;
   chunkSequence?: number;
 }
 
-// BCP 47 tags for browser TTS fallback
-const LANG_MAP: Record<string, string> = {
-  en: 'en-US', es: 'es-ES', fr: 'fr-FR',
-  de: 'de-DE', it: 'it-IT', nl: 'nl-NL',
-  'pt-BR': 'pt-BR', 'pt-PT': 'pt-PT',
-};
+interface QueuedAudio {
+  audio: string;
+  format: string;
+}
 
 export function JoinSession({ sessionId }: { sessionId: string }) {
   const [selectedLang, setSelectedLang] = useState<LanguageCode | null>(null);
@@ -68,13 +76,11 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const synthRef = useRef<SpeechSynthesis | null>(null);
   const audioEnabledRef = useRef(true);
-  const speechPrimedRef = useRef(false);
   const wakeLockRef = useRef<any>(null);
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
   const selectedLangRef = useRef<LanguageCode | null>(null);
-  const audioQueueRef = useRef<string[]>([]);
+  const audioQueueRef = useRef<QueuedAudio[]>([]);
   const isPlayingRef = useRef(false);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -123,34 +129,12 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     fetchSessionInfo();
   }, [sessionId]);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      synthRef.current = window.speechSynthesis ?? null;
-      synthRef.current?.getVoices?.();
-      window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
-        synthRef.current?.getVoices?.();
-      });
-    }
-  }, []);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages]);
 
-  // --- iOS Speech Priming ---
-  const primeSpeechSynthesis = useCallback(() => {
-    if (speechPrimedRef.current || !synthRef.current) return;
-    try {
-      synthRef.current.cancel();
-      const primer = new SpeechSynthesisUtterance('');
-      primer.volume = 0;
-      synthRef.current.speak(primer);
-      speechPrimedRef.current = true;
-    } catch (e) {
-      console.error('Speech priming failed:', e);
-    }
-  }, []);
 
   // --- Background Audio Keepalive ---
   const acquireWakeLock = useCallback(async () => {
@@ -208,7 +192,9 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   // --- Audio Queue Player ---
   const playNextInQueue = useCallback(() => {
     if (isPlayingRef.current || audioQueueRef.current.length === 0) {
-      if (audioQueueRef.current.length === 0) setIsSpeaking(false);
+      if (audioQueueRef.current.length === 0) {
+        setIsSpeaking(false);
+      }
       return;
     }
 
@@ -220,212 +206,178 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
     isPlayingRef.current = true;
     setIsSpeaking(true);
-    const audioBase64 = audioQueueRef.current.shift()!;
+
+    const nextAudio = audioQueueRef.current.shift()!;
+    const normalizedFormat = nextAudio.format.trim().toLowerCase();
+    const mimeType =
+      normalizedFormat === 'mp3'
+        ? 'audio/mpeg'
+        : normalizedFormat === 'ogg'
+          ? 'audio/ogg'
+          : normalizedFormat === 'webm'
+            ? 'audio/webm'
+            : 'audio/wav';
 
     try {
-      const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
+      const audio = new Audio(
+        `data:${mimeType};base64,${nextAudio.audio}`,
+      );
+
       currentAudioRef.current = audio;
+
       audio.onended = () => {
         isPlayingRef.current = false;
         currentAudioRef.current = null;
         playNextInQueue();
       };
+
       audio.onerror = () => {
-        console.error('Audio playback error');
+        console.error('[Listener Audio] Playback error.');
         isPlayingRef.current = false;
         currentAudioRef.current = null;
         playNextInQueue();
       };
-      audio.play().catch((e) => {
-        console.error('Audio play failed:', e);
+
+      audio.play().catch((error) => {
+        console.error('[Listener Audio] Play failed:', error);
         isPlayingRef.current = false;
         currentAudioRef.current = null;
         playNextInQueue();
       });
-    } catch (e) {
-      console.error('Audio creation error:', e);
+    } catch (error) {
+      console.error('[Listener Audio] Audio creation failed:', error);
       isPlayingRef.current = false;
+      currentAudioRef.current = null;
       playNextInQueue();
     }
   }, []);
 
-  // --- Browser TTS Fallback ---
-  const speakWithBrowserTTS = useCallback((text: string, langCode: string) => {
-    if (!synthRef.current || !audioEnabledRef.current) return;
-    try {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = LANG_MAP[langCode] ?? 'en-US';
-      utterance.rate = 1.0;
-      utterance.pitch = 1.0;
-      const voices = synthRef.current.getVoices();
-      const targetLang = utterance.lang.toLowerCase();
-      const match = voices.find(v => v.lang.toLowerCase() === targetLang)
-        || voices.find(v => v.lang.toLowerCase().startsWith(targetLang.split('-')[0]));
-      if (match) utterance.voice = match;
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => setIsSpeaking(false);
-      synthRef.current.speak(utterance);
-    } catch (e: any) {
-      console.error('Browser TTS error:', e);
-    }
-  }, []);
+  // --- Auto-reconnect logic ---
+  const connectToSessionRef = useRef<
+    (
+      lang: LanguageCode,
+      isReconnect?: boolean,
+      voiceEnabled?: boolean,
+    ) => void
+  >(() => {});
 
-  // --- Fetch Neural TTS + Queue ---
-  const speakText = useCallback(async (
-    text: string,
-    langCode: string,
-    context?: TTSCorrelationContext,
-  ) => {
-    if (!audioEnabledRef.current) return;
+  const scheduleReconnect = useCallback(
+    (lang: LanguageCode, attempt: number) => {
+      if (attempt >= maxReconnectAttempts) {
+        setConnectionError(
+          'Unable to reconnect after multiple attempts. Please tap "Reconnect" to try again.',
+        );
+        setIsReconnecting(false);
+        return;
+      }
 
-    const requestSessionId = context?.sessionId ?? sessionId;
-    const requestSessionName = context?.sessionName ?? sessionInfo?.name;
+      const delay = Math.min(1000 * Math.pow(2, attempt), 16000);
+      setIsReconnecting(true);
+      setReconnectCount(attempt + 1);
 
-    try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          language: langCode,
-          sessionId: requestSessionId,
-          sessionName: requestSessionName,
-          runId: context?.runId,
-          chunkSequence: context?.chunkSequence,
-        }),
+      reconnectTimerRef.current = setTimeout(() => {
+        connectToSessionRef.current(
+          lang,
+          true,
+          audioEnabledRef.current,
+        );
+      }, delay);
+    },
+    [],
+  );
+
+  const connectToSession = useCallback(
+    (
+      lang: LanguageCode,
+      isReconnect = false,
+      voiceEnabled = audioEnabledRef.current,
+    ) => {
+      if (!isReconnect) {
+        setIsConnecting(true);
+      }
+
+      setConnectionError(null);
+      eventSourceRef.current?.close();
+
+      const query = new URLSearchParams({
+        lang,
+        voice: voiceEnabled ? 'true' : 'false',
       });
 
-      const data = await res.json();
+      const es = new EventSource(
+        `/api/sessions/${sessionId}/listen?${query.toString()}`,
+      );
 
-      if (data?.method === 'neural_tts' && data?.audio) {
-        audioQueueRef.current.push(data.audio);
-        playNextInQueue();
-      } else if (data?.method === 'skip') {
-        return;
-      } else {
-        speakWithBrowserTTS(text, langCode);
-      }
-    } catch (e) {
-      console.error('TTS fetch error, falling back to browser:', e);
-      speakWithBrowserTTS(text, langCode);
-    }
-  }, [playNextInQueue, speakWithBrowserTTS, sessionId, sessionInfo?.name]);
+      eventSourceRef.current = es;
 
-  // --- Auto-reconnect logic ---
-  const scheduleReconnect = useCallback((lang: LanguageCode, attempt: number) => {
-    if (attempt >= maxReconnectAttempts) {
-      setConnectionError('Unable to reconnect after multiple attempts. Please tap "Reconnect" to try again.');
-      setIsReconnecting(false);
-      return;
-    }
-    // Exponential backoff: 1s, 2s, 4s, 8s, 16s
-    const delay = Math.min(1000 * Math.pow(2, attempt), 16000);
-    setIsReconnecting(true);
-    setReconnectCount(attempt + 1);
-    reconnectTimerRef.current = setTimeout(() => {
-      connectToSession(lang, true);
-    }, delay);
-  }, []);
+      es.onmessage = (event: MessageEvent) => {
+        try {
+          const data = JSON.parse(event?.data ?? '{}');
 
-  const connectToSession = useCallback((lang: LanguageCode, isReconnect = false) => {
-    if (!isReconnect) {
-      setIsConnecting(true);
-    }
-    setConnectionError(null);
-
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-    }
-
-    const es = new EventSource(`/api/sessions/${sessionId}/listen?lang=${lang}`);
-    eventSourceRef.current = es;
-
-    es.onmessage = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event?.data ?? '{}');
-
-        if (data?.type === 'connected') {
-          setConnected(true);
-          setIsConnecting(false);
-          setIsReconnecting(false);
-          setReconnectCount(0);
-          setConnectionError(null);
-        } else if (data?.type === 'session_ended') {
-          setSessionEnded(true);
-          setConnected(false);
-          es.close();
-        } else if (data?.type === 'translation') {
-          const translation = data as TranslationMessage;
-
-          setMessages((prev) => [...(prev ?? []), translation]);
-
-          if (audioEnabledRef.current && translation.text) {
-            const metadata = translation.metadata;
-
-            const correlationContext: TTSCorrelationContext = {
-              sessionId:
-                translation.sessionId ??
-                translation.session_id ??
-                metadata?.sessionId ??
-                metadata?.session_id ??
-                sessionId,
-
-              sessionName:
-                translation.sessionName ??
-                translation.session_name ??
-                metadata?.sessionName ??
-                metadata?.session_name ??
-                sessionInfo?.name,
-
-              runId:
-                translation.runId ??
-                translation.run_id ??
-                metadata?.runId ??
-                metadata?.run_id,
-
-              chunkSequence:
-                typeof translation.chunkSequence === 'number'
-                  ? translation.chunkSequence
-                  : typeof translation.chunk_sequence === 'number'
-                    ? translation.chunk_sequence
-                    : typeof translation.sequence === 'number'
-                      ? translation.sequence
-                      : typeof metadata?.chunkSequence === 'number'
-                        ? metadata.chunkSequence
-                        : typeof metadata?.chunk_sequence === 'number'
-                          ? metadata.chunk_sequence
-                          : typeof metadata?.sequence === 'number'
-                            ? metadata.sequence
-                            : undefined,
-            };
-
-            speakText(
-              translation.text,
-              selectedLangRef.current || lang,
-              correlationContext,
-            );
+          if (data?.type === 'connected') {
+            setConnected(true);
+            setIsConnecting(false);
+            setIsReconnecting(false);
+            setReconnectCount(0);
+            setConnectionError(null);
+            return;
           }
-        }
-      } catch (e: any) {
-        console.error('Parse error:', e);
-      }
-    };
 
-    es.onerror = () => {
-      setIsConnecting(false);
-      if (es.readyState === EventSource.CLOSED) {
-        setConnected(false);
-        // Auto-reconnect with backoff
-        scheduleReconnect(lang, reconnectCount);
-      }
-    };
-  }, [sessionId, sessionInfo?.name, speakText, scheduleReconnect, reconnectCount]);
+          if (data?.type === 'session_ended') {
+            setSessionEnded(true);
+            setConnected(false);
+            es.close();
+            return;
+          }
+
+          if (data?.type === 'translation') {
+            const translation = data as TranslationMessage;
+            setMessages((previous) => [
+              ...(previous ?? []),
+              translation,
+            ]);
+            return;
+          }
+
+          if (data?.type === 'tts_audio') {
+            const audioMessage = data as TTSAudioMessage;
+
+            if (!audioEnabledRef.current || !audioMessage.audio) {
+              return;
+            }
+
+            audioQueueRef.current.push({
+              audio: audioMessage.audio,
+              format: audioMessage.format ?? 'wav',
+            });
+
+            playNextInQueue();
+          }
+        } catch (error) {
+          console.error('[Listener SSE] Message parse error:', error);
+        }
+      };
+
+      es.onerror = () => {
+        setIsConnecting(false);
+
+        if (es.readyState === EventSource.CLOSED) {
+          setConnected(false);
+          scheduleReconnect(lang, reconnectCount);
+        }
+      };
+    },
+    [playNextInQueue, reconnectCount, scheduleReconnect, sessionId],
+  );
+
+  useEffect(() => {
+    connectToSessionRef.current = connectToSession;
+  }, [connectToSession]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       eventSourceRef.current?.close?.();
-      synthRef.current?.cancel?.();
       currentAudioRef.current?.pause?.();
       audioQueueRef.current = [];
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
@@ -434,16 +386,17 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   }, [releaseKeepAlive]);
 
   const handleLanguageSelect = (code: LanguageCode) => {
-    primeSpeechSynthesis();
     startSilentAudio();
     acquireWakeLock();
     setSelectedLang(code);
-    connectToSession(code);
+    selectedLangRef.current = code;
+    setAudioEnabled(true);
+    audioEnabledRef.current = true;
+    connectToSession(code, false, true);
   };
 
   const handleDisconnect = () => {
     eventSourceRef.current?.close?.();
-    synthRef.current?.cancel?.();
     currentAudioRef.current?.pause?.();
     audioQueueRef.current = [];
     isPlayingRef.current = false;
@@ -451,36 +404,53 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     releaseKeepAlive();
     setConnected(false);
     setSelectedLang(null);
+    selectedLangRef.current = null;
     setMessages([]);
     setSessionEnded(false);
     setConnectionError(null);
     setIsSpeaking(false);
     setIsReconnecting(false);
     setReconnectCount(0);
-    speechPrimedRef.current = false;
   };
 
   const handleManualReconnect = () => {
     if (selectedLangRef.current) {
       setReconnectCount(0);
       setConnectionError(null);
-      connectToSession(selectedLangRef.current, true);
+      connectToSession(
+        selectedLangRef.current,
+        true,
+        audioEnabledRef.current,
+      );
     }
   };
 
   const handleToggleAudio = () => {
+    const language = selectedLangRef.current;
+
     if (audioEnabled) {
-      synthRef.current?.cancel?.();
       currentAudioRef.current?.pause?.();
+      currentAudioRef.current = null;
       audioQueueRef.current = [];
       isPlayingRef.current = false;
       setIsSpeaking(false);
       setAudioEnabled(false);
-    } else {
-      primeSpeechSynthesis();
-      startSilentAudio();
-      acquireWakeLock();
-      setAudioEnabled(true);
+      audioEnabledRef.current = false;
+
+      if (language) {
+        connectToSession(language, true, false);
+      }
+
+      return;
+    }
+
+    startSilentAudio();
+    acquireWakeLock();
+    setAudioEnabled(true);
+    audioEnabledRef.current = true;
+
+    if (language) {
+      connectToSession(language, true, true);
     }
   };
 

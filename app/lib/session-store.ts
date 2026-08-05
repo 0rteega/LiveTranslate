@@ -1,206 +1,661 @@
 // In-memory store for active SSE connections and translation broadcasts.
 // This is per-process and is suitable for the current single-server runtime.
 
-type Listener = {
+export type Listener = {
   id: string;
   language: string;
-  controller: ReadableStreamDefaultController;
+
+  /**
+   * Whether this listener currently requires
+   * generated neural TTS audio.
+   *
+   * Text-only listeners remain connected and
+   * receive translations, but do not contribute
+   * to the OmniVoice synthesis batch.
+   */
+  voiceEnabled: boolean;
+
+  controller:
+    ReadableStreamDefaultController;
+
   closed: boolean;
 };
 
+
+function normalizeLanguage(
+  language: string,
+): string {
+  return language
+    .trim()
+    .replace(
+      "_",
+      "-",
+    );
+}
+
+
 class SessionStore {
-  private listeners: Map<string, Listener[]> = new Map();
+  private listeners:
+    Map<string, Listener[]> =
+      new Map();
 
-  addListener(sessionId: string, listener: Listener): void {
-    const existing = this.listeners.get(sessionId) ?? [];
 
-    existing.push(listener);
+  addListener(
+    sessionId: string,
+    listener: Listener,
+  ): void {
+    const normalizedSessionId =
+      sessionId.trim();
 
-    this.listeners.set(sessionId, existing);
+    if (!normalizedSessionId) {
+      throw new Error(
+        "Session ID must not be empty.",
+      );
+    }
+
+    const normalizedLanguage =
+      normalizeLanguage(
+        listener.language,
+      );
+
+    if (!normalizedLanguage) {
+      throw new Error(
+        "Listener language must not be empty.",
+      );
+    }
+
+    const existing =
+      this.listeners.get(
+        normalizedSessionId,
+      ) ?? [];
+
+    /*
+     * Avoid retaining two entries with the same
+     * listener ID if a connection is recreated.
+     */
+    const withoutDuplicate =
+      existing.filter(
+        (existingListener) =>
+          existingListener.id !==
+          listener.id,
+      );
+
+    withoutDuplicate.push({
+      ...listener,
+      language:
+        normalizedLanguage,
+      voiceEnabled:
+        listener.voiceEnabled === true,
+    });
+
+    this.listeners.set(
+      normalizedSessionId,
+      withoutDuplicate,
+    );
   }
+
 
   removeListener(
     sessionId: string,
-    listenerId: string
+    listenerId: string,
   ): void {
-    const existing = this.listeners.get(sessionId) ?? [];
+    const normalizedSessionId =
+      sessionId.trim();
 
-    const updated = existing.filter(
-      (listener: Listener) => listener.id !== listenerId
-    );
-
-    if (updated.length === 0) {
-      this.listeners.delete(sessionId);
+    if (!normalizedSessionId) {
       return;
     }
 
-    this.listeners.set(sessionId, updated);
-  }
+    const existing =
+      this.listeners.get(
+        normalizedSessionId,
+      ) ?? [];
 
-  getListeners(sessionId: string): Listener[] {
-    return this.listeners.get(sessionId) ?? [];
-  }
+    const updated =
+      existing.filter(
+        (listener) =>
+          listener.id !== listenerId,
+      );
 
-  getActiveListeners(sessionId: string): Listener[] {
-    return this.getListeners(sessionId).filter(
-      (listener: Listener) => !listener.closed
+    if (
+      updated.length === 0
+    ) {
+      this.listeners.delete(
+        normalizedSessionId,
+      );
+
+      return;
+    }
+
+    this.listeners.set(
+      normalizedSessionId,
+      updated,
     );
   }
 
-  getListenerCount(sessionId: string): number {
-    return this.getActiveListeners(sessionId).length;
+
+  updateListenerVoiceEnabled(
+    sessionId: string,
+    listenerId: string,
+    voiceEnabled: boolean,
+  ): boolean {
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      );
+
+    if (!listeners) {
+      return false;
+    }
+
+    const listener =
+      listeners.find(
+        (item) =>
+          item.id === listenerId,
+      );
+
+    if (!listener) {
+      return false;
+    }
+
+    listener.voiceEnabled =
+      voiceEnabled;
+
+    return true;
   }
 
-  getActiveListenerLanguages(sessionId: string): string[] {
-    const languages = this.getActiveListeners(sessionId)
-      .map((listener: Listener) => listener.language.trim())
-      .filter((language: string) => language.length > 0);
 
-    return Array.from(new Set(languages));
+  getListeners(
+    sessionId: string,
+  ): Listener[] {
+    return (
+      this.listeners.get(
+        sessionId,
+      ) ?? []
+    );
   }
+
+
+  getActiveListeners(
+    sessionId: string,
+  ): Listener[] {
+    return this
+      .getListeners(
+        sessionId,
+      )
+      .filter(
+        (listener) =>
+          !listener.closed,
+      );
+  }
+
+
+  getActiveVoiceListeners(
+    sessionId: string,
+  ): Listener[] {
+    return this
+      .getActiveListeners(
+        sessionId,
+      )
+      .filter(
+        (listener) =>
+          listener.voiceEnabled,
+      );
+  }
+
+
+  getListenerCount(
+    sessionId: string,
+  ): number {
+    return this
+      .getActiveListeners(
+        sessionId,
+      )
+      .length;
+  }
+
+
+  getVoiceListenerCount(
+    sessionId: string,
+  ): number {
+    return this
+      .getActiveVoiceListeners(
+        sessionId,
+      )
+      .length;
+  }
+
+
+  /**
+   * Return every language with at least one
+   * active listener.
+   *
+   * These languages determine which translations
+   * are required.
+   */
+  getActiveListenerLanguages(
+    sessionId: string,
+  ): string[] {
+    const languages =
+      this
+        .getActiveListeners(
+          sessionId,
+        )
+        .map(
+          (listener) =>
+            normalizeLanguage(
+              listener.language,
+            ),
+        )
+        .filter(
+          (language) =>
+            language.length > 0,
+        );
+
+    return Array.from(
+      new Set(
+        languages,
+      ),
+    );
+  }
+
+
+  /**
+   * Return every language with at least one
+   * active voice-enabled listener.
+   *
+   * These languages determine which items belong
+   * in the OmniVoice synthesis batch.
+   */
+  getActiveVoiceLanguages(
+    sessionId: string,
+  ): string[] {
+    const languages =
+      this
+        .getActiveVoiceListeners(
+          sessionId,
+        )
+        .map(
+          (listener) =>
+            normalizeLanguage(
+              listener.language,
+            ),
+        )
+        .filter(
+          (language) =>
+            language.length > 0,
+        );
+
+    return Array.from(
+      new Set(
+        languages,
+      ),
+    );
+  }
+
 
   getListenerCountByLanguage(
-    sessionId: string
+    sessionId: string,
   ): Record<string, number> {
-    return this.getActiveListeners(sessionId).reduce(
-      (
-        counts: Record<string, number>,
-        listener: Listener
-      ) => {
-        const language = listener.language.trim();
+    return this
+      .getActiveListeners(
+        sessionId,
+      )
+      .reduce(
+        (
+          counts,
+          listener,
+        ) => {
+          const language =
+            normalizeLanguage(
+              listener.language,
+            );
 
-        if (!language) {
+          if (!language) {
+            return counts;
+          }
+
+          counts[language] =
+            (
+              counts[
+                language
+              ] ?? 0
+            ) + 1;
+
           return counts;
-        }
-
-        counts[language] = (counts[language] ?? 0) + 1;
-
-        return counts;
-      },
-      {}
-    );
+        },
+        {} as Record<
+          string,
+          number
+        >,
+      );
   }
+
+
+  getVoiceListenerCountByLanguage(
+    sessionId: string,
+  ): Record<string, number> {
+    return this
+      .getActiveVoiceListeners(
+        sessionId,
+      )
+      .reduce(
+        (
+          counts,
+          listener,
+        ) => {
+          const language =
+            normalizeLanguage(
+              listener.language,
+            );
+
+          if (!language) {
+            return counts;
+          }
+
+          counts[language] =
+            (
+              counts[
+                language
+              ] ?? 0
+            ) + 1;
+
+          return counts;
+        },
+        {} as Record<
+          string,
+          number
+        >,
+      );
+  }
+
 
   broadcast(
     sessionId: string,
     language: string,
-    data: unknown
+    data: unknown,
   ): void {
-    const listeners = this.listeners.get(sessionId) ?? [];
-    const encoder = new TextEncoder();
-    const payload = `data: ${JSON.stringify(data)}\n\n`;
+    const normalizedLanguage =
+      normalizeLanguage(
+        language,
+      );
 
-    listeners.forEach((listener: Listener) => {
-      if (
-        listener.language === language &&
-        !listener.closed
-      ) {
-        try {
-          listener.controller.enqueue(
-            encoder.encode(payload)
-          );
-        } catch {
-          listener.closed = true;
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      ) ?? [];
+
+    const encoder =
+      new TextEncoder();
+
+    const payload =
+      `data: ${JSON.stringify(
+        data,
+      )}\n\n`;
+
+    listeners.forEach(
+      (listener) => {
+        if (
+          normalizeLanguage(
+            listener.language,
+          ) ===
+            normalizedLanguage &&
+          !listener.closed
+        ) {
+          try {
+            listener.controller.enqueue(
+              encoder.encode(
+                payload,
+              ),
+            );
+          } catch {
+            listener.closed =
+              true;
+          }
         }
-      }
-    });
+      },
+    );
 
-    this.removeClosedListeners(sessionId);
+    this.removeClosedListeners(
+      sessionId,
+    );
   }
+
+
+  /**
+   * Broadcast generated audio only to listeners
+   * for the requested language that currently
+   * have voice enabled.
+   */
+  broadcastVoice(
+    sessionId: string,
+    language: string,
+    data: unknown,
+  ): void {
+    const normalizedLanguage =
+      normalizeLanguage(
+        language,
+      );
+
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      ) ?? [];
+
+    const encoder =
+      new TextEncoder();
+
+    const payload =
+      `data: ${JSON.stringify(
+        data,
+      )}\n\n`;
+
+    listeners.forEach(
+      (listener) => {
+        if (
+          normalizeLanguage(
+            listener.language,
+          ) ===
+            normalizedLanguage &&
+          listener.voiceEnabled &&
+          !listener.closed
+        ) {
+          try {
+            listener.controller.enqueue(
+              encoder.encode(
+                payload,
+              ),
+            );
+          } catch {
+            listener.closed =
+              true;
+          }
+        }
+      },
+    );
+
+    this.removeClosedListeners(
+      sessionId,
+    );
+  }
+
 
   broadcastAll(
     sessionId: string,
-    dataByLanguage: Record<string, unknown>
+    dataByLanguage:
+      Record<string, unknown>,
   ): void {
-    Object.entries(dataByLanguage).forEach(
-      ([language, data]: [string, unknown]) => {
+    Object.entries(
+      dataByLanguage,
+    ).forEach(
+      ([
+        language,
+        data,
+      ]) => {
         this.broadcast(
           sessionId,
           language,
-          data
+          data,
         );
-      }
+      },
     );
   }
+
+
+  broadcastVoiceAll(
+    sessionId: string,
+    dataByLanguage:
+      Record<string, unknown>,
+  ): void {
+    Object.entries(
+      dataByLanguage,
+    ).forEach(
+      ([
+        language,
+        data,
+      ]) => {
+        this.broadcastVoice(
+          sessionId,
+          language,
+          data,
+        );
+      },
+    );
+  }
+
 
   broadcastToAll(
     sessionId: string,
-    data: unknown
+    data: unknown,
   ): void {
-    const listeners = this.listeners.get(sessionId) ?? [];
-    const encoder = new TextEncoder();
-    const payload = `data: ${JSON.stringify(data)}\n\n`;
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      ) ?? [];
 
-    listeners.forEach((listener: Listener) => {
-      if (!listener.closed) {
-        try {
-          listener.controller.enqueue(
-            encoder.encode(payload)
-          );
-        } catch {
-          listener.closed = true;
+    const encoder =
+      new TextEncoder();
+
+    const payload =
+      `data: ${JSON.stringify(
+        data,
+      )}\n\n`;
+
+    listeners.forEach(
+      (listener) => {
+        if (!listener.closed) {
+          try {
+            listener.controller.enqueue(
+              encoder.encode(
+                payload,
+              ),
+            );
+          } catch {
+            listener.closed =
+              true;
+          }
         }
-      }
-    });
+      },
+    );
 
-    this.removeClosedListeners(sessionId);
+    this.removeClosedListeners(
+      sessionId,
+    );
   }
 
-  endSession(sessionId: string): void {
+
+  endSession(
+    sessionId: string,
+  ): void {
     this.broadcastToAll(
       sessionId,
       {
-        type: "session_ended",
-      }
+        type:
+          "session_ended",
+      },
     );
 
-    const listeners = this.listeners.get(sessionId) ?? [];
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      ) ?? [];
 
-    listeners.forEach((listener: Listener) => {
-      if (!listener.closed) {
-        try {
-          listener.controller.close();
-        } catch {
-          // The stream may already have been closed.
+    listeners.forEach(
+      (listener) => {
+        if (!listener.closed) {
+          try {
+            listener.controller.close();
+          } catch {
+            // The stream may already
+            // have been closed.
+          }
+
+          listener.closed =
+            true;
         }
+      },
+    );
 
-        listener.closed = true;
-      }
-    });
-
-    this.listeners.delete(sessionId);
+    this.listeners.delete(
+      sessionId,
+    );
   }
 
+
   private removeClosedListeners(
-    sessionId: string
+    sessionId: string,
   ): void {
-    const listeners = this.listeners.get(sessionId) ?? [];
+    const listeners =
+      this.listeners.get(
+        sessionId,
+      ) ?? [];
 
-    const activeListeners = listeners.filter(
-      (listener: Listener) => !listener.closed
-    );
+    const activeListeners =
+      listeners.filter(
+        (listener) =>
+          !listener.closed,
+      );
 
-    if (activeListeners.length === 0) {
-      this.listeners.delete(sessionId);
+    if (
+      activeListeners.length === 0
+    ) {
+      this.listeners.delete(
+        sessionId,
+      );
+
       return;
     }
 
-    if (activeListeners.length !== listeners.length) {
+    if (
+      activeListeners.length !==
+      listeners.length
+    ) {
       this.listeners.set(
         sessionId,
-        activeListeners
+        activeListeners,
       );
     }
   }
 }
 
-const globalForStore = globalThis as unknown as {
-  sessionStore: SessionStore | undefined;
-};
+
+const globalForStore =
+  globalThis as unknown as {
+    sessionStore:
+      | SessionStore
+      | undefined;
+  };
+
 
 export const sessionStore =
-  globalForStore.sessionStore ?? new SessionStore();
+  globalForStore.sessionStore ??
+  new SessionStore();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForStore.sessionStore = sessionStore;
+
+if (
+  process.env.NODE_ENV !==
+  "production"
+) {
+  globalForStore.sessionStore =
+    sessionStore;
 }
