@@ -15,7 +15,13 @@ import {
 
 import {
   getLanguage,
+  getTranslationCode,
 } from "@/app/runtime/language-registry";
+
+import {
+  synthesizeBatch,
+  type RuntimeTTSResult,
+} from "@/app/runtime/tts-runtime";
 
 import {
   cleanFillers,
@@ -24,10 +30,6 @@ import {
 
 import {
   getTTSProviderUrl,
-  speak,
-  speakBatch,
-  supportsTTSBatch,
-  type TTSBatchSpeakItem,
 } from "@/lib/tts-service";
 
 import {
@@ -47,52 +49,61 @@ type SupportedLanguageCode =
 
 type TargetLanguage = {
   code: SupportedLanguageCode;
+
   name: SupportedLanguage["name"];
 };
 
 type TranslateRequestBody = {
   text?: unknown;
+
   sourceLanguage?: unknown;
+
   sessionName?: unknown;
+
   runId?: unknown;
+
   chunkSequence?: unknown;
 };
 
 type TranslationResult = {
   code: string;
+
   text: string;
 };
 
 type TTSJob = {
   text: string;
+
   language: string;
-  provider: string;
-  model: string;
+
   voice: string;
 };
 
 type TTSBroadcastResult = {
   language: string;
+
   provider: string;
+
   model: string;
+
   voice: string;
+
   audioBytes: number;
+
   processingMs: number;
 };
 
 
-const MAX_TTS_BATCH_SIZE = 4;
-
-
 /* -------------------------------------------------------------------------- */
-/* Request normalization                                                       */
+/* Request normalization                                                      */
 /* -------------------------------------------------------------------------- */
 
 function normalizeOptionalString(
   value: unknown,
 ): string | undefined {
   if (
-    typeof value !== "string"
+    typeof value !==
+    "string"
   ) {
     return undefined;
   }
@@ -110,8 +121,11 @@ function normalizeChunkSequence(
   value: unknown,
 ): number | undefined {
   if (
-    typeof value === "number" &&
-    Number.isInteger(value) &&
+    typeof value ===
+      "number" &&
+    Number.isInteger(
+      value,
+    ) &&
     value >= 1
   ) {
     return value;
@@ -126,13 +140,14 @@ function isSupportedLanguageCode(
 ): value is SupportedLanguageCode {
   return SUPPORTED_LANGUAGES.some(
     (language) =>
-      language.code === value,
+      language.code ===
+      value,
   );
 }
 
 
 /* -------------------------------------------------------------------------- */
-/* Translation targets                                                         */
+/* Translation targets                                                        */
 /* -------------------------------------------------------------------------- */
 
 function getTargetLanguages(
@@ -200,7 +215,7 @@ function getTargetLanguages(
 
 
 /* -------------------------------------------------------------------------- */
-/* Audio helpers                                                               */
+/* Audio helpers                                                              */
 /* -------------------------------------------------------------------------- */
 
 function resolveAudioUrl(
@@ -220,7 +235,8 @@ function resolveAudioFormat(
 ): string {
   const normalizedContentType =
     contentType
-      ?.toLowerCase() ?? "";
+      ?.toLowerCase() ??
+    "";
 
   if (
     normalizedContentType.includes(
@@ -284,8 +300,10 @@ function resolveAudioFormat(
       return "webm";
     }
   } catch {
-    // Current local providers
-    // generate WAV by default.
+    /*
+     * Current local TTS providers
+     * generate WAV audio by default.
+     */
   }
 
   return "wav";
@@ -297,7 +315,9 @@ async function retrieveAudio(
   provider: string,
 ): Promise<{
   audioBase64: string;
+
   format: string;
+
   audioBytes: number;
 }> {
   const providerUrl =
@@ -338,7 +358,8 @@ async function retrieveAudio(
     await response.arrayBuffer();
 
   if (
-    audioBuffer.byteLength === 0
+    audioBuffer.byteLength ===
+    0
   ) {
     throw new Error(
       "Generated TTS audio was empty.",
@@ -370,7 +391,7 @@ async function retrieveAudio(
 
 
 /* -------------------------------------------------------------------------- */
-/* TTS job construction                                                       */
+/* TTS job construction                                                      */
 /* -------------------------------------------------------------------------- */
 
 function buildTTSJobs(
@@ -440,6 +461,7 @@ function buildTTSJobs(
         {
           sessionId,
           languageCode,
+
           provider:
             runtimeLanguage.provider,
         },
@@ -455,12 +477,6 @@ function buildTTSJobs(
       language:
         runtimeLanguage.code,
 
-      provider:
-        runtimeLanguage.provider,
-
-      model:
-        runtimeLanguage.model,
-
       voice:
         runtimeLanguage.voice,
     });
@@ -471,31 +487,8 @@ function buildTTSJobs(
 
 
 /* -------------------------------------------------------------------------- */
-/* TTS execution                                                              */
+/* TTS broadcasting                                                          */
 /* -------------------------------------------------------------------------- */
-
-function chunkItems<T>(
-  items: T[],
-  size: number,
-): T[][] {
-  const chunks: T[][] = [];
-
-  for (
-    let index = 0;
-    index < items.length;
-    index += size
-  ) {
-    chunks.push(
-      items.slice(
-        index,
-        index + size,
-      ),
-    );
-  }
-
-  return chunks;
-}
-
 
 async function broadcastGeneratedAudio(
   {
@@ -505,36 +498,39 @@ async function broadcastGeneratedAudio(
     chunkSequence,
     timestamp,
     text,
-    language,
-    provider,
-    model,
-    voice,
-    audioUrl,
-    processingMs,
+    fallbackVoice,
+    result,
   }: {
     sessionId: string;
+
     sessionName?: string;
+
     runId?: string;
+
     chunkSequence?: number;
+
     timestamp: string;
+
     text: string;
-    language: string;
-    provider: string;
-    model: string;
-    voice: string;
-    audioUrl: string;
-    processingMs: number;
+
+    fallbackVoice: string;
+
+    result: RuntimeTTSResult;
   },
 ): Promise<TTSBroadcastResult> {
+  const voice =
+    result.voice ??
+    fallbackVoice;
+
   const audio =
     await retrieveAudio(
-      audioUrl,
-      provider,
+      result.audio_url,
+      result.provider,
     );
 
   sessionStore.broadcastVoice(
     sessionId,
-    language,
+    result.language,
     {
       type:
         "tts_audio",
@@ -547,15 +543,19 @@ async function broadcastGeneratedAudio(
 
       text,
 
-      language,
+      language:
+        result.language,
 
-      provider,
+      provider:
+        result.provider,
 
-      model,
+      model:
+        result.model,
 
       voice,
 
-      processingMs,
+      processingMs:
+        result.processingMs,
 
       timestamp,
 
@@ -570,213 +570,23 @@ async function broadcastGeneratedAudio(
   );
 
   return {
-    language,
-    provider,
-    model,
-    voice,
-    audioBytes:
-      audio.audioBytes,
-    processingMs,
-  };
-}
-
-
-async function executeBatchProviderJobs(
-  {
-    jobs,
-    sessionId,
-    sessionName,
-    runId,
-    chunkSequence,
-    timestamp,
-  }: {
-    jobs: TTSJob[];
-    sessionId: string;
-    sessionName?: string;
-    runId?: string;
-    chunkSequence?: number;
-    timestamp: string;
-  },
-): Promise<TTSBroadcastResult[]> {
-  if (
-    jobs.length === 0
-  ) {
-    return [];
-  }
-
-  const provider =
-    jobs[0].provider;
-
-  const model =
-    jobs[0].model;
-
-  const requestItems:
-    TTSBatchSpeakItem[] =
-      jobs.map(
-        (job) => ({
-          text:
-            job.text,
-
-          language:
-            job.language,
-
-          voice:
-            job.voice,
-
-          provider:
-            job.provider,
-
-          model:
-            job.model,
-        }),
-      );
-
-  const response =
-    await speakBatch({
-      provider,
-      model,
-      requests:
-        requestItems,
-
-      session_id:
-        sessionId,
-
-      session_name:
-        sessionName,
-
-      run_id:
-        runId,
-
-      chunk_sequence:
-        chunkSequence,
-    });
-
-  return Promise.all(
-    response.data.results.map(
-      async (
-        result,
-        index,
-      ) => {
-        const job =
-          jobs[index];
-
-        if (!job) {
-          throw new Error(
-            "Unable to correlate OmniVoice batch result.",
-          );
-        }
-
-        return broadcastGeneratedAudio({
-          sessionId,
-          sessionName,
-          runId,
-          chunkSequence,
-          timestamp,
-
-          text:
-            job.text,
-
-          language:
-            result.language,
-
-          provider:
-            result.provider,
-
-          model:
-            result.model,
-
-          voice:
-            result.voice,
-
-          audioUrl:
-            result.audio_url,
-
-          processingMs:
-            response.data
-              .average_processing_ms,
-        });
-      },
-    ),
-  );
-}
-
-
-async function executeScalarProviderJob(
-  {
-    job,
-    sessionId,
-    sessionName,
-    runId,
-    chunkSequence,
-    timestamp,
-  }: {
-    job: TTSJob;
-    sessionId: string;
-    sessionName?: string;
-    runId?: string;
-    chunkSequence?: number;
-    timestamp: string;
-  },
-): Promise<TTSBroadcastResult> {
-  const response =
-    await speak({
-      text:
-        job.text,
-
-      language:
-        job.language,
-
-      provider:
-        job.provider,
-
-      model:
-        job.model,
-
-      voice:
-        job.voice,
-
-      session_id:
-        sessionId,
-
-      session_name:
-        sessionName,
-
-      run_id:
-        runId,
-
-      chunk_sequence:
-        chunkSequence,
-    });
-
-  return broadcastGeneratedAudio({
-    sessionId,
-    sessionName,
-    runId,
-    chunkSequence,
-    timestamp,
-
-    text:
-      job.text,
-
     language:
-      response.data.language,
+      result.language,
 
     provider:
-      response.data.provider,
+      result.provider,
 
     model:
-      response.data.model,
+      result.model,
 
-    voice:
-      response.data.voice ??
-      job.voice,
+    voice,
 
-    audioUrl:
-      response.data.audio_url,
+    audioBytes:
+      audio.audioBytes,
 
     processingMs:
-      response.data.processing_ms,
-  });
+      result.processingMs,
+  };
 }
 
 
@@ -790,16 +600,23 @@ async function synthesizeAndBroadcastTTS(
     textByLanguage,
   }: {
     sessionId: string;
+
     sessionName?: string;
+
     runId?: string;
+
     chunkSequence?: number;
+
     timestamp: string;
+
     textByLanguage:
       Record<string, string>;
   },
 ): Promise<{
   requestedLanguages: string[];
+
   completed: TTSBroadcastResult[];
+
   totalMs: number;
 }> {
   const startedAt =
@@ -812,132 +629,100 @@ async function synthesizeAndBroadcastTTS(
     );
 
   if (
-    jobs.length === 0
+    jobs.length ===
+    0
   ) {
     return {
       requestedLanguages: [],
+
       completed: [],
+
       totalMs: 0,
     };
   }
 
-  const jobsByProvider =
-    new Map<
-      string,
-      TTSJob[]
-    >();
+  /*
+   * tts-runtime.ts now owns:
+   *
+   * - provider/model grouping
+   * - batch capability detection
+   * - speakBatch() dispatch
+   * - Promise.all(speak()) fallback
+   * - restoring the original language order
+   */
+  const results =
+    await synthesizeBatch(
+      jobs.map(
+        (job) => ({
+          text:
+            job.text,
 
-  for (
-    const job
-    of jobs
-  ) {
-    const providerJobs =
-      jobsByProvider.get(
-        job.provider,
-      ) ?? [];
+          language:
+            job.language,
 
-    providerJobs.push(
-      job,
-    );
-
-    jobsByProvider.set(
-      job.provider,
-      providerJobs,
-    );
-  }
-
-  const completed:
-    TTSBroadcastResult[] = [];
-
-  for (
-    const [
-      provider,
-      providerJobs,
-    ]
-    of jobsByProvider
-  ) {
-    if (
-      supportsTTSBatch(
-        provider,
-      )
-    ) {
-      const modelGroups =
-        new Map<
-          string,
-          TTSJob[]
-        >();
-
-      for (
-        const job
-        of providerJobs
-      ) {
-        const modelJobs =
-          modelGroups.get(
-            job.model,
-          ) ?? [];
-
-        modelJobs.push(
-          job,
-        );
-
-        modelGroups.set(
-          job.model,
-          modelJobs,
-        );
-      }
-
-      for (
-        const modelJobs
-        of modelGroups.values()
-      ) {
-        const batches =
-          chunkItems(
-            modelJobs,
-            MAX_TTS_BATCH_SIZE,
-          );
-
-        for (
-          const batch
-          of batches
-        ) {
-          completed.push(
-            ...await executeBatchProviderJobs({
-              jobs:
-                batch,
-
-              sessionId,
-
-              sessionName,
-
-              runId,
-
-              chunkSequence,
-
-              timestamp,
-            }),
-          );
-        }
-      }
-
-      continue;
-    }
-
-    for (
-      const job
-      of providerJobs
-    ) {
-      completed.push(
-        await executeScalarProviderJob({
-          job,
           sessionId,
+
           sessionName,
+
           runId,
+
           chunkSequence,
-          timestamp,
         }),
-      );
-    }
+      ),
+    );
+
+  if (
+    results.length !==
+    jobs.length
+  ) {
+    throw new Error(
+      `Runtime TTS result count mismatch: expected ${jobs.length}, received ${results.length}.`,
+    );
   }
+
+  /*
+   * Audio files are independent after synthesis,
+   * so downloading and broadcasting can run
+   * concurrently for every listener language.
+   */
+  const completed =
+    await Promise.all(
+      results.map(
+        (
+          result,
+          index,
+        ) => {
+          const job =
+            jobs[index];
+
+          if (!job) {
+            throw new Error(
+              `Unable to correlate TTS result at index ${index}.`,
+            );
+          }
+
+          return broadcastGeneratedAudio({
+            sessionId,
+
+            sessionName,
+
+            runId,
+
+            chunkSequence,
+
+            timestamp,
+
+            text:
+              job.text,
+
+            fallbackVoice:
+              job.voice,
+
+            result,
+          });
+        },
+      ),
+    );
 
   return {
     requestedLanguages:
@@ -953,8 +738,10 @@ async function synthesizeAndBroadcastTTS(
         (
           performance.now() -
           startedAt
-        ) * 100
-      ) / 100,
+        ) *
+          100,
+      ) /
+      100,
   };
 }
 
@@ -1004,7 +791,8 @@ export async function POST(
     const sourceLanguage =
       normalizeOptionalString(
         body.sourceLanguage,
-      ) ?? "en";
+      ) ??
+      "en";
 
     const sessionName =
       normalizeOptionalString(
@@ -1084,8 +872,8 @@ export async function POST(
       TranslationResult[] = [];
 
     /*
-     * Broadcast the original transcript
-     * immediately to source-language listeners.
+     * Broadcast the original transcript immediately
+     * to source-language listeners.
      */
     sessionStore.broadcast(
       sessionId,
@@ -1121,10 +909,12 @@ export async function POST(
       text,
     });
 
-    let translationMs = 0;
+    let translationMs =
+      0;
 
     if (
-      targetLanguages.length > 0
+      targetLanguages.length >
+      0
     ) {
       const translationStartedAt =
         performance.now();
@@ -1136,8 +926,11 @@ export async function POST(
           targetLanguages,
           {
             sessionId,
+
             sessionName,
+
             runId,
+
             chunkSequence,
           },
         );
@@ -1147,8 +940,10 @@ export async function POST(
           (
             performance.now() -
             translationStartedAt
-          ) * 100
-        ) / 100;
+          ) *
+            100,
+        ) /
+        100;
 
       for (
         const language
@@ -1156,12 +951,16 @@ export async function POST(
       ) {
         const translatedText =
           translations[
-            language.code
-          ] ?? text;
+            getTranslationCode(
+              language.code,
+            )
+          ] ??
+          text;
 
         textByLanguage[
           language.code
-        ] = translatedText;
+        ] =
+          translatedText;
 
         sessionStore.broadcast(
           sessionId,
@@ -1202,14 +1001,15 @@ export async function POST(
     }
 
     /*
-     * Translation text has already been sent.
-     * TTS now runs server-side and broadcasts
-     * generated audio only to voice-enabled
-     * listeners for each language.
+     * Translation text has already been broadcast.
+     * TTS generation now flows through tts-runtime.ts,
+     * which selects batch or scalar execution.
      */
     let ttsResult: {
       requestedLanguages: string[];
+
       completed: TTSBroadcastResult[];
+
       totalMs: number;
     };
 
@@ -1217,10 +1017,15 @@ export async function POST(
       ttsResult =
         await synthesizeAndBroadcastTTS({
           sessionId,
+
           sessionName,
+
           runId,
+
           chunkSequence,
+
           timestamp,
+
           textByLanguage,
         });
     } catch (error: unknown) {
@@ -1230,21 +1035,26 @@ export async function POST(
           : "TTS generation failed.";
 
       console.error(
-        "[Runtime TTS] Batch synthesis failed.",
+        "[Runtime TTS] Synthesis failed.",
         {
           sessionId,
+
           sessionName,
+
           runId,
+
           chunkSequence,
+
           activeVoiceLanguages,
+
           error:
             message,
         },
       );
 
       /*
-       * Translation remains successful even
-       * when optional voice generation fails.
+       * Translation remains successful when
+       * optional voice generation fails.
        */
       ttsResult = {
         requestedLanguages:
@@ -1261,15 +1071,20 @@ export async function POST(
         (
           performance.now() -
           requestStartedAt
-        ) * 100
-      ) / 100;
+        ) *
+          100,
+      ) /
+      100;
 
     console.info(
       "[Runtime] Translation and TTS completed.",
       {
         sessionId,
+
         sessionName,
+
         runId,
+
         chunkSequence,
 
         sourceLanguage,
@@ -1370,8 +1185,10 @@ export async function POST(
         (
           performance.now() -
           requestStartedAt
-        ) * 100
-      ) / 100;
+        ) *
+          100,
+      ) /
+      100;
 
     const message =
       error instanceof Error

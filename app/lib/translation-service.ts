@@ -1,3 +1,7 @@
+import {
+  getTranslationCode,
+} from "@/app/runtime/language-registry";
+
 type TargetLanguage = {
   code: string;
   name: string;
@@ -220,8 +224,15 @@ export async function translateBatch(
     text,
     source_language: sourceLanguage,
     target_languages:
-      targetLanguages.map(
-        (language) => language.code
+      Array.from(
+        new Set(
+          targetLanguages.map(
+            (language) =>
+              getTranslationCode(
+                language.code,
+              ),
+          ),
+        ),
       ),
     ...normalizeContext(context),
   });

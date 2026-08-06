@@ -52,7 +52,7 @@ export interface TranslationRuntimeResult {
 }
 
 export async function translateText(
-  request: TranslationRuntimeRequest
+  request: TranslationRuntimeRequest,
 ): Promise<TranslationRuntimeResult> {
   const response =
     await translate({
@@ -80,9 +80,9 @@ export async function translateText(
 
   return {
     translations:
-      response.data.translations,
+      response.translations,
 
     processingMs:
-      response.data.processing_ms,
+      response.processing_ms,
   };
 }

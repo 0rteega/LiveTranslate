@@ -6,6 +6,13 @@ import Link from 'next/link';
 import { SUPPORTED_LANGUAGES, LANGUAGE_MAP } from '@/lib/constants';
 import type { LanguageCode } from '@/lib/constants';
 
+function getTranslationLanguage(code: string) {
+  return (
+    LANGUAGE_MAP[code]?.translationCode ??
+    code
+  );
+}
+
 interface TranslationMessage {
   type: string;
   text: string;
@@ -573,6 +580,10 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   }
 
   const currentLang = LANGUAGE_MAP[selectedLang];
+  const speakerTranslationLanguage =
+  getTranslationLanguage(
+    sessionInfo?.sourceLanguage ?? ""
+  );
 
   // Session ended (after connected)
   if (sessionEnded) {
@@ -684,7 +695,9 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
                 className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 animate-in fade-in slide-in-from-bottom-2 duration-300"
               >
                 <p className="text-base sm:text-lg leading-relaxed">{msg?.text ?? ''}</p>
-                {msg?.originalText && selectedLang !== 'en' && (
+                {msg?.originalText &&
+                  speakerTranslationLanguage !==
+                    getTranslationLanguage(msg.language ?? "") && (
                   <p className="text-xs sm:text-sm text-white/30 mt-2 border-t border-white/5 pt-2">
                     Original: {msg.originalText}
                   </p>

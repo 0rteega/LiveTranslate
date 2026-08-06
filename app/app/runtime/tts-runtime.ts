@@ -1,5 +1,7 @@
 import {
   speak,
+  speakBatch,
+  supportsTTSBatch,
 } from "@/lib/tts-service";
 
 import {
@@ -46,6 +48,43 @@ export interface RuntimeTTSResult {
 }
 
 
+interface ConfiguredRuntimeTTSRequest {
+  index: number;
+
+  request: RuntimeTTSRequest;
+
+  config: RuntimeTTSConfiguration;
+}
+
+
+interface RuntimeTTSResponseData {
+  audio_url: string;
+
+  language: string;
+
+  provider: string;
+
+  model: string;
+
+  voice?: string | null;
+
+  processing_ms: number;
+}
+
+
+interface RuntimeTTSBatchResponseData {
+  audio_url: string;
+
+  language: string;
+
+  provider: string;
+
+  model: string;
+
+  voice?: string | null;
+}
+
+
 export function getTTSConfiguration(
   language: string,
 ): RuntimeTTSConfiguration {
@@ -77,6 +116,155 @@ export function getTTSConfiguration(
 }
 
 
+function createSpeakRequest(
+  request: RuntimeTTSRequest,
+  config: RuntimeTTSConfiguration,
+) {
+  return {
+    text:
+      request.text,
+
+    language:
+      request.language,
+
+    provider:
+      config.provider,
+
+    model:
+      config.model,
+
+    ...(config.voice
+      ? {
+          voice:
+            config.voice,
+        }
+      : {}),
+
+    session_id:
+      request.sessionId,
+
+    session_name:
+      request.sessionName,
+
+    run_id:
+      request.runId,
+
+    chunk_sequence:
+      request.chunkSequence,
+  };
+}
+
+
+function createBatchSpeakRequest(
+  request: RuntimeTTSRequest,
+  config: RuntimeTTSConfiguration,
+) {
+  if (!config.voice) {
+    throw new Error(
+      `Batch TTS provider "${config.provider}" requires a configured voice for language "${request.language}".`,
+    );
+  }
+
+  return {
+    text:
+      request.text,
+
+    language:
+      request.language,
+
+    provider:
+      config.provider,
+
+    model:
+      config.model,
+
+    voice:
+      config.voice,
+
+    session_id:
+      request.sessionId,
+
+    session_name:
+      request.sessionName,
+
+    run_id:
+      request.runId,
+
+    chunk_sequence:
+      request.chunkSequence,
+  };
+}
+
+
+function createRuntimeTTSResult(
+  response: RuntimeTTSResponseData,
+  config: RuntimeTTSConfiguration,
+): RuntimeTTSResult {
+  return {
+    audio_url:
+      response.audio_url,
+
+    language:
+      response.language,
+
+    provider:
+      response.provider,
+
+    model:
+      response.model,
+
+    voice:
+      response.voice ??
+      config.voice,
+
+    processingMs:
+      response.processing_ms,
+  };
+}
+
+
+function createRuntimeTTSBatchResult(
+  response: RuntimeTTSBatchResponseData,
+  config: RuntimeTTSConfiguration,
+  processingMs: number,
+): RuntimeTTSResult {
+  return {
+    audio_url:
+      response.audio_url,
+
+    language:
+      response.language,
+
+    provider:
+      response.provider,
+
+    model:
+      response.model,
+
+    voice:
+      response.voice ??
+      config.voice,
+
+    processingMs,
+  };
+}
+
+
+function getBatchProcessingMs(
+  responseData: object,
+): number {
+  if (
+    "processing_ms" in responseData &&
+    typeof responseData.processing_ms ===
+      "number"
+  ) {
+    return responseData.processing_ms;
+  }
+
+  return 0;
+}
+
+
 export async function synthesize(
   request: RuntimeTTSRequest,
 ): Promise<RuntimeTTSResult> {
@@ -86,57 +274,205 @@ export async function synthesize(
     );
 
   const response =
-    await speak({
-      text:
-        request.text,
+    await speak(
+      createSpeakRequest(
+        request,
+        config,
+      ),
+    );
 
-      language:
-        request.language,
+  return createRuntimeTTSResult(
+    response.data,
+    config,
+  );
+}
 
-      provider:
-        config.provider,
 
-      model:
-        config.model,
+async function synthesizeProviderGroup(
+  group: ConfiguredRuntimeTTSRequest[],
+): Promise<
+  Array<{
+    index: number;
 
-      ...(config.voice
-        ? {
-            voice:
-              config.voice,
-          }
-        : {}),
+    result: RuntimeTTSResult;
+  }>
+> {
+  if (group.length === 0) {
+    return [];
+  }
 
-      session_id:
-        request.sessionId,
+  const provider =
+    group[0].config.provider;
 
-      session_name:
-        request.sessionName,
+  const model =
+    group[0].config.model;
 
-      run_id:
-        request.runId,
+  if (
+    supportsTTSBatch(
+      provider,
+    )
+  ) {
+    const response =
+      await speakBatch({
+        provider,
 
-      chunk_sequence:
-        request.chunkSequence,
-    });
+        model,
 
-  return {
-    audio_url:
-      response.data.audio_url,
+        requests:
+          group.map(
+            ({
+              request,
+              config,
+            }) =>
+              createBatchSpeakRequest(
+                request,
+                config,
+              ),
+          ),
+      });
 
-    language:
-      response.data.language,
+    if (
+      response.data.results.length !==
+      group.length
+    ) {
+      throw new Error(
+        `TTS batch result count mismatch for provider "${provider}" and model "${model}": expected ${group.length}, received ${response.data.results.length}.`,
+      );
+    }
 
-    provider:
-      response.data.provider,
+    const batchProcessingMs =
+      getBatchProcessingMs(
+        response.data,
+      );
 
-    model:
-      response.data.model,
+    return response.data.results.map(
+      (
+        result,
+        resultIndex,
+      ) => ({
+        index:
+          group[resultIndex].index,
 
-    voice:
-      response.data.voice ??
-      config.voice,
+        result:
+          createRuntimeTTSBatchResult(
+            result,
+            group[resultIndex].config,
+            batchProcessingMs,
+          ),
+      }),
+    );
+  }
 
-    processingMs:
-      response.data.processing_ms,
-  };
+  return Promise.all(
+    group.map(
+      async ({
+        index,
+        request,
+        config,
+      }) => {
+        const response =
+          await speak(
+            createSpeakRequest(
+              request,
+              config,
+            ),
+          );
+
+        return {
+          index,
+
+          result:
+            createRuntimeTTSResult(
+              response.data,
+              config,
+            ),
+        };
+      },
+    ),
+  );
+}
+
+
+export async function synthesizeBatch(
+  requests: RuntimeTTSRequest[],
+): Promise<RuntimeTTSResult[]> {
+  if (requests.length === 0) {
+    return [];
+  }
+
+  const groups =
+    new Map<
+      string,
+      ConfiguredRuntimeTTSRequest[]
+    >();
+
+  requests.forEach(
+    (
+      request,
+      index,
+    ) => {
+      const config =
+        getTTSConfiguration(
+          request.language,
+        );
+
+      const groupKey =
+        `${config.provider}:${config.model}`;
+
+      const configuredRequest: ConfiguredRuntimeTTSRequest =
+        {
+          index,
+
+          request,
+
+          config,
+        };
+
+      const existingGroup =
+        groups.get(
+          groupKey,
+        );
+
+      if (existingGroup) {
+        existingGroup.push(
+          configuredRequest,
+        );
+
+        return;
+      }
+
+      groups.set(
+        groupKey,
+        [
+          configuredRequest,
+        ],
+      );
+    },
+  );
+
+  const providerResults =
+    await Promise.all(
+      Array.from(
+        groups.values(),
+      ).map(
+        synthesizeProviderGroup,
+      ),
+    );
+
+  return providerResults
+    .flat()
+    .sort(
+      (
+        left,
+        right,
+      ) =>
+        left.index -
+        right.index,
+    )
+    .map(
+      ({
+        result,
+      }) =>
+        result,
+    );
 }

@@ -759,19 +759,25 @@ async function warmTranslation(
     latestTranslations =
       translations ?? {};
 
+    const workersUsed =
+      root?.workers_used;
+
     runs.push({
       run,
+
       processingMs,
+
       serviceProcessingMs:
         typeof root?.processing_ms ===
         "number"
           ? root.processing_ms
           : null,
+
       workersUsed:
         Array.isArray(
-          root?.workers_used,
+          workersUsed,
         )
-          ? root.workers_used.filter(
+          ? workersUsed.filter(
               (
                 worker,
               ): worker is number =>
@@ -779,6 +785,7 @@ async function warmTranslation(
                 "number",
             )
           : [],
+
       translations:
         latestTranslations,
     });

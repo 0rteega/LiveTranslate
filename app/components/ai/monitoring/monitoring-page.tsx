@@ -3,7 +3,9 @@
 import SpeechEngineCard from "../testing/speech-test-card";
 import PerformanceCard from "./performance-card";
 
-import { usePolling } from "@/hooks/usePolling";
+import {
+  usePolling,
+} from "@/hooks/usePolling";
 
 import {
   getSpeechHealth,
@@ -17,22 +19,51 @@ import {
   getTranslationMetrics,
 } from "@/lib/translation-service";
 
+
 export default function MonitoringPage() {
   /* ----------------------------------------
    * Speech
    * -------------------------------------- */
 
-  const speechHealth = usePolling(getSpeechHealth, 10000);
-  const speechConfig = usePolling(getSpeechConfig, 60000);
-  const speechMetrics = usePolling(getSpeechMetrics, 2000);
+  const speechHealth =
+    usePolling(
+      getSpeechHealth,
+      10000,
+    );
+
+  const speechConfig =
+    usePolling(
+      getSpeechConfig,
+      60000,
+    );
+
+  const speechMetrics =
+    usePolling(
+      getSpeechMetrics,
+      2000,
+    );
 
   /* ----------------------------------------
    * Translation
    * -------------------------------------- */
 
-  const translationHealth = usePolling(getTranslationHealth, 10000);
-  const translationConfig = usePolling(getTranslationConfig, 60000);
-  const translationMetrics = usePolling(getTranslationMetrics, 2000);
+  const translationHealth =
+    usePolling(
+      getTranslationHealth,
+      10000,
+    );
+
+  const translationConfig =
+    usePolling(
+      getTranslationConfig,
+      60000,
+    );
+
+  const translationMetrics =
+    usePolling(
+      getTranslationMetrics,
+      2000,
+    );
 
   const loading =
     speechHealth.loading ||
@@ -50,6 +81,11 @@ export default function MonitoringPage() {
     );
   }
 
+  const translationEndpoint =
+    translationConfig.data
+      ? `http://${translationConfig.data.host}:${translationConfig.data.port}`
+      : "-";
+
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-8">
       {/* Header */}
@@ -66,7 +102,7 @@ export default function MonitoringPage() {
         </div>
 
         <div className="flex items-center gap-2 rounded-full border px-4 py-2">
-          <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse" />
+          <div className="h-3 w-3 animate-pulse rounded-full bg-green-500" />
 
           <span className="text-sm font-medium">
             LIVE • Refreshing every 2s
@@ -85,19 +121,43 @@ export default function MonitoringPage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           <SpeechEngineCard
-            status={speechHealth.data?.data.status ?? "offline"}
-            device={speechHealth.data?.data.device ?? "-"}
-            modelLoaded={speechHealth.data?.data.model_loaded ?? false}
-            model={speechConfig.data?.data.model ?? "-"}
-            computeType={speechConfig.data?.data.compute_type ?? "-"}
-            beamSize={speechConfig.data?.data.beam_size ?? 0}
-            temperature={speechConfig.data?.data.temperature ?? 0}
-            vadEnabled={speechConfig.data?.data.vad_enabled ?? false}
+            status={
+              speechHealth.data?.data.status ??
+              "offline"
+            }
+            device={
+              speechHealth.data?.data.device ??
+              "-"
+            }
+            modelLoaded={
+              speechHealth.data?.data.model_loaded ??
+              false
+            }
+            model={
+              speechConfig.data?.data.model ??
+              "-"
+            }
+            computeType={
+              speechConfig.data?.data.compute_type ??
+              "-"
+            }
+            beamSize={
+              speechConfig.data?.data.beam_size ??
+              0
+            }
+            temperature={
+              speechConfig.data?.data.temperature ??
+              0
+            }
+            vadEnabled={
+              speechConfig.data?.data.vad_enabled ??
+              false
+            }
           />
 
           {/* Translation */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm min-h-[320px]">
+          <div className="min-h-[320px] rounded-xl border bg-white p-6 shadow-sm">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-2xl font-semibold">
                 🌍 Translation Engine
@@ -105,12 +165,14 @@ export default function MonitoringPage() {
 
               <span
                 className={`rounded-full px-3 py-1 text-sm font-medium ${
-                  translationHealth.data?.data.status === "healthy"
+                  translationHealth.data?.status ===
+                  "healthy"
                     ? "bg-green-100 text-green-700"
                     : "bg-red-100 text-red-700"
                 }`}
               >
-                {translationHealth.data?.data.status === "healthy"
+                {translationHealth.data?.status ===
+                "healthy"
                   ? "🟢 Healthy"
                   : "🔴 Offline"}
               </span>
@@ -123,7 +185,8 @@ export default function MonitoringPage() {
                 </p>
 
                 <p className="mt-1 text-lg font-medium">
-                  {translationConfig.data?.data.provider}
+                  {translationConfig.data?.provider ??
+                    "-"}
                 </p>
               </div>
 
@@ -133,7 +196,8 @@ export default function MonitoringPage() {
                 </p>
 
                 <p className="mt-1 text-lg font-medium">
-                  {translationConfig.data?.data.model}
+                  {translationConfig.data?.model ??
+                    "-"}
                 </p>
               </div>
 
@@ -143,7 +207,7 @@ export default function MonitoringPage() {
                 </p>
 
                 <p className="mt-1 break-all text-lg font-medium">
-                  {translationConfig.data?.data.endpoint}
+                  {translationEndpoint}
                 </p>
               </div>
             </div>
@@ -164,21 +228,51 @@ export default function MonitoringPage() {
           <PerformanceCard
             title="Speech Engine"
             icon="🎙"
-            requests={speechMetrics.data?.data.requests ?? 0}
-            last={speechMetrics.data?.data.last_processing_ms ?? 0}
-            average={speechMetrics.data?.data.average_processing_ms ?? 0}
-            fastest={speechMetrics.data?.data.fastest_ms ?? null}
-            slowest={speechMetrics.data?.data.slowest_ms ?? 0}
+            requests={
+              speechMetrics.data?.data.requests ??
+              0
+            }
+            last={
+              speechMetrics.data?.data.last_processing_ms ??
+              0
+            }
+            average={
+              speechMetrics.data?.data.average_processing_ms ??
+              0
+            }
+            fastest={
+              speechMetrics.data?.data.fastest_ms ??
+              null
+            }
+            slowest={
+              speechMetrics.data?.data.slowest_ms ??
+              0
+            }
           />
 
           <PerformanceCard
             title="Translation Engine"
             icon="🌍"
-            requests={translationMetrics.data?.data.requests ?? 0}
-            last={translationMetrics.data?.data.last_processing_ms ?? 0}
-            average={translationMetrics.data?.data.average_processing_ms ?? 0}
-            fastest={translationMetrics.data?.data.fastest_ms ?? null}
-            slowest={translationMetrics.data?.data.slowest_ms ?? 0}
+            requests={
+              translationMetrics.data?.requests ??
+              0
+            }
+            last={
+              translationMetrics.data?.last_processing_ms ??
+              0
+            }
+            average={
+              translationMetrics.data?.average_processing_ms ??
+              0
+            }
+            fastest={
+              translationMetrics.data?.fastest_ms ??
+              null
+            }
+            slowest={
+              translationMetrics.data?.slowest_ms ??
+              0
+            }
           />
         </div>
       </section>

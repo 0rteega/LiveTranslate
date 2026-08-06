@@ -7,7 +7,7 @@ import {
 } from "./translation-runtime";
 
 import {
-  synthesize,
+  synthesizeBatch,
   RuntimeTTSResult,
 } from "./tts-runtime";
 
@@ -53,7 +53,7 @@ export interface PipelineResult {
 /* -------------------------------------------------------------------------- */
 
 export async function runPipeline(
-  request: PipelineRequest
+  request: PipelineRequest,
 ): Promise<PipelineResult> {
   const benchmark =
     createBenchmark();
@@ -92,7 +92,7 @@ export async function runPipeline(
   benchmark.speechMs =
     Math.round(
       performance.now() -
-      speechStart
+      speechStart,
     );
 
   /* ---------------------------------------------------------------------- */
@@ -129,71 +129,96 @@ export async function runPipeline(
   benchmark.translationMs =
     Math.round(
       performance.now() -
-      translationStart
+      translationStart,
     );
 
   /* ---------------------------------------------------------------------- */
-  /* TTS (Parallel)                                                         */
+  /* TTS                                                                    */
   /* ---------------------------------------------------------------------- */
 
+  const translationEntries =
+    Object.entries(
+      translation.translations,
+    );
+
+  const ttsStart =
+    performance.now();
+
+  const ttsResults =
+    await synthesizeBatch(
+      translationEntries.map(
+        ([language, text]) => ({
+          text,
+
+          language,
+
+          sessionId:
+            request.sessionId,
+
+          sessionName:
+            request.sessionName,
+
+          runId:
+            request.runId,
+
+          chunkSequence:
+            request.chunkSequence,
+        }),
+      ),
+    );
+
+  const ttsWallMs =
+    Math.round(
+      performance.now() -
+      ttsStart,
+    );
+
+  if (
+    ttsResults.length !==
+    translationEntries.length
+  ) {
+    throw new Error(
+      `Runtime TTS result count mismatch: expected ${translationEntries.length}, received ${ttsResults.length}.`,
+    );
+  }
+
   const audioEntries =
-    await Promise.all(
-      Object.entries(
-        translation.translations
-      ).map(
-        async ([language, text]) => {
-          const start =
-            performance.now();
+    translationEntries.map(
+      (
+        [language],
+        index,
+      ) => {
+        const result =
+          ttsResults[index];
 
-          const result =
-            await synthesize({
-              text,
+        benchmark.tts.push({
+          language,
 
-              language,
+          provider:
+            result.provider,
 
-              sessionId:
-                request.sessionId,
+          model:
+            result.model,
 
-              sessionName:
-                request.sessionName,
+          voice:
+            result.voice,
 
-              runId:
-                request.runId,
+          processingMs:
+            result.processingMs > 0
+              ? result.processingMs
+              : ttsWallMs,
+        });
 
-              chunkSequence:
-                request.chunkSequence,
-            });
-
-          benchmark.tts.push({
-            language,
-
-            provider:
-              result.provider,
-
-            model:
-              result.model,
-
-            voice:
-              result.voice,
-
-            processingMs:
-              Math.round(
-                performance.now() -
-                start
-              ),
-          });
-
-          return [
-            language,
-            result,
-          ] as const;
-        }
-      )
+        return [
+          language,
+          result,
+        ] as const;
+      },
     );
 
   const audio =
     Object.fromEntries(
-      audioEntries
+      audioEntries,
     );
 
   /* ---------------------------------------------------------------------- */
@@ -203,7 +228,7 @@ export async function runPipeline(
   benchmark.totalMs =
     Math.round(
       performance.now() -
-      pipelineStart
+      pipelineStart,
     );
 
   /* ---------------------------------------------------------------------- */
