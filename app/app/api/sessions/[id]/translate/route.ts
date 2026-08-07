@@ -40,6 +40,13 @@ import {
   translateBatch,
 } from "@/lib/translation-service";
 
+import {
+  createBenchmark,
+  markBenchmark,
+  finishBenchmark,
+  type PipelineBenchmark,
+} from "@/app/runtime/pipeline-benchmark";
+
 
 type SupportedLanguage =
   (typeof SUPPORTED_LANGUAGES)[number];
@@ -93,6 +100,85 @@ type TTSBroadcastResult = {
   processingMs: number;
 };
 
+/* -------------------------------------------------------------------------- */
+/* Benchmark helpers                                                          */
+/* -------------------------------------------------------------------------- */
+
+function countListeners(
+  listeners: Record<string, number>,
+): number {
+  return Object.values(
+    listeners,
+  ).reduce(
+    (total, count) => total + count,
+    0,
+  );
+}
+
+function initializeBenchmark(
+  benchmark: PipelineBenchmark,
+  {
+    sessionId,
+    sessionName,
+    chunkSequence,
+    sourceLanguage,
+    listenerCounts,
+    voiceListenerCounts,
+    targetLanguages,
+  }: {
+    sessionId: string;
+    sessionName?: string;
+    chunkSequence?: number;
+    sourceLanguage: string;
+    listenerCounts: Record<string, number>;
+    voiceListenerCounts: Record<string, number>;
+    targetLanguages: TargetLanguage[];
+  },
+): void {
+
+  benchmark.runtime.sessionId =
+    sessionId;
+
+  benchmark.runtime.sessionName =
+    sessionName;
+
+  benchmark.runtime.chunkSequence =
+    chunkSequence;
+
+  benchmark.runtime.sourceLanguage =
+    sourceLanguage;
+
+  benchmark.runtime.listenersByLanguage =
+    listenerCounts;
+
+  benchmark.runtime.voiceListenersByLanguage =
+    voiceListenerCounts;
+
+  benchmark.runtime.totalListeners =
+    countListeners(
+      listenerCounts,
+    );
+
+  benchmark.runtime.voiceListeners =
+    countListeners(
+      voiceListenerCounts,
+    );
+
+  benchmark.runtime.textListeners =
+    Math.max(
+      0,
+      benchmark.runtime.totalListeners -
+        benchmark.runtime.voiceListeners,
+    );
+
+  benchmark.runtime.translatedLanguages =
+    targetLanguages.map(
+      (language) => language.code,
+    );
+
+  benchmark.runtime.translatedLanguageCount =
+    targetLanguages.length;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Request normalization                                                      */
@@ -518,15 +604,33 @@ async function broadcastGeneratedAudio(
     result: RuntimeTTSResult;
   },
 ): Promise<TTSBroadcastResult> {
-  const voice =
-    result.voice ??
-    fallbackVoice;
+const voice =
+  result.voice ??
+  fallbackVoice;
 
-  const audio =
-    await retrieveAudio(
-      result.audio_url,
-      result.provider,
-    );
+/* --------------------------------------------------------
+ * Download generated audio
+ * ------------------------------------------------------ */
+
+const downloadStartedAt =
+  performance.now();
+
+const audio =
+  await retrieveAudio(
+    result.audio_url,
+    result.provider,
+  );
+
+const downloadMs =
+  Math.round(
+    (
+      performance.now() -
+      downloadStartedAt
+    ) * 100,
+  ) / 100;
+
+  const broadcastStartedAt =
+  performance.now();
 
   sessionStore.broadcastVoice(
     sessionId,
@@ -568,6 +672,40 @@ async function broadcastGeneratedAudio(
       chunkSequence,
     },
   );
+
+  const broadcastMs =
+  Math.round(
+    (
+      performance.now() -
+      broadcastStartedAt
+    ) * 100,
+  ) / 100;
+
+  console.info(
+  "[Runtime Benchmark][Broadcast]",
+  {
+    language:
+      result.language,
+
+    provider:
+      result.provider,
+
+    model:
+      result.model,
+
+    voice,
+
+    downloadMs,
+
+    broadcastMs,
+
+    processingMs:
+      result.processingMs,
+
+    audioBytes:
+      audio.audioBytes,
+  },
+);
 
   return {
     language:
@@ -619,14 +757,28 @@ async function synthesizeAndBroadcastTTS(
 
   totalMs: number;
 }> {
-  const startedAt =
-    performance.now();
+const startedAt =
+  performance.now();
 
-  const jobs =
-    buildTTSJobs(
-      sessionId,
-      textByLanguage,
-    );
+/* --------------------------------------------------------
+ * Build TTS jobs
+ * ------------------------------------------------------ */
+
+const buildJobsStartedAt =
+  performance.now();
+
+const jobs =
+  buildTTSJobs(
+    sessionId,
+    textByLanguage,
+  );
+
+const buildJobsMs =
+  Math.round(
+    (performance.now() -
+      buildJobsStartedAt) *
+      100,
+  ) / 100;
 
   if (
     jobs.length ===
@@ -650,26 +802,36 @@ async function synthesizeAndBroadcastTTS(
    * - Promise.all(speak()) fallback
    * - restoring the original language order
    */
-  const results =
-    await synthesizeBatch(
-      jobs.map(
-        (job) => ({
-          text:
-            job.text,
+const synthesisStartedAt =
+  performance.now();
 
-          language:
-            job.language,
+const results =
+  await synthesizeBatch(
+    jobs.map(
+      (job) => ({
+        text:
+          job.text,
 
-          sessionId,
+        language:
+          job.language,
 
-          sessionName,
+        sessionId,
 
-          runId,
+        sessionName,
 
-          chunkSequence,
-        }),
-      ),
-    );
+        runId,
+
+        chunkSequence,
+      }),
+    ),
+  );
+
+const synthesisMs =
+  Math.round(
+    (performance.now() -
+      synthesisStartedAt) *
+      100,
+  ) / 100;
 
   if (
     results.length !==
@@ -685,6 +847,10 @@ async function synthesizeAndBroadcastTTS(
    * so downloading and broadcasting can run
    * concurrently for every listener language.
    */
+
+  const broadcastStartedAt =
+    performance.now();
+
   const completed =
     await Promise.all(
       results.map(
@@ -724,6 +890,47 @@ async function synthesizeAndBroadcastTTS(
       ),
     );
 
+    const broadcastMs =
+  Math.round(
+    (performance.now() -
+      broadcastStartedAt) *
+      100,
+  ) / 100;
+
+  const totalAudioBytes =
+  completed.reduce(
+    (sum, item) =>
+      sum + item.audioBytes,
+    0,
+  );
+
+  console.info(
+  "[Runtime Benchmark][TTS]",
+  {
+    sessionId,
+
+    requestedLanguages:
+      jobs.length,
+
+    buildJobsMs,
+
+    synthesisMs,
+
+    broadcastMs,
+
+    totalAudioBytes,
+
+    totalMs:
+      Math.round(
+        (
+          performance.now() -
+          startedAt
+        ) *
+          100,
+      ) / 100,
+  },
+);
+
   return {
     requestedLanguages:
       jobs.map(
@@ -762,6 +969,14 @@ export async function POST(
 ) {
   const requestStartedAt =
     performance.now();
+
+    const benchmark =
+  createBenchmark();
+
+  markBenchmark(
+    benchmark,
+    "request_received",
+  );
 
   try {
     const {
@@ -858,6 +1073,19 @@ export async function POST(
           sessionId,
         );
 
+        initializeBenchmark(
+          benchmark,
+          {
+            sessionId,
+            sessionName,
+            chunkSequence,
+            sourceLanguage,
+            listenerCounts,
+            voiceListenerCounts,
+            targetLanguages,
+          },
+        );        
+
     const timestamp =
       new Date()
         .toISOString();
@@ -916,6 +1144,10 @@ export async function POST(
       targetLanguages.length >
       0
     ) {
+      markBenchmark(
+        benchmark,
+        "translation_started",
+      );
       const translationStartedAt =
         performance.now();
 
@@ -944,6 +1176,13 @@ export async function POST(
             100,
         ) /
         100;
+          benchmark.translationMs =
+    translationMs;
+
+  markBenchmark(
+    benchmark,
+    "translation_finished",
+  );
 
       for (
         const language

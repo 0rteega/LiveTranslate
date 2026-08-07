@@ -312,24 +312,49 @@ async function synthesizeProviderGroup(
       provider,
     )
   ) {
-    const response =
-      await speakBatch({
-        provider,
+    const providerStartedAt =
+  performance.now();
 
-        model,
+console.info(
+  "[Runtime Benchmark][Provider]",
+  {
+    provider,
 
-        requests:
-          group.map(
-            ({
-              request,
-              config,
-            }) =>
-              createBatchSpeakRequest(
-                request,
-                config,
-              ),
+    model,
+
+    requests:
+      group.length,
+  },
+);
+const speakBatchStartedAt =
+  performance.now();
+
+const response =
+  await speakBatch({
+    provider,
+
+    model,
+
+    requests:
+      group.map(
+        ({
+          request,
+          config,
+        }) =>
+          createBatchSpeakRequest(
+            request,
+            config,
           ),
-      });
+      ),
+  });
+
+const speakBatchMs =
+  Math.round(
+    (
+      performance.now() -
+      speakBatchStartedAt
+    ) * 100,
+  ) / 100;
 
     if (
       response.data.results.length !==
@@ -344,6 +369,23 @@ async function synthesizeProviderGroup(
       getBatchProcessingMs(
         response.data,
       );
+
+      console.info(
+  "[Runtime Benchmark][Provider Finished]",
+  {
+    provider,
+
+    model,
+
+    requests:
+      group.length,
+
+    speakBatchMs,
+
+    providerProcessingMs:
+      batchProcessingMs,
+  },
+);
 
     return response.data.results.map(
       (
@@ -396,6 +438,18 @@ async function synthesizeProviderGroup(
 export async function synthesizeBatch(
   requests: RuntimeTTSRequest[],
 ): Promise<RuntimeTTSResult[]> {
+
+  const batchStartedAt =
+  performance.now();
+
+console.info(
+  "[Runtime Benchmark][Batch Started]",
+  {
+    requests:
+      requests.length,
+  },
+);
+
   if (requests.length === 0) {
     return [];
   }

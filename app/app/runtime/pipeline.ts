@@ -13,6 +13,8 @@ import {
 
 import {
   createBenchmark,
+  finishBenchmark,
+  markBenchmark,
   PipelineBenchmark,
 } from "./pipeline-benchmark";
 
@@ -55,15 +57,45 @@ export interface PipelineResult {
 export async function runPipeline(
   request: PipelineRequest,
 ): Promise<PipelineResult> {
+
   const benchmark =
     createBenchmark();
 
-  const pipelineStart =
-    performance.now();
+  /* ---------------------------------------------------------------------- */
+  /* Runtime Snapshot                                                       */
+  /* ---------------------------------------------------------------------- */
+
+  benchmark.runtime.sessionId =
+    request.sessionId;
+
+  benchmark.runtime.sessionName =
+    request.sessionName;
+
+  benchmark.runtime.chunkSequence =
+    request.chunkSequence;
+
+  benchmark.runtime.sourceLanguage =
+    request.sourceLanguage;
+
+  benchmark.runtime.translatedLanguages =
+    [...request.targetLanguages];
+
+  benchmark.runtime.translatedLanguageCount =
+    request.targetLanguages.length;
+
+  markBenchmark(
+    benchmark,
+    "pipeline.start",
+  );
 
   /* ---------------------------------------------------------------------- */
   /* Speech                                                                 */
   /* ---------------------------------------------------------------------- */
+
+  markBenchmark(
+    benchmark,
+    "speech.start",
+  );
 
   const speechStart =
     performance.now();
@@ -95,9 +127,19 @@ export async function runPipeline(
       speechStart,
     );
 
+  markBenchmark(
+    benchmark,
+    "speech.complete",
+  );
+
   /* ---------------------------------------------------------------------- */
   /* Translation                                                            */
   /* ---------------------------------------------------------------------- */
+
+  markBenchmark(
+    benchmark,
+    "translation.start",
+  );
 
   const translationStart =
     performance.now();
@@ -132,6 +174,11 @@ export async function runPipeline(
       translationStart,
     );
 
+  markBenchmark(
+    benchmark,
+    "translation.complete",
+  );
+
   /* ---------------------------------------------------------------------- */
   /* TTS                                                                    */
   /* ---------------------------------------------------------------------- */
@@ -140,6 +187,20 @@ export async function runPipeline(
     Object.entries(
       translation.translations,
     );
+
+  benchmark.runtime.synthesizedLanguages =
+    translationEntries.map(
+      ([language]) =>
+        language,
+    );
+
+  benchmark.runtime.synthesizedLanguageCount =
+    translationEntries.length;
+
+  markBenchmark(
+    benchmark,
+    "tts.dispatch",
+  );
 
   const ttsStart =
     performance.now();
@@ -173,6 +234,11 @@ export async function runPipeline(
       ttsStart,
     );
 
+  markBenchmark(
+    benchmark,
+    "tts.complete",
+  );
+
   if (
     ttsResults.length !==
     translationEntries.length
@@ -188,6 +254,7 @@ export async function runPipeline(
         [language],
         index,
       ) => {
+
         const result =
           ttsResults[index];
 
@@ -222,14 +289,17 @@ export async function runPipeline(
     );
 
   /* ---------------------------------------------------------------------- */
-  /* Total                                                                  */
+  /* Finish                                                                 */
   /* ---------------------------------------------------------------------- */
 
-  benchmark.totalMs =
-    Math.round(
-      performance.now() -
-      pipelineStart,
-    );
+  markBenchmark(
+    benchmark,
+    "pipeline.complete",
+  );
+
+  finishBenchmark(
+    benchmark,
+  );
 
   /* ---------------------------------------------------------------------- */
   /* Result                                                                 */
