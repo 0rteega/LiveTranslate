@@ -58,6 +58,25 @@ NUM_BEAMS = int(
     )
 )
 
+WARMUP_RUNS = int(
+    os.getenv(
+        "OPUS_WARMUP_RUNS",
+        "2",
+    )
+)
+
+WARMUP_TEXT = os.getenv(
+    "OPUS_WARMUP_TEXT",
+    "Somos salvos pela graça, mediante a fé em Jesus Cristo.",
+)
+
+WARMUP_TARGET_LANGUAGES = [
+    "es",
+    "fr",
+    "de",
+    "en",
+]
+
 TARGET_LANGUAGE_CODES: dict[str, str] = {
     "es": "spa",
     "fr": "fra",

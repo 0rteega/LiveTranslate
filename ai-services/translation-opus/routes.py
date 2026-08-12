@@ -10,6 +10,9 @@ from config import (
     MODEL_ID,
     SUPPORTED_SOURCE_LANGUAGES,
     SUPPORTED_TARGET_LANGUAGES,
+    WARMUP_RUNS,
+    WARMUP_TARGET_LANGUAGES,
+    WARMUP_TEXT,
 )
 from worker_pool import TranslationWorkerPool
 
@@ -37,9 +40,26 @@ class TranslateResponse(BaseModel):
     inference_ms: float
 
 
-@router.on_event("startup")
-def load_translation_worker() -> None:
-    worker_pool.load()
+def run_startup_warmup() -> None:
+    if WARMUP_RUNS <= 0:
+        return
+
+    print(
+        f"Running {WARMUP_RUNS} OPUS warmup batch(es)...",
+        flush=True,
+    )
+
+    for index in range(WARMUP_RUNS):
+        _, inference_ms = worker_pool.translate(
+            text=WARMUP_TEXT,
+            target_languages=WARMUP_TARGET_LANGUAGES,
+        )
+
+        print(
+            f"OPUS warmup {index + 1}/{WARMUP_RUNS}: "
+            f"{inference_ms:.1f} ms",
+            flush=True,
+        )
 
 
 @router.get("/")
@@ -85,9 +105,7 @@ def translate(
         request.source_language.strip().lower()
     )
 
-    if source_language not in (
-        SUPPORTED_SOURCE_LANGUAGES
-    ):
+    if source_language not in SUPPORTED_SOURCE_LANGUAGES:
         raise HTTPException(
             status_code=400,
             detail=(
@@ -101,9 +119,7 @@ def translate(
     for language in request.target_languages:
         normalized = language.strip().lower()
 
-        if normalized not in (
-            SUPPORTED_TARGET_LANGUAGES
-        ):
+        if normalized not in SUPPORTED_TARGET_LANGUAGES:
             raise HTTPException(
                 status_code=400,
                 detail=(
@@ -124,11 +140,9 @@ def translate(
             detail="No valid target languages provided.",
         )
 
-    translations, inference_ms = (
-        worker_pool.translate(
-            text=request.text,
-            target_languages=target_languages,
-        )
+    translations, inference_ms = worker_pool.translate(
+        text=request.text,
+        target_languages=target_languages,
     )
 
     return TranslateResponse(
