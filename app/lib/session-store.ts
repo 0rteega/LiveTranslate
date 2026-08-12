@@ -34,6 +34,67 @@ function normalizeLanguage(
 }
 
 
+/* -------------------------------------------------------------------------- */
+/* SSE transport instrumentation                                               */
+/* -------------------------------------------------------------------------- */
+
+function buildInstrumentedPayload(
+  data: unknown,
+): {
+  encoded: Uint8Array;
+  eventType?: string;
+  chunkSequence?: number;
+  serverEnqueuedAtMs: number;
+  payloadBytes: number;
+} {
+  const serverEnqueuedAtMs =
+    Date.now();
+
+  const source =
+    data &&
+    typeof data === "object" &&
+    !Array.isArray(data)
+      ? data as Record<string, unknown>
+      : {
+          value: data,
+        };
+
+  const encoder =
+    new TextEncoder();
+
+  const payload =
+    `data: ${JSON.stringify({
+      ...source,
+
+      serverEnqueuedAtMs,
+    })}\n\n`;
+
+  const encoded =
+    encoder.encode(
+      payload,
+    );
+
+  return {
+    encoded,
+
+    eventType:
+      typeof source.type === "string"
+        ? source.type
+        : undefined,
+
+    chunkSequence:
+      typeof source.chunkSequence === "number"
+        ? source.chunkSequence
+        : undefined,
+
+    serverEnqueuedAtMs,
+
+    payloadBytes:
+      encoded.byteLength,
+  };
+}
+
+
 class SessionStore {
   private listeners:
     Map<string, Listener[]> =
@@ -385,13 +446,10 @@ class SessionStore {
         sessionId,
       ) ?? [];
 
-    const encoder =
-      new TextEncoder();
-
-    const payload =
-      `data: ${JSON.stringify(
+    const transport =
+      buildInstrumentedPayload(
         data,
-      )}\n\n`;
+      );
 
     listeners.forEach(
       (listener) => {
@@ -402,11 +460,57 @@ class SessionStore {
             normalizedLanguage &&
           !listener.closed
         ) {
+          const desiredSizeBefore =
+            listener.controller
+              .desiredSize;
+
+          const enqueueStartedAt =
+            performance.now();
+
           try {
             listener.controller.enqueue(
-              encoder.encode(
-                payload,
-              ),
+              transport.encoded,
+            );
+
+            const enqueueMs =
+              Math.round(
+                (
+                  performance.now() -
+                  enqueueStartedAt
+                ) * 100,
+              ) / 100;
+
+            console.info(
+              "[SSE Transport][Enqueue]",
+              {
+                sessionId,
+
+                listenerId:
+                  listener.id,
+
+                language:
+                  normalizedLanguage,
+
+                eventType:
+                  transport.eventType,
+
+                chunkSequence:
+                  transport.chunkSequence,
+
+                payloadBytes:
+                  transport.payloadBytes,
+
+                serverEnqueuedAtMs:
+                  transport.serverEnqueuedAtMs,
+
+                desiredSizeBefore,
+
+                desiredSizeAfter:
+                  listener.controller
+                    .desiredSize,
+
+                enqueueMs,
+              },
             );
           } catch {
             listener.closed =
@@ -442,13 +546,10 @@ class SessionStore {
         sessionId,
       ) ?? [];
 
-    const encoder =
-      new TextEncoder();
-
-    const payload =
-      `data: ${JSON.stringify(
+    const transport =
+      buildInstrumentedPayload(
         data,
-      )}\n\n`;
+      );
 
     listeners.forEach(
       (listener) => {
@@ -460,11 +561,57 @@ class SessionStore {
           listener.voiceEnabled &&
           !listener.closed
         ) {
+          const desiredSizeBefore =
+            listener.controller
+              .desiredSize;
+
+          const enqueueStartedAt =
+            performance.now();
+
           try {
             listener.controller.enqueue(
-              encoder.encode(
-                payload,
-              ),
+              transport.encoded,
+            );
+
+            const enqueueMs =
+              Math.round(
+                (
+                  performance.now() -
+                  enqueueStartedAt
+                ) * 100,
+              ) / 100;
+
+            console.info(
+              "[SSE Transport][Enqueue]",
+              {
+                sessionId,
+
+                listenerId:
+                  listener.id,
+
+                language:
+                  normalizedLanguage,
+
+                eventType:
+                  transport.eventType,
+
+                chunkSequence:
+                  transport.chunkSequence,
+
+                payloadBytes:
+                  transport.payloadBytes,
+
+                serverEnqueuedAtMs:
+                  transport.serverEnqueuedAtMs,
+
+                desiredSizeBefore,
+
+                desiredSizeAfter:
+                  listener.controller
+                    .desiredSize,
+
+                enqueueMs,
+              },
             );
           } catch {
             listener.closed =
@@ -533,22 +680,65 @@ class SessionStore {
         sessionId,
       ) ?? [];
 
-    const encoder =
-      new TextEncoder();
-
-    const payload =
-      `data: ${JSON.stringify(
+    const transport =
+      buildInstrumentedPayload(
         data,
-      )}\n\n`;
+      );
 
     listeners.forEach(
       (listener) => {
         if (!listener.closed) {
+          const desiredSizeBefore =
+            listener.controller
+              .desiredSize;
+
+          const enqueueStartedAt =
+            performance.now();
+
           try {
             listener.controller.enqueue(
-              encoder.encode(
-                payload,
-              ),
+              transport.encoded,
+            );
+
+            const enqueueMs =
+              Math.round(
+                (
+                  performance.now() -
+                  enqueueStartedAt
+                ) * 100,
+              ) / 100;
+
+            console.info(
+              "[SSE Transport][Enqueue]",
+              {
+                sessionId,
+
+                listenerId:
+                  listener.id,
+
+                language:
+                  listener.language,
+
+                eventType:
+                  transport.eventType,
+
+                chunkSequence:
+                  transport.chunkSequence,
+
+                payloadBytes:
+                  transport.payloadBytes,
+
+                serverEnqueuedAtMs:
+                  transport.serverEnqueuedAtMs,
+
+                desiredSizeBefore,
+
+                desiredSizeAfter:
+                  listener.controller
+                    .desiredSize,
+
+                enqueueMs,
+              },
             );
           } catch {
             listener.closed =

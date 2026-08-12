@@ -47,6 +47,10 @@ import {
   type PipelineBenchmark,
 } from "@/app/runtime/pipeline-benchmark";
 
+import {
+  writeBenchmark,
+} from "@/app/runtime/benchmark-writer";
+
 
 type SupportedLanguage =
   (typeof SUPPORTED_LANGUAGES)[number];
@@ -1315,6 +1319,36 @@ export async function POST(
       ) /
       100;
 
+      benchmark.runtime.synthesizedLanguages =
+  ttsResult.requestedLanguages;
+
+benchmark.runtime.synthesizedLanguageCount =
+  ttsResult.requestedLanguages.length;
+
+benchmark.tts =
+  ttsResult.completed.map(
+    (item) => ({
+      language:
+        item.language,
+
+      provider:
+        item.provider,
+
+      model:
+        item.model,
+
+      voice:
+        item.voice,
+
+      processingMs:
+        item.processingMs,
+    }),
+  );
+
+finishBenchmark(
+  benchmark,
+);
+
     console.info(
       "[Runtime] Translation and TTS completed.",
       {
@@ -1362,6 +1396,10 @@ export async function POST(
         totalMs,
       },
     );
+
+    await writeBenchmark(
+  benchmark,
+);
 
     return NextResponse.json({
       success:

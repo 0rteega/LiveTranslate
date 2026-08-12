@@ -43,6 +43,10 @@ _MODEL: OmniVoice | None = None
 _MODEL_LOCK = threading.Lock()
 _GENERATION_LOCK = threading.Lock()
 
+# Fixed duration buckets keep CUDA Graph reuse bounded for LiveTranslate
+# instead of capturing one graph for every unique packed sequence shape.
+_CUDA_GRAPH_BUCKETS = [2, 4, 6, 8]
+
 # VoiceClonePrompt is intentionally typed as Any because its exact
 # import location belongs to the installed OmniVoice package version.
 _VOICE_PROMPT_CACHE: dict[str, Any] = {}
@@ -344,10 +348,17 @@ def _apply_flashinfer(
             "FlashInfer integration could not be imported."
         ) from exc
 
+    cuda_graph_buckets = (
+        _CUDA_GRAPH_BUCKETS
+        if ENABLE_CUDA_GRAPH
+        else None
+    )
+
     logger.info(
         "Applying FlashInfer to OmniVoice "
-        "(CUDA graph=%s).",
+        "(CUDA graph=%s, CUDA graph buckets=%s).",
         ENABLE_CUDA_GRAPH,
+        cuda_graph_buckets,
     )
 
     started = time.perf_counter()
@@ -355,6 +366,7 @@ def _apply_flashinfer(
     apply_flashinfer(
         model,
         enable_cuda_graph=ENABLE_CUDA_GRAPH,
+        cuda_graph_buckets=cuda_graph_buckets,
     )
 
     _sync_cuda()
@@ -368,6 +380,24 @@ def _apply_flashinfer(
         "FlashInfer applied in %.2f ms.",
         elapsed_ms,
     )
+
+
+def _get_cuda_graph_cache_size(
+    model: OmniVoice,
+) -> int | None:
+    cache = getattr(
+        model,
+        "_fi_graph_cache",
+        None,
+    )
+
+    if cache is None:
+        return None
+
+    try:
+        return len(cache)
+    except TypeError:
+        return None
 
 
 # ============================================================================
@@ -399,10 +429,11 @@ def _warm_up_model(
     ):
         started = time.perf_counter()
 
-        model.generate(
-            text=WARMUP_TEXT,
-            num_step=NUM_STEPS,
-        )
+        with torch.inference_mode():
+            model.generate(
+                text=WARMUP_TEXT,
+                num_step=NUM_STEPS,
+            )
 
         _sync_cuda()
 
@@ -1007,12 +1038,13 @@ def synthesize(
 
         started = time.perf_counter()
 
-        audio = model_instance.generate(
-            text=normalized_text,
-            language=omnivoice_language,
-            voice_clone_prompt=voice_prompt,
-            num_step=NUM_STEPS,
-        )
+        with torch.inference_mode():
+            audio = model_instance.generate(
+                text=normalized_text,
+                language=omnivoice_language,
+                voice_clone_prompt=voice_prompt,
+                num_step=NUM_STEPS,
+            )
 
         _sync_cuda()
 
@@ -1051,6 +1083,7 @@ def synthesize(
         "omnivoice_language=%s, "
         "voice=%s, "
         "reference_audio=%s, "
+        "cuda_graph_cache_size=%s, "
         "reference_audio_used=true, "
         "reference_asr_used=false.",
         generation_ms,
@@ -1063,6 +1096,9 @@ def synthesize(
         omnivoice_language,
         reference_voice.voice_id,
         reference_audio.name,
+        _get_cuda_graph_cache_size(
+            model_instance,
+        ),
     )
 
     return VoiceResult(
@@ -1258,20 +1294,21 @@ def synthesize_batch(
             time.perf_counter()
         )
 
-        audios = model_instance.generate(
-            text=[
-                prepared_item["text"]
-                for prepared_item in prepared_items
-            ],
-            language=[
-                prepared_item[
-                    "omnivoice_language"
-                ]
-                for prepared_item in prepared_items
-            ],
-            voice_clone_prompt=voice_prompts,
-            num_step=NUM_STEPS,
-        )
+        with torch.inference_mode():
+            audios = model_instance.generate(
+                text=[
+                    prepared_item["text"]
+                    for prepared_item in prepared_items
+                ],
+                language=[
+                    prepared_item[
+                        "omnivoice_language"
+                    ]
+                    for prepared_item in prepared_items
+                ],
+                voice_clone_prompt=voice_prompts,
+                num_step=NUM_STEPS,
+            )
 
         _sync_cuda()
 
@@ -1364,6 +1401,7 @@ def synthesize_batch(
         "runtime_languages=%s, "
         "omnivoice_languages=%s, "
         "voices=%s, "
+        "cuda_graph_cache_size=%s, "
         "reference_audio_used=true, "
         "reference_asr_used=false.",
         len(results),
@@ -1389,6 +1427,9 @@ def synthesize_batch(
             result.voice
             for result in results
         ],
+        _get_cuda_graph_cache_size(
+            model_instance,
+        ),
     )
 
     return results

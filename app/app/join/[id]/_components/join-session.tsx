@@ -6,6 +6,13 @@ import Link from 'next/link';
 import { SUPPORTED_LANGUAGES, LANGUAGE_MAP } from '@/lib/constants';
 import type { LanguageCode } from '@/lib/constants';
 
+
+import {
+  useListenerRuntime,
+} from "../../../api/listener/hooks/use-listener-runtime";
+
+
+
 function getTranslationLanguage(code: string) {
   return (
     LANGUAGE_MAP[code]?.translationCode ??
@@ -41,37 +48,12 @@ interface TranslationMessage {
   };
 }
 
-interface TTSAudioMessage {
-  type: 'tts_audio';
-  audio: string;
-  format?: string;
-  text?: string;
-  language?: string;
-  provider?: string;
-  model?: string;
-  voice?: string;
-  processingMs?: number;
-  timestamp?: string;
-  sessionId?: string;
-  sessionName?: string;
-  runId?: string;
-  chunkSequence?: number;
-}
-
-interface QueuedAudio {
-  audio: string;
-  format: string;
-}
 
 export function JoinSession({ sessionId }: { sessionId: string }) {
   const [selectedLang, setSelectedLang] = useState<LanguageCode | null>(null);
   const [connected, setConnected] = useState(false);
-  const [messages, setMessages] = useState<TranslationMessage[]>([]);
-  const [sessionEnded, setSessionEnded] = useState(false);
-  const [audioEnabled, setAudioEnabled] = useState(true);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const [sessionInfo, setSessionInfo] = useState<{
     name: string;
     sourceLanguage: string;
@@ -81,17 +63,31 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   const [reconnectCount, setReconnectCount] = useState(0);
   const [isReconnecting, setIsReconnecting] = useState(false);
 
-  const eventSourceRef = useRef<EventSource | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const audioEnabledRef = useRef(true);
   const wakeLockRef = useRef<any>(null);
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
   const selectedLangRef = useRef<LanguageCode | null>(null);
-  const audioQueueRef = useRef<QueuedAudio[]>([]);
-  const isPlayingRef = useRef(false);
-  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
   const maxReconnectAttempts = 5;
+  const {
+  snapshot,
+  messages,
+  sessionEnded,
+  connect,
+  disconnect,
+  enableAudio,
+  disableAudio,
+  clearMessages,
+  clearSessionEnded,
+} = useListenerRuntime();
+
+  const audioEnabled = snapshot.audioEnabled;
+  const isSpeaking = snapshot.playing;
+  const hasSessionEnded =
+    sessionEnded ||
+    sessionInfo?.status === 'ended';
 
   // Keep refs in sync
   useEffect(() => { audioEnabledRef.current = audioEnabled; }, [audioEnabled]);
@@ -124,9 +120,6 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
               status: data.session.status,
               availableLanguages,
             });
-            if (data.session.status === 'ended') {
-              setSessionEnded(true);
-            }
           }
         }
       } catch (e) {
@@ -171,6 +164,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     }
   }, []);
 
+
   const releaseKeepAlive = useCallback(() => {
     try {
       wakeLockRef.current?.release?.();
@@ -196,226 +190,59 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [connected, acquireWakeLock]);
 
-  // --- Audio Queue Player ---
-  const playNextInQueue = useCallback(() => {
-    if (isPlayingRef.current || audioQueueRef.current.length === 0) {
-      if (audioQueueRef.current.length === 0) {
-        setIsSpeaking(false);
-      }
-      return;
-    }
-
-    if (!audioEnabledRef.current) {
-      audioQueueRef.current = [];
-      setIsSpeaking(false);
-      return;
-    }
-
-    isPlayingRef.current = true;
-    setIsSpeaking(true);
-
-    const nextAudio = audioQueueRef.current.shift()!;
-    const normalizedFormat = nextAudio.format.trim().toLowerCase();
-    const mimeType =
-      normalizedFormat === 'mp3'
-        ? 'audio/mpeg'
-        : normalizedFormat === 'ogg'
-          ? 'audio/ogg'
-          : normalizedFormat === 'webm'
-            ? 'audio/webm'
-            : 'audio/wav';
-
-    try {
-      const audio = new Audio(
-        `data:${mimeType};base64,${nextAudio.audio}`,
-      );
-
-      currentAudioRef.current = audio;
-
-      audio.onended = () => {
-        isPlayingRef.current = false;
-        currentAudioRef.current = null;
-        playNextInQueue();
-      };
-
-      audio.onerror = () => {
-        console.error('[Listener Audio] Playback error.');
-        isPlayingRef.current = false;
-        currentAudioRef.current = null;
-        playNextInQueue();
-      };
-
-      audio.play().catch((error) => {
-        console.error('[Listener Audio] Play failed:', error);
-        isPlayingRef.current = false;
-        currentAudioRef.current = null;
-        playNextInQueue();
-      });
-    } catch (error) {
-      console.error('[Listener Audio] Audio creation failed:', error);
-      isPlayingRef.current = false;
-      currentAudioRef.current = null;
-      playNextInQueue();
-    }
-  }, []);
-
   // --- Auto-reconnect logic ---
-  const connectToSessionRef = useRef<
-    (
-      lang: LanguageCode,
-      isReconnect?: boolean,
-      voiceEnabled?: boolean,
-    ) => void
-  >(() => {});
 
-  const scheduleReconnect = useCallback(
-    (lang: LanguageCode, attempt: number) => {
-      if (attempt >= maxReconnectAttempts) {
-        setConnectionError(
-          'Unable to reconnect after multiple attempts. Please tap "Reconnect" to try again.',
-        );
-        setIsReconnecting(false);
-        return;
-      }
 
-      const delay = Math.min(1000 * Math.pow(2, attempt), 16000);
-      setIsReconnecting(true);
-      setReconnectCount(attempt + 1);
 
-      reconnectTimerRef.current = setTimeout(() => {
-        connectToSessionRef.current(
-          lang,
-          true,
-          audioEnabledRef.current,
-        );
-      }, delay);
-    },
-    [],
-  );
 
-  const connectToSession = useCallback(
-    (
-      lang: LanguageCode,
-      isReconnect = false,
-      voiceEnabled = audioEnabledRef.current,
-    ) => {
-      if (!isReconnect) {
-        setIsConnecting(true);
-      }
 
-      setConnectionError(null);
-      eventSourceRef.current?.close();
 
-      const query = new URLSearchParams({
-        lang,
-        voice: voiceEnabled ? 'true' : 'false',
-      });
 
-      const es = new EventSource(
-        `/api/sessions/${sessionId}/listen?${query.toString()}`,
-      );
-
-      eventSourceRef.current = es;
-
-      es.onmessage = (event: MessageEvent) => {
-        try {
-          const data = JSON.parse(event?.data ?? '{}');
-
-          if (data?.type === 'connected') {
-            setConnected(true);
-            setIsConnecting(false);
-            setIsReconnecting(false);
-            setReconnectCount(0);
-            setConnectionError(null);
-            return;
-          }
-
-          if (data?.type === 'session_ended') {
-            setSessionEnded(true);
-            setConnected(false);
-            es.close();
-            return;
-          }
-
-          if (data?.type === 'translation') {
-            const translation = data as TranslationMessage;
-            setMessages((previous) => [
-              ...(previous ?? []),
-              translation,
-            ]);
-            return;
-          }
-
-          if (data?.type === 'tts_audio') {
-            const audioMessage = data as TTSAudioMessage;
-
-            if (!audioEnabledRef.current || !audioMessage.audio) {
-              return;
-            }
-
-            audioQueueRef.current.push({
-              audio: audioMessage.audio,
-              format: audioMessage.format ?? 'wav',
-            });
-
-            playNextInQueue();
-          }
-        } catch (error) {
-          console.error('[Listener SSE] Message parse error:', error);
-        }
-      };
-
-      es.onerror = () => {
-        setIsConnecting(false);
-
-        if (es.readyState === EventSource.CLOSED) {
-          setConnected(false);
-          scheduleReconnect(lang, reconnectCount);
-        }
-      };
-    },
-    [playNextInQueue, reconnectCount, scheduleReconnect, sessionId],
-  );
-
-  useEffect(() => {
-    connectToSessionRef.current = connectToSession;
-  }, [connectToSession]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      eventSourceRef.current?.close?.();
-      currentAudioRef.current?.pause?.();
-      audioQueueRef.current = [];
+      disconnect();
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       releaseKeepAlive();
     };
   }, [releaseKeepAlive]);
 
-  const handleLanguageSelect = (code: LanguageCode) => {
+  const handleLanguageSelect = (
+    code: LanguageCode,
+  ) => {
     startSilentAudio();
+
     acquireWakeLock();
+
     setSelectedLang(code);
+
     selectedLangRef.current = code;
-    setAudioEnabled(true);
+
+    enableAudio();
+
     audioEnabledRef.current = true;
-    connectToSession(code, false, true);
+
+connect({
+    sessionId,
+
+    languageCode: code,
+
+    voiceEnabled: true,
+});
   };
 
   const handleDisconnect = () => {
-    eventSourceRef.current?.close?.();
-    currentAudioRef.current?.pause?.();
-    audioQueueRef.current = [];
-    isPlayingRef.current = false;
+    disconnect();
+    disableAudio();
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     releaseKeepAlive();
     setConnected(false);
     setSelectedLang(null);
     selectedLangRef.current = null;
-    setMessages([]);
-    setSessionEnded(false);
+    clearMessages();
+    clearSessionEnded();
     setConnectionError(null);
-    setIsSpeaking(false);
     setIsReconnecting(false);
     setReconnectCount(0);
   };
@@ -424,11 +251,15 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     if (selectedLangRef.current) {
       setReconnectCount(0);
       setConnectionError(null);
-      connectToSession(
-        selectedLangRef.current,
-        true,
-        audioEnabledRef.current,
-      );
+      connect({
+        sessionId,
+
+        languageCode:
+          selectedLangRef.current,
+
+        voiceEnabled:
+          audioEnabledRef.current,
+      });
     }
   };
 
@@ -436,16 +267,18 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     const language = selectedLangRef.current;
 
     if (audioEnabled) {
-      currentAudioRef.current?.pause?.();
-      currentAudioRef.current = null;
-      audioQueueRef.current = [];
-      isPlayingRef.current = false;
-      setIsSpeaking(false);
-      setAudioEnabled(false);
+      disableAudio();
       audioEnabledRef.current = false;
 
       if (language) {
-        connectToSession(language, true, false);
+        connect({
+          sessionId,
+
+          languageCode:
+            language,
+
+          voiceEnabled: false,
+        });
       }
 
       return;
@@ -453,16 +286,23 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
     startSilentAudio();
     acquireWakeLock();
-    setAudioEnabled(true);
+    enableAudio();
     audioEnabledRef.current = true;
 
     if (language) {
-      connectToSession(language, true, true);
+      connect({
+        sessionId,
+
+        languageCode:
+          language,
+
+        voiceEnabled: true,
+      });
     }
   };
 
   // --- Session ended (before language selection) ---
-  if (sessionEnded && !selectedLang) {
+  if (hasSessionEnded && !selectedLang) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex items-center justify-center">
         <div className="text-center px-6">
@@ -586,7 +426,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   );
 
   // Session ended (after connected)
-  if (sessionEnded) {
+  if (hasSessionEnded) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex items-center justify-center">
         <div className="text-center px-6">
