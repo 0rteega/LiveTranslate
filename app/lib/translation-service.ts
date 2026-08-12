@@ -78,7 +78,7 @@ export type TranslationMetricsResponse = {
 const TRANSLATION_SERVICE_URL =
   process.env.TRANSLATION_SERVICE_URL ??
   process.env.NEXT_PUBLIC_TRANSLATION_SERVICE_URL ??
-  "http://127.0.0.1:8006";
+  "http://127.0.0.1:8007";
 
 async function requestJson<T>(
   path: string,
@@ -184,9 +184,10 @@ export async function translate(
     return {
       translations: {},
       processing_ms: 0,
-      provider: "madlad",
-      model: "google/madlad400-3b-mt",
-      precision: "int8",
+      provider: "opus",
+      model:
+        "Helsinki-NLP/opus-mt-tc-bible-big-mul-deu_eng_fra_por_spa",
+      precision: "openvino",
       device: "CPU",
       workers_used: [],
       worker_assignments: {},
