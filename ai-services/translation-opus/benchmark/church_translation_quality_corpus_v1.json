@@ -1,0 +1,556 @@
+{
+  "name": "LiveTranslate Church Translation Quality Corpus v1",
+  "source_language": "pt",
+  "target_languages": [
+    "es",
+    "fr",
+    "de"
+  ],
+  "purpose": "Evaluate semantic accuracy, naturalness, and church/theological terminology for real-time conference translation.",
+  "notes": [
+    "This corpus is intentionally short-utterance oriented for live speech translation.",
+    "Expected terms are terminology checks, not strict full-sentence reference translations.",
+    "Some church terms vary by denomination; those cases are marked as ambiguous and should be reviewed by a native speaker familiar with the intended church tradition."
+  ],
+  "items": [
+    {
+      "id": "doctrine_01",
+      "category": "doctrine",
+      "source": "Somos salvos pela graça, mediante a fé em Jesus Cristo.",
+      "keywords": {
+        "es": [
+          "gracia",
+          "fe",
+          "Jesucristo"
+        ],
+        "fr": [
+          "grâce",
+          "foi",
+          "Jésus-Christ"
+        ],
+        "de": [
+          "Gnade",
+          "Glaube",
+          "Jesus Christus"
+        ]
+      }
+    },
+    {
+      "id": "doctrine_02",
+      "category": "doctrine",
+      "source": "O Espírito Santo nos convence do pecado e nos conduz à verdade.",
+      "keywords": {
+        "es": [
+          "Espíritu Santo",
+          "pecado",
+          "verdad"
+        ],
+        "fr": [
+          "Saint-Esprit",
+          "péché",
+          "vérité"
+        ],
+        "de": [
+          "Heilige Geist",
+          "Sünde",
+          "Wahrheit"
+        ]
+      }
+    },
+    {
+      "id": "doctrine_03",
+      "category": "doctrine",
+      "source": "Cristo morreu pelos nossos pecados e ressuscitou ao terceiro dia.",
+      "keywords": {
+        "es": [
+          "pecados",
+          "resucitó",
+          "tercer día"
+        ],
+        "fr": [
+          "péchés",
+          "ressuscité",
+          "troisième jour"
+        ],
+        "de": [
+          "Sünden",
+          "auferstanden",
+          "dritten Tag"
+        ]
+      }
+    },
+    {
+      "id": "doctrine_04",
+      "category": "doctrine",
+      "source": "O arrependimento verdadeiro produz uma mudança de coração e de vida.",
+      "keywords": {
+        "es": [
+          "arrepentimiento",
+          "corazón",
+          "vida"
+        ],
+        "fr": [
+          "repentance",
+          "cœur",
+          "vie"
+        ],
+        "de": [
+          "Buße",
+          "Herz",
+          "Leben"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "doctrine_05",
+      "category": "doctrine",
+      "source": "A justificação é recebida pela fé, não pelas obras.",
+      "keywords": {
+        "es": [
+          "justificación",
+          "fe",
+          "obras"
+        ],
+        "fr": [
+          "justification",
+          "foi",
+          "œuvres"
+        ],
+        "de": [
+          "Rechtfertigung",
+          "Glauben",
+          "Werke"
+        ]
+      }
+    },
+    {
+      "id": "church_01",
+      "category": "church-life",
+      "source": "A igreja se reunirá para o culto às dez horas da manhã.",
+      "keywords": {
+        "es": [
+          "iglesia",
+          "culto"
+        ],
+        "fr": [
+          "église",
+          "culte"
+        ],
+        "de": [
+          "Gemeinde",
+          "Gottesdienst"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "church_02",
+      "category": "church-life",
+      "source": "Depois da pregação teremos um momento de oração e ministério.",
+      "keywords": {
+        "es": [
+          "predicación",
+          "oración",
+          "ministerio"
+        ],
+        "fr": [
+          "prédication",
+          "prière",
+          "ministère"
+        ],
+        "de": [
+          "Predigt",
+          "Gebet",
+          "Dienst"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "church_03",
+      "category": "church-life",
+      "source": "Os presbíteros e diáconos servirão a congregação durante a conferência.",
+      "keywords": {
+        "es": [
+          "ancianos",
+          "diáconos",
+          "congregación"
+        ],
+        "fr": [
+          "anciens",
+          "diacres",
+          "assemblée"
+        ],
+        "de": [
+          "Ältesten",
+          "Diakone",
+          "Gemeinde"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "church_04",
+      "category": "church-life",
+      "source": "Vamos participar da Ceia do Senhor em memória de Cristo.",
+      "keywords": {
+        "es": [
+          "Cena del Señor",
+          "memoria",
+          "Cristo"
+        ],
+        "fr": [
+          "Cène",
+          "mémoire",
+          "Christ"
+        ],
+        "de": [
+          "Abendmahl",
+          "Gedächtnis",
+          "Christus"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "church_05",
+      "category": "church-life",
+      "source": "Os novos convertidos serão batizados nas águas no domingo.",
+      "keywords": {
+        "es": [
+          "nuevos convertidos",
+          "bautizados",
+          "agua"
+        ],
+        "fr": [
+          "nouveaux convertis",
+          "baptisés",
+          "eau"
+        ],
+        "de": [
+          "Neubekehrten",
+          "getauft",
+          "Wasser"
+        ]
+      }
+    },
+    {
+      "id": "worship_01",
+      "category": "worship",
+      "source": "Vamos adorar ao Senhor em espírito e em verdade.",
+      "keywords": {
+        "es": [
+          "adorar",
+          "Señor",
+          "espíritu",
+          "verdad"
+        ],
+        "fr": [
+          "adorer",
+          "Seigneur",
+          "esprit",
+          "vérité"
+        ],
+        "de": [
+          "anbeten",
+          "Herrn",
+          "Geist",
+          "Wahrheit"
+        ]
+      }
+    },
+    {
+      "id": "worship_02",
+      "category": "worship",
+      "source": "A equipe de louvor vai conduzir a igreja em duas canções.",
+      "keywords": {
+        "es": [
+          "equipo de alabanza",
+          "iglesia",
+          "canciones"
+        ],
+        "fr": [
+          "équipe de louange",
+          "église",
+          "chants"
+        ],
+        "de": [
+          "Lobpreisteam",
+          "Gemeinde",
+          "Lieder"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "pastoral_01",
+      "category": "pastoral",
+      "source": "Se você precisa de oração, procure um dos nossos pastores após o culto.",
+      "keywords": {
+        "es": [
+          "oración",
+          "pastores",
+          "culto"
+        ],
+        "fr": [
+          "prière",
+          "pasteurs",
+          "culte"
+        ],
+        "de": [
+          "Gebet",
+          "Pastoren",
+          "Gottesdienst"
+        ]
+      }
+    },
+    {
+      "id": "pastoral_02",
+      "category": "pastoral",
+      "source": "Deus pode restaurar relacionamentos quebrados e trazer cura ao coração.",
+      "keywords": {
+        "es": [
+          "restaurar",
+          "relaciones",
+          "sanidad",
+          "corazón"
+        ],
+        "fr": [
+          "restaurer",
+          "relations",
+          "guérison",
+          "cœur"
+        ],
+        "de": [
+          "wiederherstellen",
+          "Beziehungen",
+          "Heilung",
+          "Herz"
+        ]
+      }
+    },
+    {
+      "id": "mission_01",
+      "category": "mission",
+      "source": "Jesus nos chamou para fazer discípulos de todas as nações.",
+      "keywords": {
+        "es": [
+          "discípulos",
+          "naciones"
+        ],
+        "fr": [
+          "disciples",
+          "nations"
+        ],
+        "de": [
+          "Jünger",
+          "Nationen"
+        ]
+      }
+    },
+    {
+      "id": "mission_02",
+      "category": "mission",
+      "source": "A igreja enviará missionários para servir comunidades locais.",
+      "keywords": {
+        "es": [
+          "iglesia",
+          "misioneros",
+          "comunidades"
+        ],
+        "fr": [
+          "église",
+          "missionnaires",
+          "communautés"
+        ],
+        "de": [
+          "Gemeinde",
+          "Missionare",
+          "Gemeinschaften"
+        ]
+      }
+    },
+    {
+      "id": "bible_01",
+      "category": "biblical-language",
+      "source": "Abra a sua Bíblia no Evangelho de João, capítulo três, versículo dezesseis.",
+      "keywords": {
+        "es": [
+          "Biblia",
+          "Evangelio de Juan",
+          "capítulo",
+          "versículo"
+        ],
+        "fr": [
+          "Bible",
+          "Évangile selon Jean",
+          "chapitre",
+          "verset"
+        ],
+        "de": [
+          "Bibel",
+          "Johannesevangelium",
+          "Kapitel",
+          "Vers"
+        ]
+      }
+    },
+    {
+      "id": "bible_02",
+      "category": "biblical-language",
+      "source": "Paulo escreveu que somos o corpo de Cristo e cada pessoa é um membro.",
+      "keywords": {
+        "es": [
+          "Pablo",
+          "cuerpo de Cristo",
+          "miembro"
+        ],
+        "fr": [
+          "Paul",
+          "corps du Christ",
+          "membre"
+        ],
+        "de": [
+          "Paulus",
+          "Leib Christi",
+          "Glied"
+        ]
+      }
+    },
+    {
+      "id": "idiom_01",
+      "category": "church-idiom",
+      "source": "Precisamos carregar a nossa cruz e seguir Jesus todos os dias.",
+      "keywords": {
+        "es": [
+          "llevar",
+          "cruz",
+          "seguir",
+          "Jesús"
+        ],
+        "fr": [
+          "porter",
+          "croix",
+          "suivre",
+          "Jésus"
+        ],
+        "de": [
+          "Kreuz",
+          "tragen",
+          "Jesus",
+          "nachfolgen"
+        ]
+      }
+    },
+    {
+      "id": "idiom_02",
+      "category": "church-idiom",
+      "source": "Não podemos esfriar na fé; precisamos permanecer firmes no Senhor.",
+      "keywords": {
+        "es": [
+          "fe",
+          "permanecer",
+          "firmes",
+          "Señor"
+        ],
+        "fr": [
+          "foi",
+          "demeurer",
+          "fermes",
+          "Seigneur"
+        ],
+        "de": [
+          "Glauben",
+          "fest",
+          "Herrn"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "event_01",
+      "category": "conference",
+      "source": "No final da mensagem haverá um apelo para quem deseja entregar a vida a Jesus.",
+      "keywords": {
+        "es": [
+          "mensaje",
+          "llamado",
+          "entregar su vida",
+          "Jesús"
+        ],
+        "fr": [
+          "message",
+          "appel",
+          "donner sa vie",
+          "Jésus"
+        ],
+        "de": [
+          "Botschaft",
+          "Aufruf",
+          "Leben",
+          "Jesus"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "event_02",
+      "category": "conference",
+      "source": "Durante a ministração, permaneça em atitude de oração e evite conversas.",
+      "keywords": {
+        "es": [
+          "ministración",
+          "oración"
+        ],
+        "fr": [
+          "temps de ministère",
+          "prière"
+        ],
+        "de": [
+          "Dienst",
+          "Gebet"
+        ]
+      },
+      "ambiguous": true
+    },
+    {
+      "id": "theology_01",
+      "category": "theology",
+      "source": "A santificação é uma obra contínua de Deus na vida do crente.",
+      "keywords": {
+        "es": [
+          "santificación",
+          "creyente"
+        ],
+        "fr": [
+          "sanctification",
+          "croyant"
+        ],
+        "de": [
+          "Heiligung",
+          "Gläubigen"
+        ]
+      }
+    },
+    {
+      "id": "theology_02",
+      "category": "theology",
+      "source": "A soberania de Deus não elimina a nossa responsabilidade.",
+      "keywords": {
+        "es": [
+          "soberanía de Dios",
+          "responsabilidad"
+        ],
+        "fr": [
+          "souveraineté de Dieu",
+          "responsabilité"
+        ],
+        "de": [
+          "Souveränität Gottes",
+          "Verantwortung"
+        ]
+      }
+    }
+  ]
+}
