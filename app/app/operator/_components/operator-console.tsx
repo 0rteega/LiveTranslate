@@ -16,7 +16,7 @@ import {
   SPEECH_LANGUAGE_MAP,
   SUPPORTED_LANGUAGES,
 } from "@/lib/constants";
-import { DOMAIN_DICTIONARIES } from '@/lib/dictionaries';
+import { buildDictionaryHotwords, DOMAIN_DICTIONARIES } from '@/lib/dictionaries';
 import { toast } from 'sonner';
 
 interface Session {
@@ -543,6 +543,35 @@ export function OperatorConsole() {
         const runId =
           runIdRef.current ?? undefined;
 
+        const sessionCustomTerms =
+          session.customTerms
+            ?.split(",")
+            .map((term) =>
+              term.trim()
+            )
+            .filter(Boolean) ??
+          [];
+
+        const hotwords =
+          session.sourceLanguage === "auto" ||
+          !speechLanguage
+            ? undefined
+            : buildDictionaryHotwords(
+                session.domain,
+                speechLanguage,
+                sessionCustomTerms,
+              ) || undefined;
+
+              console.log("[Speech Hotwords]", {
+              sourceLanguage: session.sourceLanguage,
+              speechLanguage,
+              domain: session.domain,
+              customTerms: sessionCustomTerms,
+              hotwords,
+              hotwordsLength: hotwords?.length ?? 0,
+            });
+
+
         const transcriptionStartedAt =
           performance.now();
 
@@ -555,6 +584,7 @@ export function OperatorConsole() {
               sessionName: session.name,
               runId,
               chunkSequence: sequenceId,
+              hotwords,
             },
           )
         ).trim();

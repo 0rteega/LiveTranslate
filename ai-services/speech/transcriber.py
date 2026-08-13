@@ -123,20 +123,21 @@ def transcribe_file(
         ),
         word_timestamps=WORD_TIMESTAMPS,
 
-        # Maintains context between Whisper windows inside this
-        # particular uploaded audio file.
-        condition_on_previous_text=True,
+        # Each uploaded browser chunk should be decoded independently.
+        # Cross-chunk context is already supplied explicitly through
+        # initial_prompt by the caller.
+        condition_on_previous_text=False,
 
-        # Provides context from the previous browser chunk when the
-        # caller supplies it.
+        # Previous accepted transcript/context from the session.
         initial_prompt=normalized_prompt,
 
-        # Biases decoding toward church terminology and proper names.
+        # Domain-specific terminology and proper names.
         hotwords=normalized_hotwords,
 
-        # Reduces repeated phrases during difficult fragments.
+        # Keep a light repetition penalty, but do not hard-block
+        # legitimate repeated 3-word phrases.
         repetition_penalty=1.05,
-        no_repeat_ngram_size=3,
+        no_repeat_ngram_size=0,
     )
 
     # Faster-Whisper returns a generator. Materialize it once so we

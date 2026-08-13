@@ -3,6 +3,23 @@ export type TranscriptionContext = {
   sessionName?: string;
   runId?: string;
   chunkSequence?: number;
+
+  /**
+   * Domain-specific vocabulary hints for Faster-Whisper.
+   *
+   * Example:
+   * "Ezequiel, Epístola, João, Jerusalém, Gaza, Leviatã"
+   */
+  hotwords?: string;
+
+  /**
+   * Optional recent transcript context.
+   *
+   * We are not using this yet in the first hotword test,
+   * but keeping the field here means the transport layer
+   * is ready when we decide to enable it.
+   */
+  initialPrompt?: string;
 };
 
 export async function transcribeAudio(
@@ -10,7 +27,8 @@ export async function transcribeAudio(
   language?: string,
   context?: TranscriptionContext
 ): Promise<string> {
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "audio",
@@ -31,25 +49,31 @@ export async function transcribeAudio(
   ) {
     formData.append(
       "language",
-      language
+      language.trim()
     );
   }
 
-  if (context?.sessionId?.trim()) {
+  if (
+    context?.sessionId?.trim()
+  ) {
     formData.append(
       "session_id",
       context.sessionId.trim()
     );
   }
 
-  if (context?.sessionName?.trim()) {
+  if (
+    context?.sessionName?.trim()
+  ) {
     formData.append(
       "session_name",
       context.sessionName.trim()
     );
   }
 
-  if (context?.runId?.trim()) {
+  if (
+    context?.runId?.trim()
+  ) {
     formData.append(
       "run_id",
       context.runId.trim()
@@ -58,22 +82,58 @@ export async function transcribeAudio(
 
   if (
     typeof context?.chunkSequence === "number" &&
-    Number.isInteger(context.chunkSequence) &&
+    Number.isInteger(
+      context.chunkSequence
+    ) &&
     context.chunkSequence >= 1
   ) {
     formData.append(
       "chunk_sequence",
-      String(context.chunkSequence)
+      String(
+        context.chunkSequence
+      )
     );
   }
 
-  const response = await fetch(
-    "/api/transcribe",
-    {
-      method: "POST",
-      body: formData,
-    }
-  );
+  /*
+   * Faster-Whisper hotwords.
+   *
+   * These are supplied by the conference/runtime layer.
+   * This helper stays domain-agnostic and simply forwards
+   * whatever vocabulary the caller provides.
+   */
+  if (
+    context?.hotwords?.trim()
+  ) {
+    formData.append(
+      "hotwords",
+      context.hotwords.trim()
+    );
+  }
+
+  /*
+   * Optional previous-transcript context.
+   *
+   * Not enabled by default. It is only forwarded when the
+   * caller explicitly provides it.
+   */
+  if (
+    context?.initialPrompt?.trim()
+  ) {
+    formData.append(
+      "initial_prompt",
+      context.initialPrompt.trim()
+    );
+  }
+
+  const response =
+    await fetch(
+      "/api/transcribe",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
 
   if (!response.ok) {
     let errorMessage =
@@ -88,15 +148,18 @@ export async function transcribeAudio(
         payload !== null &&
         "detail" in payload
       ) {
-        errorMessage = String(
-          payload.detail
-        );
+        errorMessage =
+          String(
+            payload.detail
+          );
       }
     } catch {
       // Preserve default message.
     }
 
-    throw new Error(errorMessage);
+    throw new Error(
+      errorMessage
+    );
   }
 
   const result =

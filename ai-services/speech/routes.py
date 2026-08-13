@@ -172,6 +172,7 @@ async def transcribe(
     session_name: str | None = Form(None),
     run_id: str | None = Form(None),
     chunk_sequence: int | None = Form(None),
+    hotwords: str | None = Form(None),
 ):
     request_started_at = time.perf_counter()
     temp_path = None
@@ -206,6 +207,7 @@ async def transcribe(
         result = transcribe_file(
             temp_path,
             language,
+            hotwords=hotwords,
         )
 
         measured_inference_ms = round(
@@ -257,6 +259,15 @@ async def transcribe(
                 "detectedLanguage": result.get("language"),
                 "hallucinationDetected": hallucination_detected,
                 "transcriptCharacters": len(transcript),
+                "hotwordsApplied": result.get(
+                    "hotwords_applied",
+                    False,
+                ),
+                "hotwordsCharacters": (
+                    len(hotwords)
+                    if hotwords
+                    else 0
+                ),
             },
         )
 
@@ -274,6 +285,10 @@ async def transcribe(
                 "session_name": session_name,
                 "run_id": run_id,
                 "chunk_sequence": chunk_sequence,
+                "hotwords_applied": result.get(
+                    "hotwords_applied",
+                    False,
+                ),
                 "timings": {
                     "save_ms": save_duration_ms,
                     "inference_ms": measured_inference_ms,

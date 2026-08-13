@@ -125,31 +125,76 @@ export const DOMAIN_DICTIONARIES: DomainDictionary[] = [
         'Vastentijd', 'Goede Vrijdag', 'Palmzondag',
       ],
       pt: [
-        'Deus', 'Jesus', 'Cristo', 'Espírito Santo', 'Senhor', 'Salvador', 'Messias', 'Trindade',
-        'Pai Celestial', 'Filho de Deus', 'Cordeiro de Deus', 'Rei dos Reis', 'Todo-Poderoso',
-        'Bíblia', 'Escritura', 'Evangelho', 'Antigo Testamento', 'Novo Testamento', 'Salmo',
-        'Provérbios', 'Gênesis', 'Êxodo', 'Apocalipse', 'Coríntios', 'Romanos', 'Efésios',
-        'Mateus', 'Marcos', 'Lucas', 'João', 'Atos', 'Hebreus', 'Filipenses', 'Colossenses',
-        'Tessalonicenses', 'Timóteo', 'Tiago', 'Pedro', 'Deuteronômio', 'Isaías', 'Jeremias',
+        // Controlled hotword experiment: known difficult terms first.
+        // These are intentionally prioritized so the 300-character runtime budget
+        // tests the terms that have repeatedly failed in the Tânia recording.
+        'Ezequiel', 'Ezequiel 18',
+        'Primeira Epístola de João', '1 João', 'João',
+        'Jerusalém', 'Gaza', 'Etiópia', 'eunuco', 'Filipe',
+        'Leviatã', 'primícia', 'primícias',
+        'capítulo', 'versículo', 'versículos',
+        'cruz', 'frutos da cruz', 'maldição', 'bênção',
+        'arrependimento', 'salvação', 'libertação',
+
+        // High-priority Scripture vocabulary.
+        // buildDictionaryHotwords() preserves this order, so Bible books and
+        // citation vocabulary are favored inside the 1000-character hotword budget.
+        'Gênesis', 'Êxodo', 'Levítico', 'Números', 'Deuteronômio', 'Josué', 'Juízes', 'Rute',
+        '1 Samuel', '2 Samuel', '1 Reis', '2 Reis', '1 Crônicas', '2 Crônicas',
+        'Esdras', 'Neemias', 'Ester', 'Jó', 'Salmos', 'Provérbios', 'Eclesiastes', 'Cantares',
+        'Isaías', 'Jeremias', 'Lamentações', 'Ezequiel', 'Daniel', 'Oséias', 'Joel', 'Amós',
+        'Obadias', 'Jonas', 'Miquéias', 'Naum', 'Habacuque', 'Sofonias', 'Ageu', 'Zacarias',
+        'Malaquias',
+        'Mateus', 'Marcos', 'Lucas', 'João', 'Atos', 'Romanos',
+        '1 Coríntios', '2 Coríntios', 'Gálatas', 'Efésios', 'Filipenses', 'Colossenses',
+        '1 Tessalonicenses', '2 Tessalonicenses', '1 Timóteo', '2 Timóteo',
+        'Tito', 'Filemom', 'Hebreus', 'Tiago', '1 Pedro', '2 Pedro',
+        '1 João', '2 João', '3 João', 'Judas', 'Apocalipse',
+
+        // Common Bible-reference language
+        'Primeira Epístola de João', 'Segunda Epístola de João', 'Terceira Epístola de João',
+        'Primeira aos Coríntios', 'Segunda aos Coríntios',
+        'Primeira aos Tessalonicenses', 'Segunda aos Tessalonicenses',
+        'Primeira a Timóteo', 'Segunda a Timóteo',
+        'Primeira de Pedro', 'Segunda de Pedro',
+        'capítulo', 'versículo', 'versículos', 'Escritura', 'Bíblia', 'palavra de Deus',
+
+        // High-value biblical people, places, and sermon vocabulary
+        'Jerusalém', 'Gaza', 'Etiópia', 'eunuco', 'Filipe', 'Leviatã', 'primícias',
+        'Israel', 'Judá', 'Sião', 'Galileia', 'Belém', 'Nazaré', 'Jordão', 'Egito',
+        'Abraão', 'Isaque', 'Jacó', 'Moisés', 'Davi', 'Salomão', 'Paulo', 'Pedro',
+        'Maria', 'José', 'João Batista',
+
+        // Core theology
+        'Deus', 'Jesus', 'Cristo', 'Espírito Santo', 'Senhor', 'Salvador', 'Messias',
+        'Trindade', 'Pai Celestial', 'Filho de Deus', 'Cordeiro de Deus',
+        'Rei dos Reis', 'Todo-Poderoso',
+        'Evangelho', 'Antigo Testamento', 'Novo Testamento',
+        'cruz', 'frutos da cruz', 'reino de Deus', 'vida eterna',
+
+        // Worship & practice
         'adoração', 'louvor', 'oração', 'sermão', 'pregação', 'hino', 'aleluia', 'amém',
         'bênção', 'comunhão', 'Eucaristia', 'batismo', 'dízimo', 'oferta',
-        'altar', 'congregação', 'comunhão fraterna', 'testemunho', 'confissão', 'arrependimento',
-        'unção', 'consagração', 'ordenação', 'imposição de mãos',
+        'altar', 'congregação', 'comunhão fraterna', 'testemunho', 'confissão',
+        'arrependimento', 'unção', 'consagração', 'ordenação', 'imposição de mãos',
+        'culto', 'célula', 'ministério', 'intercessão', 'vigília',
+        'irmão', 'irmã', 'irmãos', 'bispo', 'diácono', 'presbítero',
+        'avivamento', 'derramamento', 'clamor', 'jejum',
+
+        // Theology concepts
         'salvação', 'redenção', 'graça', 'misericórdia', 'perdão', 'pecado', 'expiação',
         'ressurreição', 'crucificação', 'ascensão', 'segunda vinda', 'arrebatamento',
         'fé', 'esperança', 'amor', 'caridade', 'justiça', 'santificação', 'justificação',
         'aliança', 'profecia', 'revelação', 'milagre', 'cura', 'libertação',
-        'céu', 'vida eterna', 'reino de Deus', 'Terra Santa', 'Jerusalém', 'Sião',
-        'discípulo', 'apóstolo', 'profeta', 'evangelista', 'pastor', 'rebanho',
-        'parábola', 'bem-aventuranças', 'mandamentos', 'sábado', 'Pentecostes', 'Páscoa', 'Natal',
-        'Advento', 'Quaresma', 'Sexta-feira Santa', 'Domingo de Ramos', 'Quarta-feira de Cinzas',
+        'céu', 'Terra Santa', 'discípulo', 'apóstolo', 'profeta', 'evangelista',
+        'pastor', 'rebanho', 'parábola', 'bem-aventuranças', 'mandamentos',
+        'sábado', 'Pentecostes', 'Páscoa', 'Natal', 'Advento', 'Quaresma',
+        'Sexta-feira Santa', 'Domingo de Ramos', 'Quarta-feira de Cinzas',
+
         // Common Portuguese church expressions
-        'glória a Deus', 'louvado seja', 'em nome de Jesus', 'palavra de Deus',
+        'glória a Deus', 'louvado seja', 'em nome de Jesus',
         'obra de Deus', 'mão de Deus', 'povo de Deus', 'casa de Deus',
         'caminho do Senhor', 'vontade de Deus', 'presença de Deus',
-        'culto', 'célula', 'ministério', 'intercessão', 'vigília',
-        'irmão', 'irmã', 'irmãos', 'obispo', 'diácono', 'presbítero',
-        'avivamento', 'derramamento', 'unção', 'clamor', 'jejum',
       ],
     },
   },
@@ -227,4 +272,86 @@ export function buildDictionaryPrompt(domainId: string, langCode: string, custom
   }
 
   return parts.join(' ');
+}
+
+/**
+ * Build a bounded Faster-Whisper hotword string.
+ *
+ * Custom conference terms are prioritized first, followed by
+ * domain vocabulary for the selected source language.
+ *
+ * The result is term-safe: it never truncates in the middle of
+ * a word/phrase just to hit the character limit.
+ */
+export function buildDictionaryHotwords(
+  domainId: string,
+  langCode: string,
+  customTerms?: string[],
+  maximumCharacters = 300,
+): string {
+  if (maximumCharacters <= 0) {
+    return '';
+  }
+
+  const custom =
+    (customTerms ?? [])
+      .map((term) => term.trim())
+      .filter(Boolean);
+
+  const domainTerms =
+    getDictionaryTermsForLanguage(
+      domainId,
+      langCode,
+    );
+
+  const seen =
+    new Set<string>();
+
+  const orderedTerms = [
+    ...custom,
+    ...domainTerms,
+  ].filter((term) => {
+    const normalized =
+      term.trim().toLocaleLowerCase();
+
+    if (
+      !normalized ||
+      seen.has(normalized)
+    ) {
+      return false;
+    }
+
+    seen.add(normalized);
+
+    return true;
+  });
+
+  const selectedTerms: string[] = [];
+  let currentLength = 0;
+
+  for (const term of orderedTerms) {
+    const separatorLength =
+      selectedTerms.length > 0
+        ? 2
+        : 0;
+
+    const nextLength =
+      currentLength +
+      separatorLength +
+      term.length;
+
+    if (
+      nextLength >
+      maximumCharacters
+    ) {
+      continue;
+    }
+
+    selectedTerms.push(term);
+
+    currentLength =
+      nextLength;
+  }
+
+  return selectedTerms.join(', ');
 }
