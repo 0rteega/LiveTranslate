@@ -151,7 +151,10 @@ export class ListenerRuntime {
   private state =
     ListenerRuntimeState.Idle;
 
-  private audioEnabled = true;  
+  private audioEnabled = true;
+
+  private audioUnlockPending =
+    false;
 
   private readonly subscribers =
     new Set<() => void>();
@@ -348,6 +351,28 @@ disableAudio(): void {
 
 isAudioEnabled(): boolean {
   return this.audioEnabled;
+}
+
+/* ---------------------------------------------------------------------- */
+
+async unlockAudio(): Promise<boolean> {
+  if (this.audioUnlockPending) {
+    return false;
+  }
+
+  this.audioUnlockPending =
+    true;
+
+  try {
+    return await this.player.unlock();
+  } finally {
+    this.audioUnlockPending =
+      false;
+
+    this.processQueue();
+
+    this.notify();
+  }
 }
   
 
@@ -651,6 +676,7 @@ destroy(): void {
 
   private processQueue = (): void => {
     if (
+      this.audioUnlockPending ||
       this.player.isPlaying() ||
       this.queue.isEmpty()
     ) {
@@ -710,7 +736,10 @@ destroy(): void {
         next,
       );
 
-    this.player.play(next);
+    this.player.play(
+      next,
+      this.queue.length(),
+    );
   };
 
   /* ---------------------------------------------------------------------- */

@@ -11,6 +11,7 @@
 | • Own one ListenerRuntime instance
 | • Expose runtime state
 | • Bridge runtime translations into React state
+| • Expose audio unlock for user-gesture initiated playback
 | • Cleanup on unmount
 |
 | Does NOT implement runtime logic.
@@ -136,6 +137,11 @@ export function useListenerRuntime() {
     runtime.disableAudio();
   };
 
+  const unlockAudio =
+    async (): Promise<boolean> => {
+      return runtime.unlockAudio();
+    };
+
   const clear = () => {
     runtime.clear();
   };
@@ -166,6 +172,8 @@ export function useListenerRuntime() {
     enableAudio,
 
     disableAudio,
+
+    unlockAudio,
 
     clear,
 

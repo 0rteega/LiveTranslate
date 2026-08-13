@@ -79,6 +79,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   disconnect,
   enableAudio,
   disableAudio,
+  unlockAudio,
   clearMessages,
   clearSessionEnded,
 } = useListenerRuntime();
@@ -211,9 +212,19 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   const handleLanguageSelect = (
     code: LanguageCode,
   ) => {
+    void unlockAudio().then(
+      (unlocked) => {
+        if (!unlocked) {
+          console.warn(
+            "[Listener Audio] Persistent player unlock was rejected.",
+          );
+        }
+      },
+    );
+
     startSilentAudio();
 
-    acquireWakeLock();
+    void acquireWakeLock();
 
     setSelectedLang(code);
 
@@ -223,13 +234,13 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
     audioEnabledRef.current = true;
 
-connect({
-    sessionId,
+    connect({
+      sessionId,
 
-    languageCode: code,
+      languageCode: code,
 
-    voiceEnabled: true,
-});
+      voiceEnabled: true,
+    });
   };
 
   const handleDisconnect = () => {
@@ -268,6 +279,7 @@ connect({
 
     if (audioEnabled) {
       disableAudio();
+
       audioEnabledRef.current = false;
 
       if (language) {
@@ -284,9 +296,22 @@ connect({
       return;
     }
 
+    void unlockAudio().then(
+      (unlocked) => {
+        if (!unlocked) {
+          console.warn(
+            "[Listener Audio] Persistent player unlock was rejected.",
+          );
+        }
+      },
+    );
+
     startSilentAudio();
-    acquireWakeLock();
+
+    void acquireWakeLock();
+
     enableAudio();
+
     audioEnabledRef.current = true;
 
     if (language) {
