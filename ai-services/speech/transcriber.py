@@ -137,7 +137,7 @@ def transcribe_file(
         # Keep a light repetition penalty, but do not hard-block
         # legitimate repeated 3-word phrases.
         repetition_penalty=1.05,
-        no_repeat_ngram_size=0,
+        no_repeat_ngram_size=3,
     )
 
     # Faster-Whisper returns a generator. Materialize it once so we

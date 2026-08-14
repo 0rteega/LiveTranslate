@@ -129,7 +129,7 @@ SAMPLE_RATE = _get_int(
 
 NUM_STEPS = _get_int(
     "OMNIVOICE_NUM_STEPS",
-    16,
+    12,
     minimum=1,
 )
 
