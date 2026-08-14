@@ -1,24 +1,31 @@
 /*
 |--------------------------------------------------------------------------
-| Listener Audio Player
+| Listener Audio Player — Web Audio Diagnostic
 |--------------------------------------------------------------------------
 |
-| Plays a single audio chunk.
+| Diagnostic A/B implementation.
 |
-| Responsibilities
-| ----------------
+| This version intentionally bypasses HTMLAudioElement and uses:
 |
-| • Own one HTMLAudioElement
-| • Play one audio chunk
-| • Adjust playback speed from queue pressure
-| • Report playback events
+| Base64 WAV
+|   ↓
+| ArrayBuffer
+|   ↓
+| AudioContext.decodeAudioData()
+|   ↓
+| AudioBufferSourceNode
+|   ↓
+| AudioContext.destination
 |
-| Not responsible for:
+| Purpose:
 |
-| • Queue management
-| • Runtime orchestration
-| • React
-| • UI
+| Determine whether the old Android playback delay is caused specifically
+| by the HTMLAudioElement / HTMLMediaElement playback path.
+|
+| IMPORTANT:
+|
+| AudioBufferSourceNode playbackRate changes pitch.
+| Therefore this implementation is diagnostic only for now.
 |
 */
 
@@ -36,12 +43,44 @@ const CATCH_UP_PLAYBACK_RATE = 1.25;
 const QUEUE_BUILDING_THRESHOLD = 2;
 
 /* -------------------------------------------------------------------------- */
+/* Diagnostics                                                                */
+/* -------------------------------------------------------------------------- */
+
+const AUDIO_DIAGNOSTICS_ENABLED = true;
+
+/* -------------------------------------------------------------------------- */
+/* Diagnostic State                                                          */
+/* -------------------------------------------------------------------------- */
+
+type PlaybackDiagnostics = {
+  playbackId: number;
+
+  requestedAtMs: number;
+  decodeStartedAtMs: number | null;
+  decodeFinishedAtMs: number | null;
+  playbackStartedAtMs: number | null;
+
+  requestedPlaybackRate: number;
+  queuedItemsWaiting: number;
+
+  encodedAudioCharacters: number;
+
+  audioDurationSeconds: number | null;
+
+  cancelled: boolean;
+};
+
+/* -------------------------------------------------------------------------- */
 /* Listener Audio Player                                                      */
 /* -------------------------------------------------------------------------- */
 
 export class ListenerAudioPlayer {
-  private player:
-    HTMLAudioElement | null =
+  private audioContext:
+    AudioContext | null =
+    null;
+
+  private currentSource:
+    AudioBufferSourceNode | null =
     null;
 
   private playing =
@@ -49,6 +88,28 @@ export class ListenerAudioPlayer {
 
   private playbackRate =
     NORMAL_PLAYBACK_RATE;
+
+  private playbackId =
+    0;
+
+  /*
+  |--------------------------------------------------------------------------
+  | Playback Generation
+  |--------------------------------------------------------------------------
+  |
+  | Incremented whenever playback is replaced/stopped.
+  |
+  | This prevents an old async decode from starting after a newer clip has
+  | already replaced it.
+  |
+  */
+
+  private playbackGeneration =
+    0;
+
+  private diagnostics:
+    PlaybackDiagnostics | null =
+    null;
 
   onFinished?: (
     audio: QueuedAudio,
@@ -59,77 +120,227 @@ export class ListenerAudioPlayer {
     error: unknown,
   ) => void;
 
-  constructor() {}
-
+  /* ---------------------------------------------------------------------- */
+  /* Timing                                                                 */
   /* ---------------------------------------------------------------------- */
 
-  private getPlayer():
-    HTMLAudioElement {
-    if (!this.player) {
-      this.player =
-        new Audio();
-
-      this.player.preload =
-        "auto";
-    }
-
-    return this.player;
+  private now(): number {
+    return performance.now();
   }
 
+  /* ---------------------------------------------------------------------- */
+  /* Audio Context                                                          */
+  /* ---------------------------------------------------------------------- */
+
+  private getAudioContext():
+    AudioContext {
+    if (!this.audioContext) {
+      this.audioContext =
+        new AudioContext({
+          latencyHint:
+            "interactive",
+        });
+    }
+
+    return this.audioContext;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Diagnostics                                                            */
+  /* ---------------------------------------------------------------------- */
+
+  private logDiagnostic(
+    event: string,
+    extra: Record<
+      string,
+      unknown
+    > = {},
+  ): void {
+    if (
+      !AUDIO_DIAGNOSTICS_ENABLED
+    ) {
+      return;
+    }
+
+    const diagnostics =
+      this.diagnostics;
+
+    console.info(
+      "[Listener Audio Diagnostic]",
+      {
+        event,
+
+        playbackEngine:
+          "web-audio",
+
+        playbackId:
+          diagnostics
+            ?.playbackId ??
+          null,
+
+        requestedPlaybackRate:
+          diagnostics
+            ?.requestedPlaybackRate ??
+          this.playbackRate,
+
+        queuedItemsWaiting:
+          diagnostics
+            ?.queuedItemsWaiting ??
+          null,
+
+        encodedAudioCharacters:
+          diagnostics
+            ?.encodedAudioCharacters ??
+          null,
+
+        audioDurationSeconds:
+          diagnostics
+            ?.audioDurationSeconds ??
+          null,
+
+        audioContextState:
+          this.audioContext
+            ?.state ??
+          null,
+
+        wallClockMs:
+          Math.round(
+            this.now(),
+          ),
+
+        ...extra,
+      },
+    );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Base64 → ArrayBuffer                                                   */
+  /* ---------------------------------------------------------------------- */
+
+  private base64ToArrayBuffer(
+    base64Audio: string,
+  ): ArrayBuffer {
+    const binary =
+      window.atob(
+        base64Audio,
+      );
+
+    const bytes =
+      new Uint8Array(
+        binary.length,
+      );
+
+    for (
+      let index = 0;
+      index <
+      binary.length;
+      index += 1
+    ) {
+      bytes[index] =
+        binary.charCodeAt(
+          index,
+        );
+    }
+
+    return bytes.buffer;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Unlock                                                                 */
   /* ---------------------------------------------------------------------- */
 
   async unlock(): Promise<boolean> {
-    const player =
-      this.getPlayer();
+    try {
+      const context =
+        this.getAudioContext();
 
-    player.pause();
-
-    player.muted =
-      true;
-
-    player.src =
-      "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
-
-    player.load();
-
-    const playAttempt =
-      player
-        .play()
-        .then(() => true)
-        .catch(() => false);
-
-    const timeout =
-      new Promise<boolean>(
-        (resolve) => {
-          window.setTimeout(
-            () => resolve(false),
-            750,
-          );
+      this.logDiagnostic(
+        "audio_context_unlock_requested",
+        {
+          stateBefore:
+            context.state,
         },
       );
 
-    const unlocked =
-      await Promise.race([
-        playAttempt,
-        timeout,
-      ]);
+      if (
+        context.state ===
+        "suspended"
+      ) {
+        await context.resume();
+      }
 
-    player.pause();
+      /*
+      |--------------------------------------------------------------------------
+      | Tiny silent buffer
+      |--------------------------------------------------------------------------
+      |
+      | Starting a tiny source while still inside the user's interaction helps
+      | establish audio output on browsers with user-gesture restrictions.
+      |
+      */
 
-    player.currentTime = 0;
+      const buffer =
+        context.createBuffer(
+          1,
+          1,
+          context.sampleRate,
+        );
 
-    player.src = "";
+      const source =
+        context
+          .createBufferSource();
 
-    player.load();
+      source.buffer =
+        buffer;
 
-    player.muted =
-      false;
+      source.connect(
+        context.destination,
+      );
 
-    this.playing = false;
+      source.start();
 
-    return unlocked;
+      this.logDiagnostic(
+        "audio_context_unlocked",
+        {
+          stateAfter:
+            context.state,
+
+          sampleRate:
+            context.sampleRate,
+
+          baseLatency:
+            context.baseLatency,
+
+          outputLatency:
+            "outputLatency" in
+            context
+              ? context
+                  .outputLatency
+              : null,
+        },
+      );
+
+      return (
+        context.state ===
+        "running"
+      );
+    } catch (error) {
+      this.logDiagnostic(
+        "audio_context_unlock_failed",
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : String(error),
+        },
+      );
+
+      return false;
+    }
   }
 
+  /* ---------------------------------------------------------------------- */
+  /* Playback Rate                                                          */
   /* ---------------------------------------------------------------------- */
 
   private getPlaybackRate(
@@ -146,29 +357,28 @@ export class ListenerAudioPlayer {
   }
 
   /* ---------------------------------------------------------------------- */
+  /* Play                                                                   */
+  /* ---------------------------------------------------------------------- */
 
   play(
     audio: QueuedAudio,
     queuedItemsWaiting = 0,
   ): void {
-    this.playing = true;
+    /*
+    |--------------------------------------------------------------------------
+    | New playback generation
+    |--------------------------------------------------------------------------
+    */
 
-    const player =
-      this.getPlayer();
+    this.playbackGeneration +=
+      1;
 
-    const format =
-      audio.format
-        .trim()
-        .toLowerCase();
+    const generation =
+      this.playbackGeneration;
 
-    const mimeType =
-      format === "mp3"
-        ? "audio/mpeg"
-        : format === "ogg"
-          ? "audio/ogg"
-          : format === "webm"
-            ? "audio/webm"
-            : "audio/wav";
+    this.stopCurrentSource(
+      false,
+    );
 
     const normalizedQueueDepth =
       Math.max(
@@ -183,80 +393,580 @@ export class ListenerAudioPlayer {
         normalizedQueueDepth,
       );
 
-    player.pause();
+    this.playbackId +=
+      1;
 
-    player.src =
-      `data:${mimeType};base64,${audio.audio}`;
+    const diagnostics:
+      PlaybackDiagnostics = {
+        playbackId:
+          this.playbackId,
 
-    player.load();
+        requestedAtMs:
+          this.now(),
 
-    player.playbackRate =
-      this.playbackRate;
+        decodeStartedAtMs:
+          null,
 
-    player.defaultPlaybackRate =
-      this.playbackRate;
+        decodeFinishedAtMs:
+          null,
 
-    player.preservesPitch =
+        playbackStartedAtMs:
+          null,
+
+        requestedPlaybackRate:
+          this.playbackRate,
+
+        queuedItemsWaiting:
+          normalizedQueueDepth,
+
+        encodedAudioCharacters:
+          audio.audio.length,
+
+        audioDurationSeconds:
+          null,
+
+        cancelled:
+          false,
+      };
+
+    this.diagnostics =
+      diagnostics;
+
+    this.playing =
       true;
 
-    player.onended =
-      () => {
-        this.playing = false;
+    this.logDiagnostic(
+      "play_requested",
+      {
+        format:
+          audio.format,
 
-        this.onFinished?.(
-          audio,
-        );
-      };
+        sourceType:
+          "decoded-audio-buffer",
+      },
+    );
 
-    player.onerror =
-      (error) => {
-        this.playing = false;
+    /*
+    |--------------------------------------------------------------------------
+    | Async playback preparation
+    |--------------------------------------------------------------------------
+    */
 
-        this.onError?.(
-          audio,
-          error,
-        );
-      };
-
-    player
-      .play()
-      .catch((error) => {
-        this.playing = false;
-
-        this.onError?.(
-          audio,
-          error,
-        );
-      });
+    void this.playDecodedAudio(
+      audio,
+      diagnostics,
+      generation,
+    );
   }
 
   /* ---------------------------------------------------------------------- */
+  /* Decode + Playback                                                      */
+  /* ---------------------------------------------------------------------- */
 
-  stop(): void {
-    if (!this.player) {
-      this.playing = false;
+  private async playDecodedAudio(
+    audio: QueuedAudio,
+    diagnostics:
+      PlaybackDiagnostics,
+    generation: number,
+  ): Promise<void> {
+    try {
+      const context =
+        this.getAudioContext();
+
+      /*
+      |--------------------------------------------------------------------------
+      | Resume context if necessary
+      |--------------------------------------------------------------------------
+      */
+
+      if (
+        context.state ===
+        "suspended"
+      ) {
+        const resumeStarted =
+          this.now();
+
+        await context.resume();
+
+        this.logDiagnostic(
+          "audio_context_resumed",
+          {
+            resumeMs:
+              Math.round(
+                this.now() -
+                resumeStarted,
+              ),
+
+            state:
+              context.state,
+          },
+        );
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | Convert Base64
+      |--------------------------------------------------------------------------
+      */
+
+      const conversionStarted =
+        this.now();
+
+      const arrayBuffer =
+        this.base64ToArrayBuffer(
+          audio.audio,
+        );
+
+      const conversionMs =
+        this.now() -
+        conversionStarted;
+
+      this.logDiagnostic(
+        "base64_decoded",
+        {
+          byteLength:
+            arrayBuffer.byteLength,
+
+          base64DecodeMs:
+            Math.round(
+              conversionMs,
+            ),
+        },
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | Decode WAV
+      |--------------------------------------------------------------------------
+      */
+
+      diagnostics
+        .decodeStartedAtMs =
+        this.now();
+
+      this.logDiagnostic(
+        "decode_started",
+        {
+          byteLength:
+            arrayBuffer.byteLength,
+        },
+      );
+
+      const audioBuffer =
+        await context
+          .decodeAudioData(
+            arrayBuffer,
+          );
+
+      diagnostics
+        .decodeFinishedAtMs =
+        this.now();
+
+      const decodeMs =
+        diagnostics
+          .decodeFinishedAtMs -
+        diagnostics
+          .decodeStartedAtMs;
+
+      diagnostics
+        .audioDurationSeconds =
+        audioBuffer.duration;
+
+      /*
+      |--------------------------------------------------------------------------
+      | Ignore obsolete decode
+      |--------------------------------------------------------------------------
+      */
+
+      if (
+        generation !==
+        this.playbackGeneration
+      ) {
+        diagnostics.cancelled =
+          true;
+
+        this.logDiagnostic(
+          "decode_discarded",
+          {
+            decodeMs:
+              Math.round(
+                decodeMs,
+              ),
+          },
+        );
+
+        return;
+      }
+
+      this.logDiagnostic(
+        "decode_finished",
+        {
+          decodeMs:
+            Math.round(
+              decodeMs,
+            ),
+
+          durationSeconds:
+            Number(
+              audioBuffer
+                .duration
+                .toFixed(3),
+            ),
+
+          sampleRate:
+            audioBuffer.sampleRate,
+
+          channels:
+            audioBuffer
+              .numberOfChannels,
+
+          lengthFrames:
+            audioBuffer.length,
+        },
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | Create AudioBufferSourceNode
+      |--------------------------------------------------------------------------
+      */
+
+      const source =
+        context
+          .createBufferSource();
+
+      source.buffer =
+        audioBuffer;
+
+      source.playbackRate.value =
+        this.playbackRate;
+
+      source.connect(
+        context.destination,
+      );
+
+      this.currentSource =
+        source;
+
+      const expectedPlaybackMs =
+        (
+          audioBuffer.duration /
+          this.playbackRate
+        ) *
+        1000;
+
+      /*
+      |--------------------------------------------------------------------------
+      | End Handler
+      |--------------------------------------------------------------------------
+      */
+
+      source.onended =
+        () => {
+          /*
+          |--------------------------------------------------------------------------
+          | Ignore source that has been replaced/stopped
+          |--------------------------------------------------------------------------
+          */
+
+          if (
+            generation !==
+            this.playbackGeneration
+          ) {
+            return;
+          }
+
+          const endedAtMs =
+            this.now();
+
+          const playbackStartedAtMs =
+            diagnostics
+              .playbackStartedAtMs;
+
+          const renderWallMs =
+            playbackStartedAtMs !==
+              null
+              ? endedAtMs -
+                playbackStartedAtMs
+              : null;
+
+          const totalWallMs =
+            endedAtMs -
+            diagnostics
+              .requestedAtMs;
+
+          const actualDecodeMs =
+            diagnostics
+                .decodeStartedAtMs !==
+              null &&
+            diagnostics
+                .decodeFinishedAtMs !==
+              null
+              ? diagnostics
+                  .decodeFinishedAtMs -
+                diagnostics
+                  .decodeStartedAtMs
+              : null;
+
+          const renderDelayMs =
+            renderWallMs !==
+              null
+              ? renderWallMs -
+                expectedPlaybackMs
+              : null;
+
+          const playbackEfficiency =
+            renderWallMs !==
+              null &&
+            renderWallMs > 0
+              ? Number(
+                  (
+                    expectedPlaybackMs /
+                    renderWallMs
+                  ).toFixed(
+                    3,
+                  ),
+                )
+              : null;
+
+          this.logDiagnostic(
+            "playback_summary",
+            {
+              durationSeconds:
+                Number(
+                  audioBuffer
+                    .duration
+                    .toFixed(
+                      3,
+                    ),
+                ),
+
+              expectedPlaybackMs:
+                Math.round(
+                  expectedPlaybackMs,
+                ),
+
+              renderWallMs:
+                renderWallMs !==
+                  null
+                  ? Math.round(
+                      renderWallMs,
+                    )
+                  : null,
+
+              renderDelayMs:
+                renderDelayMs !==
+                  null
+                  ? Math.round(
+                      renderDelayMs,
+                    )
+                  : null,
+
+              decodeMs:
+                actualDecodeMs !==
+                  null
+                  ? Math.round(
+                      actualDecodeMs,
+                    )
+                  : null,
+
+              totalWallMs:
+                Math.round(
+                  totalWallMs,
+                ),
+
+              playbackEfficiency,
+
+              contextCurrentTime:
+                Number(
+                  context
+                    .currentTime
+                    .toFixed(
+                      3,
+                    ),
+                ),
+
+              contextState:
+                context.state,
+            },
+          );
+
+          this.currentSource =
+            null;
+
+          this.playing =
+            false;
+
+          this.onFinished?.(
+            audio,
+          );
+        };
+
+      /*
+      |--------------------------------------------------------------------------
+      | Start
+      |--------------------------------------------------------------------------
+      */
+
+      diagnostics
+        .playbackStartedAtMs =
+        this.now();
+
+      this.logDiagnostic(
+        "playback_started",
+        {
+          durationSeconds:
+            Number(
+              audioBuffer
+                .duration
+                .toFixed(
+                  3,
+                ),
+            ),
+
+          expectedPlaybackMs:
+            Math.round(
+              expectedPlaybackMs,
+            ),
+
+          playbackRate:
+            this.playbackRate,
+
+          contextCurrentTime:
+            Number(
+              context
+                .currentTime
+                .toFixed(
+                  3,
+                ),
+            ),
+
+          contextState:
+            context.state,
+        },
+      );
+
+      source.start();
+    } catch (error) {
+      if (
+        generation !==
+        this.playbackGeneration
+      ) {
+        return;
+      }
+
+      this.playing =
+        false;
+
+      this.currentSource =
+        null;
+
+      this.logDiagnostic(
+        "playback_error",
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : String(error),
+        },
+      );
+
+      this.onError?.(
+        audio,
+        error,
+      );
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Stop Current Source                                                    */
+  /* ---------------------------------------------------------------------- */
+
+  private stopCurrentSource(
+    invalidateGeneration = true,
+  ): void {
+    if (
+      invalidateGeneration
+    ) {
+      this.playbackGeneration +=
+        1;
+    }
+
+    const source =
+      this.currentSource;
+
+    this.currentSource =
+      null;
+
+    if (!source) {
+      this.playing =
+        false;
+
       return;
     }
 
-    this.player.pause();
+    source.onended =
+      null;
 
-    this.player.currentTime = 0;
+    try {
+      source.stop();
+    } catch {
+      /*
+      | Source may already have ended.
+      */
+    }
 
-    this.playing = false;
+    try {
+      source.disconnect();
+    } catch {
+      /*
+      | Ignore disconnect errors.
+      */
+    }
+
+    this.playing =
+      false;
   }
 
+  /* ---------------------------------------------------------------------- */
+  /* Stop                                                                   */
+  /* ---------------------------------------------------------------------- */
+
+  stop(): void {
+    this.stopCurrentSource(
+      true,
+    );
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Destroy                                                                */
   /* ---------------------------------------------------------------------- */
 
   destroy(): void {
     this.stop();
 
-    if (this.player) {
-      this.player.src = "";
+    const context =
+      this.audioContext;
 
-      this.player = null;
+    this.audioContext =
+      null;
+
+    this.diagnostics =
+      null;
+
+    if (context) {
+      void context
+        .close()
+        .catch(() => {
+          /*
+          | Ignore shutdown errors.
+          */
+        });
     }
   }
 
+  /* ---------------------------------------------------------------------- */
+  /* State                                                                  */
   /* ---------------------------------------------------------------------- */
 
   isPlaying(): boolean {
