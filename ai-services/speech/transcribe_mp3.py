@@ -6,7 +6,7 @@ import time
 # Configuration
 # -------------------------------------------------------
 
-AUDIO_FILE = "/mnt/c/Users/carlo/Downloads/JEZABEL MUDOU DE ESTRATÉGIA - Pastora Tânia Tereza.mp3"
+AUDIO_FILE = "/mnt/c/Users/carlo/Downloads/LIVE Sexta_Lucas_V2.wav"
 
 MODEL = "large-v3"
 
@@ -39,7 +39,7 @@ segments, info = model.transcribe(
     vad_filter=True,
 )
 
-segments = list(segments)
+segments = list(segments)put 
 
 elapsed = time.time() - start
 

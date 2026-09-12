@@ -1,46 +1,35 @@
 /*
 |--------------------------------------------------------------------------
-| Listener Audio Player — Web Audio + SoundTouch Catch-Up
+| Listener Audio Player
 |--------------------------------------------------------------------------
 |
-| Playback architecture:
+| Web Audio playback with:
 |
-| Normal playback (queue 0–1)
-|
-|   AudioBufferSourceNode @ 1.0x
-|       ↓
-|   AudioContext.destination
-|
-| Catch-up playback (queue >= 2)
-|
-|   AudioBufferSourceNode @ 1.25x
-|       ↓
-|   SoundTouchNode
-|       playbackRate = 1.25
-|       pitch = 1.0
-|       ↓
-|   AudioContext.destination
-|
-| SoundTouch is used ONLY during catch-up playback.
+| - direct 1.0x playback under normal queue conditions
+| - pitch-preserving SoundTouch catch-up at 1.25x
+| - browser-only lazy SoundTouch loading
+| - iOS-safe AudioContext unlock
+| - local console diagnostics
+| - temporary remote diagnostics through /api/listener/log
 |
 */
-
-import {
-  SoundTouchNode,
-} from "@soundtouchjs/audio-worklet";
 
 import type {
   QueuedAudio,
 } from "../types/audio";
 
 /* -------------------------------------------------------------------------- */
-/* Playback Rate                                                              */
+/* Playback                                                                   */
 /* -------------------------------------------------------------------------- */
 
-const NORMAL_PLAYBACK_RATE = 1.0;
-const CATCH_UP_PLAYBACK_RATE = 1.25;
+const NORMAL_PLAYBACK_RATE =
+  1.0;
 
-const QUEUE_BUILDING_THRESHOLD = 2;
+const CATCH_UP_PLAYBACK_RATE =
+  1.25;
+
+const QUEUE_BUILDING_THRESHOLD =
+  2;
 
 /* -------------------------------------------------------------------------- */
 /* SoundTouch                                                                 */
@@ -49,36 +38,84 @@ const QUEUE_BUILDING_THRESHOLD = 2;
 const SOUNDTOUCH_PROCESSOR_URL =
   "/soundtouch-processor.js";
 
+type SoundTouchNodeInstance =
+  AudioWorkletNode & {
+    playbackRate: AudioParam;
+    pitch: AudioParam;
+    pitchSemitones: AudioParam;
+    readonly metrics?: unknown;
+  };
+
+type SoundTouchNodeConstructor =
+  new (
+    options: {
+      context: AudioContext;
+    },
+  ) => SoundTouchNodeInstance;
+
+type SoundTouchModule = {
+  SoundTouchNode:
+    SoundTouchNodeConstructor & {
+      register(
+        context: AudioContext,
+        processorUrl: string,
+      ): Promise<void>;
+    };
+};
+
 /* -------------------------------------------------------------------------- */
 /* Diagnostics                                                                */
 /* -------------------------------------------------------------------------- */
 
-const AUDIO_DIAGNOSTICS_ENABLED = true;
+const AUDIO_DIAGNOSTICS_ENABLED =
+  true;
 
-/* -------------------------------------------------------------------------- */
-/* Diagnostic State                                                          */
-/* -------------------------------------------------------------------------- */
+/*
+|--------------------------------------------------------------------------
+| TEMPORARY
+|--------------------------------------------------------------------------
+|
+| Keep this true while diagnosing iOS.
+|
+| Once the iOS problem is understood, we can turn this off/remove it.
+|
+*/
+
+const REMOTE_AUDIO_DIAGNOSTICS_ENABLED =
+  true;
 
 type PlaybackDiagnostics = {
   playbackId: number;
 
   requestedAtMs: number;
-  decodeStartedAtMs: number | null;
-  decodeFinishedAtMs: number | null;
-  playbackStartedAtMs: number | null;
 
-  requestedPlaybackRate: number;
-  queuedItemsWaiting: number;
+  decodeStartedAtMs:
+    number | null;
 
-  encodedAudioCharacters: number;
+  decodeFinishedAtMs:
+    number | null;
 
-  audioDurationSeconds: number | null;
+  playbackStartedAtMs:
+    number | null;
 
-  cancelled: boolean;
+  requestedPlaybackRate:
+    number;
+
+  queuedItemsWaiting:
+    number;
+
+  encodedAudioCharacters:
+    number;
+
+  audioDurationSeconds:
+    number | null;
+
+  cancelled:
+    boolean;
 };
 
 /* -------------------------------------------------------------------------- */
-/* Listener Audio Player                                                      */
+/* Player                                                                     */
 /* -------------------------------------------------------------------------- */
 
 export class ListenerAudioPlayer {
@@ -91,7 +128,7 @@ export class ListenerAudioPlayer {
     null;
 
   private currentSoundTouchNode:
-    SoundTouchNode | null =
+    SoundTouchNodeInstance | null =
     null;
 
   private playing =
@@ -103,20 +140,12 @@ export class ListenerAudioPlayer {
   private playbackId =
     0;
 
-  /*
-  |--------------------------------------------------------------------------
-  | Playback Generation
-  |--------------------------------------------------------------------------
-  */
-
   private playbackGeneration =
     0;
 
-  /*
-  |--------------------------------------------------------------------------
-  | SoundTouch Registration
-  |--------------------------------------------------------------------------
-  */
+  /* ---------------------------------------------------------------------- */
+  /* SoundTouch                                                             */
+  /* ---------------------------------------------------------------------- */
 
   private soundTouchRegistered =
     false;
@@ -125,9 +154,21 @@ export class ListenerAudioPlayer {
     Promise<void> | null =
     null;
 
+  private soundTouchConstructor:
+    SoundTouchModule["SoundTouchNode"] | null =
+    null;
+
+  /* ---------------------------------------------------------------------- */
+  /* Diagnostics                                                            */
+  /* ---------------------------------------------------------------------- */
+
   private diagnostics:
     PlaybackDiagnostics | null =
     null;
+
+  /* ---------------------------------------------------------------------- */
+  /* Callbacks                                                              */
+  /* ---------------------------------------------------------------------- */
 
   onFinished?: (
     audio: QueuedAudio,
@@ -139,7 +180,7 @@ export class ListenerAudioPlayer {
   ) => void;
 
   /* ---------------------------------------------------------------------- */
-  /* Timing                                                                 */
+  /* Time                                                                   */
   /* ---------------------------------------------------------------------- */
 
   private now(): number {
@@ -147,24 +188,104 @@ export class ListenerAudioPlayer {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Audio Context                                                          */
+  /* Session ID                                                             */
   /* ---------------------------------------------------------------------- */
 
-  private getAudioContext():
-    AudioContext {
-    if (!this.audioContext) {
-      this.audioContext =
-        new AudioContext({
-          latencyHint:
-            "interactive",
-        });
+  private getSessionId():
+    string | undefined {
+    if (
+      typeof window ===
+      "undefined"
+    ) {
+      return undefined;
     }
 
-    return this.audioContext;
+    const match =
+      window.location.pathname.match(
+        /^\/join\/([^/?#]+)/,
+      );
+
+    return match?.[1]
+      ? decodeURIComponent(
+          match[1],
+        )
+      : undefined;
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Diagnostics                                                            */
+  /* Remote Diagnostic                                                      */
+  /* ---------------------------------------------------------------------- */
+
+  private sendRemoteDiagnostic(
+    event: string,
+    data: Record<
+      string,
+      unknown
+    >,
+  ): void {
+    if (
+      !REMOTE_AUDIO_DIAGNOSTICS_ENABLED ||
+      typeof window ===
+        "undefined"
+    ) {
+      return;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fire-and-forget only.
+    |--------------------------------------------------------------------------
+    |
+    | Diagnostics must NEVER delay or interrupt audio playback.
+    |
+    */
+
+    try {
+      void fetch(
+        "/api/listener/log",
+        {
+          method:
+            "POST",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+
+          body:
+            JSON.stringify({
+              timestamp:
+                new Date()
+                  .toISOString(),
+
+              sessionId:
+                this.getSessionId(),
+
+              event:
+                `audio:${event}`,
+
+              data,
+            }),
+
+          keepalive:
+            true,
+        },
+      ).catch(
+        () => {
+          /*
+          | Ignore diagnostic transport errors.
+          */
+        },
+      );
+    } catch {
+      /*
+      | Logging must never affect playback.
+      */
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Diagnostic Logger                                                      */
   /* ---------------------------------------------------------------------- */
 
   private logDiagnostic(
@@ -183,72 +304,172 @@ export class ListenerAudioPlayer {
     const diagnostics =
       this.diagnostics;
 
+    const payload = {
+      event,
+
+      playbackEngine:
+        "web-audio",
+
+      playbackId:
+        diagnostics
+          ?.playbackId ??
+        null,
+
+      requestedPlaybackRate:
+        diagnostics
+          ?.requestedPlaybackRate ??
+        this.playbackRate,
+
+      queuedItemsWaiting:
+        diagnostics
+          ?.queuedItemsWaiting ??
+        null,
+
+      encodedAudioCharacters:
+        diagnostics
+          ?.encodedAudioCharacters ??
+        null,
+
+      audioDurationSeconds:
+        diagnostics
+          ?.audioDurationSeconds ??
+        null,
+
+      audioContextState:
+        this.audioContext
+          ?.state ??
+        null,
+
+      soundTouchRegistered:
+        this.soundTouchRegistered,
+
+      soundTouchActive:
+        this.currentSoundTouchNode !==
+        null,
+
+      documentVisibility:
+        typeof document !==
+        "undefined"
+          ? document
+              .visibilityState
+          : null,
+
+      documentHasFocus:
+        typeof document !==
+        "undefined"
+          ? document.hasFocus()
+          : null,
+
+      userAgent:
+        typeof navigator !==
+        "undefined"
+          ? navigator.userAgent
+          : null,
+
+      wallClockMs:
+        Math.round(
+          this.now(),
+        ),
+
+      ...extra,
+    };
+
     console.info(
       "[Listener Audio Diagnostic]",
-      {
-        event,
+      payload,
+    );
 
-        playbackEngine:
-          "web-audio",
-
-        playbackId:
-          diagnostics
-            ?.playbackId ??
-          null,
-
-        requestedPlaybackRate:
-          diagnostics
-            ?.requestedPlaybackRate ??
-          this.playbackRate,
-
-        queuedItemsWaiting:
-          diagnostics
-            ?.queuedItemsWaiting ??
-          null,
-
-        encodedAudioCharacters:
-          diagnostics
-            ?.encodedAudioCharacters ??
-          null,
-
-        audioDurationSeconds:
-          diagnostics
-            ?.audioDurationSeconds ??
-          null,
-
-        audioContextState:
-          this.audioContext
-            ?.state ??
-          null,
-
-        soundTouchRegistered:
-          this.soundTouchRegistered,
-
-        soundTouchActive:
-          this.currentSoundTouchNode !==
-          null,
-
-        wallClockMs:
-          Math.round(
-            this.now(),
-          ),
-
-        ...extra,
-      },
+    this.sendRemoteDiagnostic(
+      event,
+      payload,
     );
   }
 
   /* ---------------------------------------------------------------------- */
-  /* SoundTouch Registration                                                */
+  /* Audio Context                                                          */
+  /* ---------------------------------------------------------------------- */
+
+  private getAudioContext():
+    AudioContext {
+    if (
+      typeof window ===
+      "undefined"
+    ) {
+      throw new Error(
+        "AudioContext is only available in the browser.",
+      );
+    }
+
+    if (!this.audioContext) {
+      this.audioContext =
+        new AudioContext({
+          latencyHint:
+            "interactive",
+        });
+
+      this.logDiagnostic(
+        "audio_context_created",
+        {
+          state:
+            this.audioContext
+              .state,
+
+          sampleRate:
+            this.audioContext
+              .sampleRate,
+        },
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | Extra iOS diagnostic
+      |--------------------------------------------------------------------------
+      */
+
+      this.audioContext
+        .addEventListener(
+          "statechange",
+          () => {
+            this.logDiagnostic(
+              "audio_context_state_changed",
+              {
+                state:
+                  this.audioContext
+                    ?.state ??
+                  null,
+              },
+            );
+          },
+        );
+    }
+
+    return this.audioContext;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Lazy SoundTouch                                                        */
   /* ---------------------------------------------------------------------- */
 
   private async ensureSoundTouchRegistered(
     context: AudioContext,
-  ): Promise<void> {
+  ): Promise<
+    SoundTouchModule["SoundTouchNode"]
+  > {
     if (
-      this.soundTouchRegistered
+      typeof window ===
+      "undefined"
     ) {
-      return;
+      throw new Error(
+        "SoundTouch is only available in the browser.",
+      );
+    }
+
+    if (
+      this.soundTouchRegistered &&
+      this.soundTouchConstructor
+    ) {
+      return this
+        .soundTouchConstructor;
     }
 
     if (
@@ -258,11 +479,20 @@ export class ListenerAudioPlayer {
       await this
         .soundTouchRegistrationPromise;
 
-      return;
+      if (
+        !this.soundTouchConstructor
+      ) {
+        throw new Error(
+          "SoundTouch registration completed without a constructor.",
+        );
+      }
+
+      return this
+        .soundTouchConstructor;
     }
 
     this.logDiagnostic(
-      "soundtouch_registration_requested",
+      "soundtouch_lazy_load_requested",
       {
         processorUrl:
           SOUNDTOUCH_PROCESSOR_URL,
@@ -270,32 +500,55 @@ export class ListenerAudioPlayer {
     );
 
     this.soundTouchRegistrationPromise =
-      SoundTouchNode.register(
-        context,
-        SOUNDTOUCH_PROCESSOR_URL,
-      );
+      (async () => {
+        const module =
+          (await import(
+            "@soundtouchjs/audio-worklet"
+          )) as SoundTouchModule;
+
+        this.soundTouchConstructor =
+          module.SoundTouchNode;
+
+        this.logDiagnostic(
+          "soundtouch_module_loaded",
+          {
+            processorUrl:
+              SOUNDTOUCH_PROCESSOR_URL,
+          },
+        );
+
+        await module
+          .SoundTouchNode
+          .register(
+            context,
+            SOUNDTOUCH_PROCESSOR_URL,
+          );
+
+        this.soundTouchRegistered =
+          true;
+
+        this.logDiagnostic(
+          "soundtouch_registered",
+          {
+            processorUrl:
+              SOUNDTOUCH_PROCESSOR_URL,
+          },
+        );
+      })();
 
     try {
       await this
         .soundTouchRegistrationPromise;
-
-      this.soundTouchRegistered =
-        true;
-
-      this.logDiagnostic(
-        "soundtouch_registered",
-        {
-          processorUrl:
-            SOUNDTOUCH_PROCESSOR_URL,
-        },
-      );
     } catch (error) {
+      this.soundTouchRegistered =
+        false;
+
+      this.soundTouchConstructor =
+        null;
+
       this.logDiagnostic(
         "soundtouch_registration_failed",
         {
-          processorUrl:
-            SOUNDTOUCH_PROCESSOR_URL,
-
           error:
             error instanceof Error
               ? error.message
@@ -308,6 +561,17 @@ export class ListenerAudioPlayer {
       this.soundTouchRegistrationPromise =
         null;
     }
+
+    if (
+      !this.soundTouchConstructor
+    ) {
+      throw new Error(
+        "SoundTouch constructor unavailable after registration.",
+      );
+    }
+
+    return this
+      .soundTouchConstructor;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -316,27 +580,27 @@ export class ListenerAudioPlayer {
 
   private disconnectSoundTouch():
     void {
-    const soundTouchNode =
+    const node =
       this.currentSoundTouchNode;
 
     this.currentSoundTouchNode =
       null;
 
-    if (!soundTouchNode) {
+    if (!node) {
       return;
     }
 
     try {
-      soundTouchNode.disconnect();
+      node.disconnect();
     } catch {
       /*
-      | Node may already be disconnected.
+      | Already disconnected.
       */
     }
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Base64 → ArrayBuffer                                                   */
+  /* Base64                                                                 */
   /* ---------------------------------------------------------------------- */
 
   private base64ToArrayBuffer(
@@ -371,16 +635,103 @@ export class ListenerAudioPlayer {
   /* Unlock                                                                 */
   /* ---------------------------------------------------------------------- */
 
-  async unlock(): Promise<boolean> {
-    try {
-      const context =
-        this.getAudioContext();
+async unlock():
+  Promise<boolean> {
+  try {
+    if (
+      typeof window ===
+      "undefined"
+    ) {
+      return false;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | iOS Audio Session
+    |--------------------------------------------------------------------------
+    |
+    | Safari/WebKit may treat Web Audio as ambient audio, which can be muted
+    | by the iPhone silent switch.
+    |
+    | When supported, force media-style playback so listener audio continues
+    | to play even when the device is in Silent Mode.
+    |
+    */
+
+    if (
+      typeof navigator !==
+        "undefined" &&
+      "audioSession" in
+        navigator
+    ) {
+      try {
+        (
+          navigator as Navigator & {
+            audioSession?: {
+              type: string;
+            };
+          }
+        ).audioSession!.type =
+          "playback";
+
+        this.logDiagnostic(
+          "audio_session_playback_requested",
+          {
+            audioSessionType:
+              (
+                navigator as Navigator & {
+                  audioSession?: {
+                    type: string;
+                  };
+                }
+              ).audioSession
+                ?.type ??
+              null,
+          },
+        );
+      } catch (error) {
+        this.logDiagnostic(
+          "audio_session_playback_failed",
+          {
+            error:
+              error instanceof Error
+                ? error.message
+                : String(error),
+          },
+        );
+      }
+    }
+
+    const context =
+      this.getAudioContext();
 
       this.logDiagnostic(
         "audio_context_unlock_requested",
         {
           stateBefore:
             context.state,
+
+          userActivationActive:
+            typeof navigator !==
+              "undefined" &&
+            "userActivation" in
+              navigator
+              ? navigator
+                  .userActivation
+                  ?.isActive ??
+                null
+              : null,
+
+          userActivationHasBeenActive:
+            typeof navigator !==
+              "undefined" &&
+            "userActivation" in
+              navigator
+              ? navigator
+                  .userActivation
+                  ?.hasBeenActive ??
+                null
+              : null,
         },
       );
 
@@ -388,24 +739,35 @@ export class ListenerAudioPlayer {
         context.state ===
         "suspended"
       ) {
+        const resumeStarted =
+          this.now();
+
         await context.resume();
+
+        this.logDiagnostic(
+          "audio_context_unlock_resume_finished",
+          {
+            resumeMs:
+              Math.round(
+                this.now() -
+                resumeStarted,
+              ),
+
+            state:
+              context.state,
+          },
+        );
       }
 
       /*
       |--------------------------------------------------------------------------
-      | Register SoundTouch
+      | IMPORTANT
       |--------------------------------------------------------------------------
-      */
-
-      await this
-        .ensureSoundTouchRegistered(
-          context,
-        );
-
-      /*
-      |--------------------------------------------------------------------------
-      | Tiny silent buffer
-      |--------------------------------------------------------------------------
+      |
+      | Do NOT touch SoundTouch here.
+      |
+      | Keep iOS unlock directly tied to the user's gesture.
+      |
       */
 
       const buffer =
@@ -429,10 +791,38 @@ export class ListenerAudioPlayer {
       source.start();
 
       this.logDiagnostic(
+        "audio_context_unlock_silent_source_started",
+        {
+          contextState:
+            context.state,
+
+          contextCurrentTime:
+            Number(
+              context.currentTime
+                .toFixed(3),
+            ),
+        },
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | Give the browser one task before recording the final state.
+      |--------------------------------------------------------------------------
+      */
+
+      await Promise.resolve();
+
+      const unlocked =
+        context.state ===
+        "running";
+
+      this.logDiagnostic(
         "audio_context_unlocked",
         {
           stateAfter:
             context.state,
+
+          unlocked,
 
           sampleRate:
             context.sampleRate,
@@ -446,13 +836,13 @@ export class ListenerAudioPlayer {
               ? context
                   .outputLatency
               : null,
+
+          soundTouchDeferred:
+            true,
         },
       );
 
-      return (
-        context.state ===
-        "running"
-      );
+      return unlocked;
     } catch (error) {
       this.logDiagnostic(
         "audio_context_unlock_failed",
@@ -469,7 +859,7 @@ export class ListenerAudioPlayer {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Playback Rate                                                          */
+  /* Rate                                                                   */
   /* ---------------------------------------------------------------------- */
 
   private getPlaybackRate(
@@ -493,6 +883,13 @@ export class ListenerAudioPlayer {
     audio: QueuedAudio,
     queuedItemsWaiting = 0,
   ): void {
+    if (
+      typeof window ===
+      "undefined"
+    ) {
+      return;
+    }
+
     this.playbackGeneration +=
       1;
 
@@ -503,7 +900,7 @@ export class ListenerAudioPlayer {
       false,
     );
 
-    const normalizedQueueDepth =
+    const queueDepth =
       Math.max(
         0,
         Math.floor(
@@ -513,7 +910,7 @@ export class ListenerAudioPlayer {
 
     this.playbackRate =
       this.getPlaybackRate(
-        normalizedQueueDepth,
+        queueDepth,
       );
 
     this.playbackId +=
@@ -540,7 +937,7 @@ export class ListenerAudioPlayer {
           this.playbackRate,
 
         queuedItemsWaiting:
-          normalizedQueueDepth,
+          queueDepth,
 
         encodedAudioCharacters:
           audio.audio.length,
@@ -592,7 +989,27 @@ export class ListenerAudioPlayer {
 
       /*
       |--------------------------------------------------------------------------
-      | Resume AudioContext
+      | Context state immediately before playback
+      |--------------------------------------------------------------------------
+      */
+
+      this.logDiagnostic(
+        "playback_context_checked",
+        {
+          contextState:
+            context.state,
+
+          contextCurrentTime:
+            Number(
+              context.currentTime
+                .toFixed(3),
+            ),
+        },
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | Resume if needed
       |--------------------------------------------------------------------------
       */
 
@@ -602,6 +1019,14 @@ export class ListenerAudioPlayer {
       ) {
         const resumeStarted =
           this.now();
+
+        this.logDiagnostic(
+          "audio_context_resume_requested",
+          {
+            stateBefore:
+              context.state,
+          },
+        );
 
         await context.resume();
 
@@ -614,20 +1039,15 @@ export class ListenerAudioPlayer {
                 resumeStarted,
               ),
 
-            state:
+            stateAfter:
               context.state,
           },
         );
       }
 
-      await this
-        .ensureSoundTouchRegistered(
-          context,
-        );
-
       /*
       |--------------------------------------------------------------------------
-      | Base64 Decode
+      | Base64
       |--------------------------------------------------------------------------
       */
 
@@ -639,10 +1059,6 @@ export class ListenerAudioPlayer {
           audio.audio,
         );
 
-      const conversionMs =
-        this.now() -
-        conversionStarted;
-
       this.logDiagnostic(
         "base64_decoded",
         {
@@ -651,14 +1067,15 @@ export class ListenerAudioPlayer {
 
           base64DecodeMs:
             Math.round(
-              conversionMs,
+              this.now() -
+              conversionStarted,
             ),
         },
       );
 
       /*
       |--------------------------------------------------------------------------
-      | Decode WAV
+      | Decode
       |--------------------------------------------------------------------------
       */
 
@@ -694,12 +1111,6 @@ export class ListenerAudioPlayer {
         .audioDurationSeconds =
         audioBuffer.duration;
 
-      /*
-      |--------------------------------------------------------------------------
-      | Ignore obsolete decode
-      |--------------------------------------------------------------------------
-      */
-
       if (
         generation !==
         this.playbackGeneration
@@ -714,6 +1125,9 @@ export class ListenerAudioPlayer {
               Math.round(
                 decodeMs,
               ),
+
+            reason:
+              "obsolete-generation",
           },
         );
 
@@ -749,7 +1163,86 @@ export class ListenerAudioPlayer {
 
       /*
       |--------------------------------------------------------------------------
-      | Create Source
+      | Decide Playback Graph
+      |--------------------------------------------------------------------------
+      */
+
+      const requestedPlaybackRate =
+        diagnostics
+          .requestedPlaybackRate;
+
+      const catchUpRequested =
+        requestedPlaybackRate >
+        NORMAL_PLAYBACK_RATE;
+
+      let actualPlaybackRate =
+        requestedPlaybackRate;
+
+      let useSoundTouch =
+        false;
+
+      let SoundTouchNodeClass:
+        SoundTouchModule["SoundTouchNode"] | null =
+        null;
+
+      if (catchUpRequested) {
+        try {
+          SoundTouchNodeClass =
+            await this
+              .ensureSoundTouchRegistered(
+                context,
+              );
+
+          if (
+            generation !==
+            this.playbackGeneration
+          ) {
+            diagnostics.cancelled =
+              true;
+
+            this.logDiagnostic(
+              "soundtouch_setup_discarded",
+              {
+                reason:
+                  "obsolete-generation",
+              },
+            );
+
+            return;
+          }
+
+          useSoundTouch =
+            true;
+        } catch (error) {
+          actualPlaybackRate =
+            NORMAL_PLAYBACK_RATE;
+
+          useSoundTouch =
+            false;
+
+          this.playbackRate =
+            NORMAL_PLAYBACK_RATE;
+
+          this.logDiagnostic(
+            "soundtouch_fallback_to_direct",
+            {
+              requestedPlaybackRate,
+
+              fallbackPlaybackRate:
+                NORMAL_PLAYBACK_RATE,
+
+              error:
+                error instanceof Error
+                  ? error.message
+                  : String(error),
+            },
+          );
+        }
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | Source
       |--------------------------------------------------------------------------
       */
 
@@ -761,64 +1254,25 @@ export class ListenerAudioPlayer {
         audioBuffer;
 
       source.playbackRate.value =
-        this.playbackRate;
-
-      /*
-      |--------------------------------------------------------------------------
-      | Select Playback Graph
-      |--------------------------------------------------------------------------
-      |
-      | Normal:
-      |
-      | source → destination
-      |
-      | Catch-up:
-      |
-      | source @ 1.25
-      |      ↓
-      | SoundTouch
-      |   playbackRate = 1.25
-      |   pitch = 1.0
-      |      ↓
-      | destination
-      |
-      */
-
-      const useSoundTouch =
-        this.playbackRate >
-        NORMAL_PLAYBACK_RATE;
+        actualPlaybackRate;
 
       let playbackGraph:
         | "source-direct-to-destination"
         | "source-soundtouch-destination";
 
-      if (useSoundTouch) {
+      if (
+        useSoundTouch &&
+        SoundTouchNodeClass
+      ) {
         const soundTouchNode =
-          new SoundTouchNode({
+          new SoundTouchNodeClass({
             context,
           });
-
-        /*
-        |--------------------------------------------------------------------------
-        | Mirror source playback rate
-        |--------------------------------------------------------------------------
-        |
-        | SoundTouch is told the source is running at 1.25x.
-        |
-        | It compensates for the pitch increase caused by the faster source.
-        |
-        */
 
         soundTouchNode
           .playbackRate
           .value =
-          this.playbackRate;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Preserve Original Pitch
-        |--------------------------------------------------------------------------
-        */
+          actualPlaybackRate;
 
         soundTouchNode
           .pitch
@@ -885,13 +1339,13 @@ export class ListenerAudioPlayer {
       const expectedPlaybackMs =
         (
           audioBuffer.duration /
-          this.playbackRate
+          actualPlaybackRate
         ) *
         1000;
 
       /*
       |--------------------------------------------------------------------------
-      | End Handler
+      | End
       |--------------------------------------------------------------------------
       */
 
@@ -946,7 +1400,8 @@ export class ListenerAudioPlayer {
           const playbackEfficiency =
             renderWallMs !==
               null &&
-            renderWallMs > 0
+            renderWallMs >
+              0
               ? Number(
                   (
                     expectedPlaybackMs /
@@ -974,6 +1429,10 @@ export class ListenerAudioPlayer {
                       3,
                     ),
                 ),
+
+              requestedPlaybackRate,
+
+              actualPlaybackRate,
 
               expectedPlaybackMs:
                 Math.round(
@@ -1020,11 +1479,8 @@ export class ListenerAudioPlayer {
 
               contextCurrentTime:
                 Number(
-                  context
-                    .currentTime
-                    .toFixed(
-                      3,
-                    ),
+                  context.currentTime
+                    .toFixed(3),
                 ),
 
               contextState:
@@ -1032,17 +1488,11 @@ export class ListenerAudioPlayer {
             },
           );
 
-          /*
-          |--------------------------------------------------------------------------
-          | Cleanup
-          |--------------------------------------------------------------------------
-          */
-
           try {
             source.disconnect();
           } catch {
             /*
-            | Source may already be disconnected.
+            | Already disconnected.
             */
           }
 
@@ -1061,7 +1511,7 @@ export class ListenerAudioPlayer {
 
       /*
       |--------------------------------------------------------------------------
-      | Start Playback
+      | Start
       |--------------------------------------------------------------------------
       */
 
@@ -1070,45 +1520,64 @@ export class ListenerAudioPlayer {
         this.now();
 
       this.logDiagnostic(
-        "playback_started",
+        "playback_start_requested",
         {
           durationSeconds:
             Number(
               audioBuffer
                 .duration
-                .toFixed(
-                  3,
-                ),
+                .toFixed(3),
             ),
+
+          requestedPlaybackRate,
+
+          actualPlaybackRate,
 
           expectedPlaybackMs:
             Math.round(
               expectedPlaybackMs,
             ),
 
-          playbackRate:
-            this.playbackRate,
+          playbackGraph,
+
+          soundTouchUsed:
+            useSoundTouch,
+
+          contextStateBeforeStart:
+            context.state,
+
+          contextCurrentTimeBeforeStart:
+            Number(
+              context.currentTime
+                .toFixed(3),
+            ),
+        },
+      );
+
+      source.start();
+
+      this.logDiagnostic(
+        "playback_started",
+        {
+          requestedPlaybackRate,
+
+          actualPlaybackRate,
 
           playbackGraph,
 
           soundTouchUsed:
             useSoundTouch,
 
-          contextCurrentTime:
-            Number(
-              context
-                .currentTime
-                .toFixed(
-                  3,
-                ),
-            ),
-
-          contextState:
+          contextStateAfterStart:
             context.state,
+
+          contextCurrentTimeAfterStart:
+            Number(
+              context.currentTime
+                .toFixed(3),
+            ),
         },
       );
-
-      source.start();
     } catch (error) {
       if (
         generation !==
@@ -1143,11 +1612,12 @@ export class ListenerAudioPlayer {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Stop Current Source                                                    */
+  /* Stop                                                                   */
   /* ---------------------------------------------------------------------- */
 
   private stopCurrentSource(
-    invalidateGeneration = true,
+    invalidateGeneration =
+      true,
   ): void {
     if (
       invalidateGeneration
@@ -1170,7 +1640,7 @@ export class ListenerAudioPlayer {
         source.stop();
       } catch {
         /*
-        | Source may already have ended.
+        | Already stopped.
         */
       }
 
@@ -1178,7 +1648,7 @@ export class ListenerAudioPlayer {
         source.disconnect();
       } catch {
         /*
-        | Ignore disconnect errors.
+        | Already disconnected.
         */
       }
     }
@@ -1189,11 +1659,11 @@ export class ListenerAudioPlayer {
       false;
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Stop                                                                   */
-  /* ---------------------------------------------------------------------- */
-
   stop(): void {
+    this.logDiagnostic(
+      "player_stop_requested",
+    );
+
     this.stopCurrentSource(
       true,
     );
@@ -1204,6 +1674,10 @@ export class ListenerAudioPlayer {
   /* ---------------------------------------------------------------------- */
 
   destroy(): void {
+    this.logDiagnostic(
+      "player_destroy_requested",
+    );
+
     this.stop();
 
     const context =
@@ -1218,17 +1692,22 @@ export class ListenerAudioPlayer {
     this.soundTouchRegistrationPromise =
       null;
 
+    this.soundTouchConstructor =
+      null;
+
     this.diagnostics =
       null;
 
     if (context) {
       void context
         .close()
-        .catch(() => {
-          /*
-          | Ignore shutdown errors.
-          */
-        });
+        .catch(
+          () => {
+            /*
+            | Ignore shutdown errors.
+            */
+          },
+        );
     }
   }
 
@@ -1240,9 +1719,8 @@ export class ListenerAudioPlayer {
     return this.playing;
   }
 
-  /* ---------------------------------------------------------------------- */
-
-  getPlaybackRateValue(): number {
+  getPlaybackRateValue():
+    number {
     return this.playbackRate;
   }
 }
