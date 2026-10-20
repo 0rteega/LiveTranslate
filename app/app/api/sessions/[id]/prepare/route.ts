@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -17,7 +18,7 @@ import { prisma } from "@/lib/db";
 /* -------------------------------------------------------------------------- */
 
 const DEFAULT_TRANSLATION_SERVICE_BASE_URL =
-  "http://127.0.0.1:8006";
+  "http://127.0.0.1:8007";
 
 const DEFAULT_OMNIVOICE_SERVICE_BASE_URL =
   "http://127.0.0.1:8004";
@@ -570,7 +571,7 @@ async function checkTranslationHealth():
 Promise<ServiceHealthResult> {
   try {
     const response =
-      await fetch(
+      await websocketFetch(
         TRANSLATION_HEALTH_URL,
         {
           method: "GET",
@@ -693,7 +694,7 @@ async function warmTranslation(
       performance.now();
 
     const response =
-      await fetch(
+      await websocketFetch(
         TRANSLATION_TRANSLATE_URL,
         {
           method: "POST",
@@ -851,7 +852,7 @@ async function checkOmniVoiceHealth():
 Promise<ServiceHealthResult> {
   try {
     const response =
-      await fetch(
+      await websocketFetch(
         OMNIVOICE_HEALTH_URL,
         {
           method: "GET",
@@ -990,7 +991,7 @@ async function warmOmniVoice(
         performance.now();
 
       const response =
-        await fetch(
+        await websocketFetch(
           OMNIVOICE_SPEAK_URL,
           {
             method: "POST",
@@ -1119,7 +1120,7 @@ async function checkSpeechHealth():
 Promise<ServiceHealthResult> {
   try {
     const response =
-      await fetch(
+      await websocketFetch(
         SPEECH_HEALTH_URL,
         {
           method: "GET",
@@ -1312,7 +1313,7 @@ async function warmSpeech(
       performance.now();
 
     const response =
-      await fetch(
+      await websocketFetch(
         SPEECH_TRANSCRIBE_URL,
         {
           method: "POST",

@@ -7,7 +7,7 @@ import {
 } from "./translation-runtime";
 
 import {
-  synthesizeBatch,
+  synthesizeMany,
   RuntimeTTSResult,
 } from "./tts-runtime";
 
@@ -206,7 +206,7 @@ export async function runPipeline(
     performance.now();
 
   const ttsResults =
-    await synthesizeBatch(
+    await synthesizeMany(
       translationEntries.map(
         ([language, text]) => ({
           text,

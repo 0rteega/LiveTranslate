@@ -4,7 +4,7 @@ numpy==2.4.6
 soundfile==0.14.0
 
 fastapi==0.141.1
-uvicorn==0.52.0
+uvicorn[standard]==0.52.0
 
 flashinfer-python==0.6.16
 flashinfer-cubin==0.6.16

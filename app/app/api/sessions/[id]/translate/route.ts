@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 export const dynamic =
   "force-dynamic";
 
@@ -19,7 +20,7 @@ import {
 } from "@/app/runtime/language-registry";
 
 import {
-  synthesizeBatch,
+  synthesizeMany,
   type RuntimeTTSResult,
 } from "@/app/runtime/tts-runtime";
 
@@ -37,7 +38,7 @@ import {
 } from "@/lib/session-store";
 
 import {
-  translateBatch,
+  translateForLanguages,
 } from "@/lib/translation-service";
 
 import {
@@ -422,7 +423,7 @@ async function retrieveAudio(
     );
 
   const response =
-    await fetch(
+    await websocketFetch(
       resolvedAudioUrl,
       {
         cache:
@@ -800,17 +801,15 @@ const buildJobsMs =
   /*
    * tts-runtime.ts now owns:
    *
-   * - provider/model grouping
-   * - batch capability detection
-   * - speakBatch() dispatch
-   * - Promise.all(speak()) fallback
-   * - restoring the original language order
+   * - provider/model selection
+   * - independent WebSocket requests
+   * - preserving the original language order
    */
 const synthesisStartedAt =
   performance.now();
 
 const results =
-  await synthesizeBatch(
+  await synthesizeMany(
     jobs.map(
       (job) => ({
         text:
@@ -1156,7 +1155,7 @@ export async function POST(
         performance.now();
 
       const translations =
-        await translateBatch(
+        await translateForLanguages(
           text,
           sourceLanguage,
           targetLanguages,
@@ -1246,7 +1245,7 @@ export async function POST(
     /*
      * Translation text has already been broadcast.
      * TTS generation now flows through tts-runtime.ts,
-     * which selects batch or scalar execution.
+     * which sends independent WebSocket requests.
      */
     let ttsResult: {
       requestedLanguages: string[];

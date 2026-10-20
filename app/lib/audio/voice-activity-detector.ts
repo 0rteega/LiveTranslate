@@ -33,7 +33,7 @@ export const DEFAULT_VAD_PROFILE: VADProfile = {
   silenceTimeoutMs: 800,
   preSpeechBufferMs: 800,
   minimumSpeechMs: 300,
-  maximumUtteranceMs: 2500,
+  maximumUtteranceMs: 5000,
 };
 
 export interface VoiceActivityDetectorOptions {

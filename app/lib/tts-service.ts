@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 /* --------------------------------------------------------
  * Provider configuration
  * ------------------------------------------------------ */
@@ -82,7 +83,7 @@ async function requestJson<T>(
   url: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(
+  const response = await websocketFetch(
     url,
     {
       ...init,
@@ -737,56 +738,16 @@ export async function speakBatch(
       ),
   };
 
-  try {
-    const response =
-      await requestJson<
-        TTSBatchSpeakResponse
-      >(
-        `${providerUrl}/speak/batch`,
-        {
-          method: "POST",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify(
-            normalizedRequest,
-          ),
-        },
-      );
-
-    if (
-      response.data.batch_size !==
-      normalizedItems.length
-    ) {
-      throw new Error(
-        "TTS provider returned an unexpected batch size: " +
-          `expected=${normalizedItems.length}, ` +
-          `received=${response.data.batch_size}.`,
-      );
-    }
-
-    if (
-      response.data.results.length !==
-      normalizedItems.length
-    ) {
-      throw new Error(
-        "TTS provider returned an unexpected number " +
-          "of batch results.",
-      );
-    }
-
-    return response;
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unknown batch synthesis error.";
-
-    throw new Error(
-      `${provider} batch speech synthesis failed. ${message}`,
-    );
-  }
+  // Compatibility helper: issue scalar requests over the persistent socket.
+  const started = performance.now();
+  const results = await Promise.all(normalizedItems.map(async (item, index) => {
+    const response = await speak({ ...normalizedRequest, ...item, provider, model });
+    return { ...response.data, index, voice: response.data.voice ?? item.voice,
+      save_ms: 0, request: { language: item.language, voice: item.voice } };
+  }));
+  const processing_ms = performance.now() - started;
+  return { success: true, data: { batch_size: results.length, processing_ms,
+    generation_ms: processing_ms, save_total_ms: 0,
+    average_processing_ms: processing_ms / results.length,
+    average_generation_ms: processing_ms / results.length, results } };
 }

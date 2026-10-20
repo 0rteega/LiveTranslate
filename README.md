@@ -26,6 +26,7 @@ Current AI Services:
 
 - 🎙 Speech Service
 - 🌍 Translation Service
+- [TranslateGemma 4B NF4 local translation service](ai-services/translation-gemma/README.md) (port 8008)
 - 🔊 TTS Router
 
 Current AI Providers:

@@ -1,4 +1,5 @@
 'use client';
+import { websocketFetch } from "@/lib/websocket/transport";
 
 import { transcribeAudio } from "@/lib/transcribe";
 import { toSpeechLanguage } from "@/lib/languages";
@@ -153,7 +154,7 @@ export function OperatorConsole() {
   // Fetch sessions
   const fetchSessions = useCallback(async () => {
     try {
-      const res = await fetch('/api/sessions');
+      const res = await websocketFetch('/api/sessions');
       const data = await res.json();
       setSessions(data?.sessions ?? []);
     } catch (e: any) {
@@ -172,7 +173,7 @@ export function OperatorConsole() {
     if (activeSession?.id && activeSession?.status === 'active') {
       const poll = async () => {
         try {
-          const res = await fetch(`/api/sessions/${activeSession.id}`);
+          const res = await websocketFetch(`/api/sessions/${activeSession.id}`);
           const data = await res.json();
           setListenerCount(data?.listenerCount ?? 0);
         } catch (e: any) { /* ignore */ }
@@ -220,7 +221,7 @@ export function OperatorConsole() {
 
     setIsCreating(true);
     try {
-      const res = await fetch('/api/sessions', {
+      const res = await websocketFetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -270,7 +271,7 @@ export function OperatorConsole() {
 
   const fetchQr = async (sessionId: string) => {
     try {
-      const res = await fetch(`/api/sessions/${sessionId}/qrcode`);
+      const res = await websocketFetch(`/api/sessions/${sessionId}/qrcode`);
       const data = await res.json();
       setQrData(data);
     } catch (e: any) {
@@ -284,7 +285,7 @@ export function OperatorConsole() {
     try {
       await stopRecording();
       const fullTranscript = transcript.join('\n');
-      await fetch(`/api/sessions/${activeSession.id}`, {
+      await websocketFetch(`/api/sessions/${activeSession.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'ended', transcript: fullTranscript }),
@@ -300,7 +301,7 @@ export function OperatorConsole() {
   // Download transcript
   const downloadTranscript = async (sessionId: string, sessionName: string) => {
     try {
-      const res = await fetch(`/api/sessions/${sessionId}`);
+      const res = await websocketFetch(`/api/sessions/${sessionId}`);
       const data = await res.json();
       const text = data?.session?.transcript;
       if (!text) {
@@ -379,7 +380,7 @@ export function OperatorConsole() {
     setPreparationResult(null);
 
     try {
-      const response = await fetch(
+      const response = await websocketFetch(
         `/api/sessions/${activeSession.id}/prepare`,
         {
           method: 'POST',
@@ -614,7 +615,7 @@ export function OperatorConsole() {
       translationStartedAt = performance.now();
 
       try {
-        const translationResponse = await fetch(`/api/sessions/${session.id}/translate`, {
+        const translationResponse = await websocketFetch(`/api/sessions/${session.id}/translate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -925,7 +926,7 @@ export function OperatorConsole() {
                             e.stopPropagation();
                             if (!confirm(`Delete session "${s?.name ?? 'Untitled'}"? This cannot be undone.`)) return;
                             try {
-                              const res = await fetch(`/api/sessions/${s.id}`, { method: 'DELETE' });
+                              const res = await websocketFetch(`/api/sessions/${s.id}`, { method: 'DELETE' });
                               if (res.ok) {
                                 setSessions((prev) => (prev ?? []).filter((x: Session) => x.id !== s.id));
                                 if (activeSession?.id === s.id) setActiveSession(null);
@@ -1283,7 +1284,7 @@ export function OperatorConsole() {
                 if (newPassword !== confirmPassword) { setPasswordError('Passwords do not match'); return; }
                 setChangingPassword(true);
                 try {
-                  const res = await fetch('/api/auth/change-password', {
+                  const res = await websocketFetch('/api/auth/change-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ currentPassword, newPassword }),

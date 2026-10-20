@@ -1,0 +1,1450 @@
+{
+  "timestamp": "2026-10-13T16:19:46.926195+00:00",
+  "endpoint": "ws://127.0.0.1:8008/ws",
+  "concurrency": 1,
+  "requests": 30,
+  "elapsed_seconds": 24.64,
+  "median_ms": 800.65,
+  "p95_ms": 972.93,
+  "max_ms": 1403.45,
+  "rows": [
+    {
+      "id": "doctrine_01",
+      "source": "Somos salvos pela graça, mediante a fé em Jesus Cristo.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "gracia",
+        "fe",
+        "Jesucristo"
+      ],
+      "round_trip_ms": 1403.45,
+      "result": {
+        "translations": {
+          "es": "Somos salvos por la gracia, a través de la fe en Jesucristo."
+        },
+        "processing_ms": 1390.62,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 1387.7
+        },
+        "language_inference_ms": {
+          "es": 1385.69
+        },
+        "language_tokenization_ms": {
+          "es": 2.01
+        },
+        "generated_tokens": {
+          "es": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_01",
+      "source": "Somos salvos pela graça, mediante a fé em Jesus Cristo.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "grâce",
+        "foi",
+        "Jésus-Christ"
+      ],
+      "round_trip_ms": 809.06,
+      "result": {
+        "translations": {
+          "fr": "Nous sommes sauvés par la grâce, par la foi en Jésus-Christ."
+        },
+        "processing_ms": 804.88,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 803.63
+        },
+        "language_inference_ms": {
+          "fr": 802.57
+        },
+        "language_tokenization_ms": {
+          "fr": 1.06
+        },
+        "generated_tokens": {
+          "fr": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_01",
+      "source": "Somos salvos pela graça, mediante a fé em Jesus Cristo.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Gnade",
+        "Glaube",
+        "Jesus Christus"
+      ],
+      "round_trip_ms": 960.66,
+      "result": {
+        "translations": {
+          "de": "Wir werden durch die Gnade Gottes errettet, durch den Glauben an Jesus Christus."
+        },
+        "processing_ms": 956.27,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 954.67
+        },
+        "language_inference_ms": {
+          "de": 953.46
+        },
+        "language_tokenization_ms": {
+          "de": 1.21
+        },
+        "generated_tokens": {
+          "de": 20
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_02",
+      "source": "O Espírito Santo nos convence do pecado e nos conduz à verdade.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "Espíritu Santo",
+        "pecado",
+        "verdad"
+      ],
+      "round_trip_ms": 749.84,
+      "result": {
+        "translations": {
+          "es": "El Espíritu Santo nos revela el pecado y nos guía hacia la verdad."
+        },
+        "processing_ms": 746.05,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 744.81
+        },
+        "language_inference_ms": {
+          "es": 743.52
+        },
+        "language_tokenization_ms": {
+          "es": 1.29
+        },
+        "generated_tokens": {
+          "es": 15
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_02",
+      "source": "O Espírito Santo nos convence do pecado e nos conduz à verdade.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "Saint-Esprit",
+        "péché",
+        "vérité"
+      ],
+      "round_trip_ms": 972.93,
+      "result": {
+        "translations": {
+          "fr": "L'Esprit-Saint nous rappelle du péché et nous guide vers la vérité."
+        },
+        "processing_ms": 968.94,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 968.06
+        },
+        "language_inference_ms": {
+          "fr": 966.82
+        },
+        "language_tokenization_ms": {
+          "fr": 1.24
+        },
+        "generated_tokens": {
+          "fr": 19
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_02",
+      "source": "O Espírito Santo nos convence do pecado e nos conduz à verdade.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Heilige Geist",
+        "Sünde",
+        "Wahrheit"
+      ],
+      "round_trip_ms": 860.09,
+      "result": {
+        "translations": {
+          "de": "Der Heilige Geist überzeugen uns von der Sünde und führt uns zur Wahrheit."
+        },
+        "processing_ms": 856.94,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 855.73
+        },
+        "language_inference_ms": {
+          "de": 854.99
+        },
+        "language_tokenization_ms": {
+          "de": 0.74
+        },
+        "generated_tokens": {
+          "de": 18
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_03",
+      "source": "Cristo morreu pelos nossos pecados e ressuscitou ao terceiro dia.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "pecados",
+        "resucitó",
+        "tercer día"
+      ],
+      "round_trip_ms": 816.9,
+      "result": {
+        "translations": {
+          "es": "Cristo murió por nuestros pecados y resucitó el tercer día."
+        },
+        "processing_ms": 813.16,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 812.44
+        },
+        "language_inference_ms": {
+          "es": 811.52
+        },
+        "language_tokenization_ms": {
+          "es": 0.92
+        },
+        "generated_tokens": {
+          "es": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_03",
+      "source": "Cristo morreu pelos nossos pecados e ressuscitou ao terceiro dia.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "péchés",
+        "ressuscité",
+        "troisième jour"
+      ],
+      "round_trip_ms": 850.63,
+      "result": {
+        "translations": {
+          "fr": "Le Christ est mort pour nos péchés et est ressuscité le troisième jour."
+        },
+        "processing_ms": 846.56,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 845.41
+        },
+        "language_inference_ms": {
+          "fr": 844.36
+        },
+        "language_tokenization_ms": {
+          "fr": 1.05
+        },
+        "generated_tokens": {
+          "fr": 18
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_03",
+      "source": "Cristo morreu pelos nossos pecados e ressuscitou ao terceiro dia.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Sünden",
+        "auferstanden",
+        "dritten Tag"
+      ],
+      "round_trip_ms": 807.41,
+      "result": {
+        "translations": {
+          "de": "Jesus starb für unsere Sünden und er ist am dritten Tag auferstanden."
+        },
+        "processing_ms": 803.9,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 802.45
+        },
+        "language_inference_ms": {
+          "de": 801.28
+        },
+        "language_tokenization_ms": {
+          "de": 1.17
+        },
+        "generated_tokens": {
+          "de": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_04",
+      "source": "O arrependimento verdadeiro produz uma mudança de coração e de vida.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "arrepentimiento",
+        "corazón",
+        "vida"
+      ],
+      "round_trip_ms": 800.7,
+      "result": {
+        "translations": {
+          "es": "El verdadero arrepentimiento produce un cambio en el corazón y en la vida."
+        },
+        "processing_ms": 797.24,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 796.42
+        },
+        "language_inference_ms": {
+          "es": 795.57
+        },
+        "language_tokenization_ms": {
+          "es": 0.85
+        },
+        "generated_tokens": {
+          "es": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_04",
+      "source": "O arrependimento verdadeiro produz uma mudança de coração e de vida.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "repentance",
+        "cœur",
+        "vie"
+      ],
+      "round_trip_ms": 741.9,
+      "result": {
+        "translations": {
+          "fr": "Un véritable remords engendre un changement de cœur et de vie."
+        },
+        "processing_ms": 737.59,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 736.95
+        },
+        "language_inference_ms": {
+          "fr": 735.92
+        },
+        "language_tokenization_ms": {
+          "fr": 1.03
+        },
+        "generated_tokens": {
+          "fr": 15
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_04",
+      "source": "O arrependimento verdadeiro produz uma mudança de coração e de vida.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Buße",
+        "Herz",
+        "Leben"
+      ],
+      "round_trip_ms": 735.0,
+      "result": {
+        "translations": {
+          "de": "Echter Reue führt zu einer Veränderung im Herzen und im Leben."
+        },
+        "processing_ms": 731.52,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 730.9
+        },
+        "language_inference_ms": {
+          "de": 730.12
+        },
+        "language_tokenization_ms": {
+          "de": 0.78
+        },
+        "generated_tokens": {
+          "de": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_05",
+      "source": "A justificação é recebida pela fé, não pelas obras.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "justificación",
+        "fe",
+        "obras"
+      ],
+      "round_trip_ms": 682.01,
+      "result": {
+        "translations": {
+          "es": "La justificación es mediante la fe, no por las obras."
+        },
+        "processing_ms": 678.56,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 677.74
+        },
+        "language_inference_ms": {
+          "es": 676.55
+        },
+        "language_tokenization_ms": {
+          "es": 1.19
+        },
+        "generated_tokens": {
+          "es": 14
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_05",
+      "source": "A justificação é recebida pela fé, não pelas obras.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "justification",
+        "foi",
+        "œuvres"
+      ],
+      "round_trip_ms": 764.68,
+      "result": {
+        "translations": {
+          "fr": "La justification est acquise par la foi, et non par les œuvres."
+        },
+        "processing_ms": 761.6,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 760.88
+        },
+        "language_inference_ms": {
+          "fr": 760.01
+        },
+        "language_tokenization_ms": {
+          "fr": 0.87
+        },
+        "generated_tokens": {
+          "fr": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "doctrine_05",
+      "source": "A justificação é recebida pela fé, não pelas obras.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Rechtfertigung",
+        "Glauben",
+        "Werke"
+      ],
+      "round_trip_ms": 757.4,
+      "result": {
+        "translations": {
+          "de": "Die Rechtfertigung erfolgt durch den Glauben, nicht durch Taten."
+        },
+        "processing_ms": 754.38,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 753.91
+        },
+        "language_inference_ms": {
+          "de": 753.0
+        },
+        "language_tokenization_ms": {
+          "de": 0.91
+        },
+        "generated_tokens": {
+          "de": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_01",
+      "source": "A igreja se reunirá para o culto às dez horas da manhã.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "iglesia",
+        "culto"
+      ],
+      "round_trip_ms": 759.58,
+      "result": {
+        "translations": {
+          "es": "La iglesia se reunirá para el culto a las diez de la mañana."
+        },
+        "processing_ms": 755.55,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 754.72
+        },
+        "language_inference_ms": {
+          "es": 753.91
+        },
+        "language_tokenization_ms": {
+          "es": 0.81
+        },
+        "generated_tokens": {
+          "es": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_01",
+      "source": "A igreja se reunirá para o culto às dez horas da manhã.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "église",
+        "culte"
+      ],
+      "round_trip_ms": 799.3,
+      "result": {
+        "translations": {
+          "fr": "L'église se réunira pour la messe à dix heures du matin."
+        },
+        "processing_ms": 795.52,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 794.35
+        },
+        "language_inference_ms": {
+          "fr": 793.56
+        },
+        "language_tokenization_ms": {
+          "fr": 0.79
+        },
+        "generated_tokens": {
+          "fr": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_01",
+      "source": "A igreja se reunirá para o culto às dez horas da manhã.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Gemeinde",
+        "Gottesdienst"
+      ],
+      "round_trip_ms": 800.61,
+      "result": {
+        "translations": {
+          "de": "Die Gemeinde wird um 10 Uhr morgens zur Gottesdienst zusammenkommen."
+        },
+        "processing_ms": 797.17,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 796.6
+        },
+        "language_inference_ms": {
+          "de": 795.5
+        },
+        "language_tokenization_ms": {
+          "de": 1.1
+        },
+        "generated_tokens": {
+          "de": 17
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.08,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_02",
+      "source": "Depois da pregação teremos um momento de oração e ministério.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "predicación",
+        "oración",
+        "ministerio"
+      ],
+      "round_trip_ms": 696.21,
+      "result": {
+        "translations": {
+          "es": "Tras la predicación, habrá un momento de oración y servicio."
+        },
+        "processing_ms": 692.98,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 692.15
+        },
+        "language_inference_ms": {
+          "es": 691.12
+        },
+        "language_tokenization_ms": {
+          "es": 1.03
+        },
+        "generated_tokens": {
+          "es": 14
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_02",
+      "source": "Depois da pregação teremos um momento de oração e ministério.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "prédication",
+        "prière",
+        "ministère"
+      ],
+      "round_trip_ms": 902.59,
+      "result": {
+        "translations": {
+          "fr": "Après la prédication, nous aurons un moment d'adoration et de service."
+        },
+        "processing_ms": 898.75,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 898.1
+        },
+        "language_inference_ms": {
+          "fr": 897.28
+        },
+        "language_tokenization_ms": {
+          "fr": 0.82
+        },
+        "generated_tokens": {
+          "fr": 19
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_02",
+      "source": "Depois da pregação teremos um momento de oração e ministério.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Predigt",
+        "Gebet",
+        "Dienst"
+      ],
+      "round_trip_ms": 840.63,
+      "result": {
+        "translations": {
+          "de": "Nach der Predigt wird es eine Zeit des Gebets und des Dienstes geben."
+        },
+        "processing_ms": 836.68,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 835.66
+        },
+        "language_inference_ms": {
+          "de": 834.58
+        },
+        "language_tokenization_ms": {
+          "de": 1.08
+        },
+        "generated_tokens": {
+          "de": 18
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.24,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_03",
+      "source": "Os presbíteros e diáconos servirão a congregação durante a conferência.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "ancianos",
+        "diáconos",
+        "congregación"
+      ],
+      "round_trip_ms": 872.93,
+      "result": {
+        "translations": {
+          "es": "Los presbíteros y diáconos servirán a la congregación durante la conferencia."
+        },
+        "processing_ms": 869.31,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 868.76
+        },
+        "language_inference_ms": {
+          "es": 867.59
+        },
+        "language_tokenization_ms": {
+          "es": 1.17
+        },
+        "generated_tokens": {
+          "es": 19
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.9,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_03",
+      "source": "Os presbíteros e diáconos servirão a congregação durante a conferência.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "anciens",
+        "diacres",
+        "assemblée"
+      ],
+      "round_trip_ms": 866.4,
+      "result": {
+        "translations": {
+          "fr": "Les prêtres assistants et les diacres assisteront à la communauté pendant la conférence."
+        },
+        "processing_ms": 862.45,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 861.64
+        },
+        "language_inference_ms": {
+          "fr": 860.66
+        },
+        "language_tokenization_ms": {
+          "fr": 0.98
+        },
+        "generated_tokens": {
+          "fr": 19
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.9,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_03",
+      "source": "Os presbíteros e diáconos servirão a congregação durante a conferência.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Ältesten",
+        "Diakone",
+        "Gemeinde"
+      ],
+      "round_trip_ms": 884.49,
+      "result": {
+        "translations": {
+          "de": "Die Priester und Diakone werden während der Konferenz dem Volk dienen."
+        },
+        "processing_ms": 880.79,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 880.2
+        },
+        "language_inference_ms": {
+          "de": 879.34
+        },
+        "language_tokenization_ms": {
+          "de": 0.86
+        },
+        "generated_tokens": {
+          "de": 18
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3117.9,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_04",
+      "source": "Vamos participar da Ceia do Senhor em memória de Cristo.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "Cena del Señor",
+        "memoria",
+        "Cristo"
+      ],
+      "round_trip_ms": 746.33,
+      "result": {
+        "translations": {
+          "es": "Participaremos en la cena en honor a Cristo, en recuerdo del Señor."
+        },
+        "processing_ms": 742.43,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 741.39
+        },
+        "language_inference_ms": {
+          "es": 740.32
+        },
+        "language_tokenization_ms": {
+          "es": 1.07
+        },
+        "generated_tokens": {
+          "es": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.76,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_04",
+      "source": "Vamos participar da Ceia do Senhor em memória de Cristo.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "Cène",
+        "mémoire",
+        "Christ"
+      ],
+      "round_trip_ms": 744.58,
+      "result": {
+        "translations": {
+          "fr": "Nous participerons à la Cène du Seigneur, en mémoire de Christ."
+        },
+        "processing_ms": 740.54,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 739.91
+        },
+        "language_inference_ms": {
+          "fr": 738.79
+        },
+        "language_tokenization_ms": {
+          "fr": 1.12
+        },
+        "generated_tokens": {
+          "fr": 16
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.76,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_04",
+      "source": "Vamos participar da Ceia do Senhor em memória de Cristo.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Abendmahl",
+        "Gedächtnis",
+        "Christus"
+      ],
+      "round_trip_ms": 871.57,
+      "result": {
+        "translations": {
+          "de": "Wir nehmen an der Feier des Herrn teil, im Gedenken an Christus."
+        },
+        "processing_ms": 867.65,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 867.08
+        },
+        "language_inference_ms": {
+          "de": 865.95
+        },
+        "language_tokenization_ms": {
+          "de": 1.13
+        },
+        "generated_tokens": {
+          "de": 18
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.76,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_05",
+      "source": "Os novos convertidos serão batizados nas águas no domingo.",
+      "target_language": "es",
+      "repeat": 0,
+      "expected_keywords": [
+        "nuevos convertidos",
+        "bautizados",
+        "agua"
+      ],
+      "round_trip_ms": 690.91,
+      "result": {
+        "translations": {
+          "es": "Los recién convertidos serán bautizados en el agua el domingo."
+        },
+        "processing_ms": 686.5,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "es": 0
+        },
+        "language_processing_ms": {
+          "es": 685.73
+        },
+        "language_inference_ms": {
+          "es": 684.37
+        },
+        "language_tokenization_ms": {
+          "es": 1.36
+        },
+        "generated_tokens": {
+          "es": 14
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_05",
+      "source": "Os novos convertidos serão batizados nas águas no domingo.",
+      "target_language": "fr",
+      "repeat": 0,
+      "expected_keywords": [
+        "nouveaux convertis",
+        "baptisés",
+        "eau"
+      ],
+      "round_trip_ms": 730.48,
+      "result": {
+        "translations": {
+          "fr": "Les nouveaux convertis seront baptisés dans l'eau le dimanche."
+        },
+        "processing_ms": 725.89,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "fr": 0
+        },
+        "language_processing_ms": {
+          "fr": 725.29
+        },
+        "language_inference_ms": {
+          "fr": 724.59
+        },
+        "language_tokenization_ms": {
+          "fr": 0.7
+        },
+        "generated_tokens": {
+          "fr": 15
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    },
+    {
+      "id": "church_05",
+      "source": "Os novos convertidos serão batizados nas águas no domingo.",
+      "target_language": "de",
+      "repeat": 0,
+      "expected_keywords": [
+        "Neubekehrten",
+        "getauft",
+        "Wasser"
+      ],
+      "round_trip_ms": 721.62,
+      "result": {
+        "translations": {
+          "de": "Die neuen Konvertiten werden am Sonntag in den Wasser getauft."
+        },
+        "processing_ms": 717.97,
+        "queue_ms": 0.01,
+        "provider": "translategemma",
+        "model": "google/translategemma-4b-it",
+        "precision": "nf4",
+        "device": "cuda:0",
+        "workers_used": [
+          0
+        ],
+        "worker_assignments": {
+          "de": 0
+        },
+        "language_processing_ms": {
+          "de": 717.12
+        },
+        "language_inference_ms": {
+          "de": 716.4
+        },
+        "language_tokenization_ms": {
+          "de": 0.72
+        },
+        "generated_tokens": {
+          "de": 15
+        },
+        "memory": {
+          "allocated_mb": 3092.01,
+          "reserved_mb": 4248.0,
+          "peak_allocated_mb": 3116.92,
+          "gpu_free_mb": 6734.0,
+          "gpu_total_mb": 12226.56
+        }
+      }
+    }
+  ],
+  "note": "Latency includes connection setup. Quality requires human review; keywords are not a quality score."
+}

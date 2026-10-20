@@ -85,3 +85,7 @@ build/
 tsconfig.tsbuildinfo
 # Local AI models
 ai-services/translation-openvino/models/
+
+# TranslateGemma downloads and isolated environment
+ai-services/translation-gemma/models/
+ai-services/translation-gemma/.venv/

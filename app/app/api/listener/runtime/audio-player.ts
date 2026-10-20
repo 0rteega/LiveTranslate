@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 /*
 |--------------------------------------------------------------------------
 | Listener Audio Player
@@ -241,7 +242,7 @@ export class ListenerAudioPlayer {
     */
 
     try {
-      void fetch(
+      void websocketFetch(
         "/api/listener/log",
         {
           method:

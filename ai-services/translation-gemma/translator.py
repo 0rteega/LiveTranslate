@@ -1,0 +1,133 @@
+"""One GPU model, NF4 double quantization, serialized inference and bounded context."""
+from threading import Lock
+from time import perf_counter
+
+import config
+
+
+class TranslationInputError(ValueError):
+    pass
+
+
+def normalize_language(code):
+    code = code.strip().replace("_", "-")
+    parts = code.split("-")
+    if len(parts) > 2 or not parts[0].isalpha() or len(parts[0]) != 2:
+        raise TranslationInputError(f"Invalid language code: {code}")
+    if len(parts) == 2 and (len(parts[1]) != 2 or not parts[1].isalpha()):
+        raise TranslationInputError(f"Invalid regional language code: {code}")
+    return parts[0].lower() + ("-" + parts[1].upper() if len(parts) == 2 else "")
+
+
+def translation_messages(text, source, target):
+    return [{"role": "user", "content": [{"type": "text", "text": text,
+             "source_lang_code": normalize_language(source),
+             "target_lang_code": normalize_language(target)}]}]
+
+
+class Translator:
+    def __init__(self):
+        self.model = self.processor = self.torch = None
+        self.lock = Lock()
+        self.load_seconds = None
+
+    @property
+    def ready(self):
+        return self.model is not None and self.processor is not None
+
+    def load(self):
+        import torch
+        from transformers import AutoProcessor, Gemma3ForConditionalGeneration, BitsAndBytesConfig
+        if not torch.cuda.is_available():
+            raise RuntimeError("TranslateGemma NF4 requires a CUDA GPU; no CPU fallback is configured")
+        started = perf_counter()
+        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                        bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
+        processor = AutoProcessor.from_pretrained(config.MODEL_PATH, local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR)
+        model = Gemma3ForConditionalGeneration.from_pretrained(
+            config.MODEL_PATH, quantization_config=quantization,
+            device_map={"": config.DEVICE_INDEX}, torch_dtype=dtype,
+            attn_implementation="sdpa", local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR,
+        ).eval()
+        self.processor, self.model, self.torch = processor, model, torch
+        self.load_seconds = round(perf_counter() - started, 3)
+
+    def memory(self):
+        if not self.ready:
+            return {}
+        torch = self.torch
+        free, total = torch.cuda.mem_get_info(config.DEVICE_INDEX)
+        mb = 1024 * 1024
+        return {"allocated_mb": round(torch.cuda.memory_allocated(config.DEVICE_INDEX) / mb, 2),
+                "reserved_mb": round(torch.cuda.memory_reserved(config.DEVICE_INDEX) / mb, 2),
+                "peak_allocated_mb": round(torch.cuda.max_memory_allocated(config.DEVICE_INDEX) / mb, 2),
+                "gpu_free_mb": round(free / mb, 2), "gpu_total_mb": round(total / mb, 2)}
+
+    def translate(self, text, source, targets):
+        if not self.ready:
+            raise RuntimeError("Translation model is not loaded")
+        started = perf_counter()
+        source = normalize_language(source)
+        targets = list(dict.fromkeys(normalize_language(code) for code in targets))
+        with self.lock:
+            acquired = perf_counter()
+            # Validate every template/input before starting any inference.
+            prepared = {}
+            tokenization = {}
+            for target in targets:
+                if target == source:
+                    continue
+                token_started = perf_counter()
+                try:
+                    inputs = self.processor.apply_chat_template(
+                        translation_messages(text, source, target), tokenize=True,
+                        add_generation_prompt=True, return_dict=True, return_tensors="pt",
+                    )
+                except (ValueError, TypeError) as error:
+                    raise TranslationInputError(str(error)) from error
+                if inputs["input_ids"].shape[-1] > config.MAX_INPUT_TOKENS:
+                    raise TranslationInputError("Input exceeds the model context budget; send a shorter completed sentence")
+                prepared[target] = inputs
+                tokenization[target] = round((perf_counter() - token_started) * 1000, 2)
+            translations, timings, inference, generated_tokens = {}, {}, {}, {}
+            torch = self.torch
+            torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
+            for target in targets:
+                if target == source:
+                    translations[target] = text
+                    timings[target] = inference[target] = tokenization[target] = 0.0
+                    generated_tokens[target] = 0
+                    continue
+                inputs = prepared[target].to(self.model.device)
+                input_length = inputs["input_ids"].shape[-1]
+                torch.cuda.synchronize(config.DEVICE_INDEX)
+                inference_started = perf_counter()
+                with torch.inference_mode():
+                    output = self.model.generate(**inputs, max_new_tokens=config.MAX_NEW_TOKENS,
+                                                 do_sample=False, num_beams=1, use_cache=True)
+                torch.cuda.synchronize(config.DEVICE_INDEX)
+                inference[target] = round((perf_counter() - inference_started) * 1000, 2)
+                tokens = output[0, input_length:]
+                generated_tokens[target] = len(tokens)
+                eos = self.model.generation_config.eos_token_id
+                eos = eos if isinstance(eos, list) else [eos]
+                if len(tokens) >= config.MAX_NEW_TOKENS and int(tokens[-1]) not in eos:
+                    raise RuntimeError("Translation reached its token limit; shorten the input or increase GEMMA_MAX_NEW_TOKENS")
+                translated = self.processor.decode(tokens, skip_special_tokens=True).strip()
+                if not translated:
+                    raise RuntimeError(f"Model returned an empty translation for {target}")
+                translations[target] = translated
+                timings[target] = round(tokenization[target] + inference[target], 2)
+                del output, inputs, tokens
+            return {"translations": translations, "processing_ms": round((perf_counter() - started) * 1000, 2),
+                    "queue_ms": round((acquired - started) * 1000, 2),
+                    "provider": config.PROVIDER, "model": config.MODEL_ID, "precision": "nf4",
+                    "device": f"cuda:{config.DEVICE_INDEX}", "workers_used": [0],
+                    "worker_assignments": {target: 0 for target in targets},
+                    "language_processing_ms": timings, "language_inference_ms": inference,
+                    "language_tokenization_ms": tokenization, "generated_tokens": generated_tokens,
+                    "memory": self.memory()}
+
+
+translator = Translator()

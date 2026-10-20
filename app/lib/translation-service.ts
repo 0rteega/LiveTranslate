@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 import {
   getTranslationCode,
 } from "@/app/runtime/language-registry";
@@ -84,7 +85,7 @@ async function requestJson<T>(
   path: string,
   init?: RequestInit
 ): Promise<T> {
-  const response = await fetch(
+  const response = await websocketFetch(
     `${TRANSLATION_SERVICE_URL}${path}`,
     {
       ...init,
@@ -204,18 +205,25 @@ export async function translate(
     target_languages: targetLanguages,
   };
 
-  return requestJson<TranslateResponse>(
-    "/translate",
-    {
+  const responses = await Promise.all(targetLanguages.map(language =>
+    requestJson<TranslateResponse>("/translate", {
       method: "POST",
-      body: JSON.stringify(
-        normalizedRequest
-      ),
-    }
-  );
+      body: JSON.stringify({ ...normalizedRequest, target_languages: [language] }),
+    })
+  ));
+  return {
+    ...responses[0],
+    translations: Object.assign({}, ...responses.map(result => result.translations)),
+    processing_ms: Math.max(...responses.map(result => result.processing_ms)),
+    workers_used: Array.from(new Set(responses.flatMap(result => result.workers_used ?? []))),
+    worker_assignments: Object.assign({}, ...responses.map(result => result.worker_assignments)),
+    language_processing_ms: Object.assign({}, ...responses.map(result => result.language_processing_ms)),
+    language_inference_ms: Object.assign({}, ...responses.map(result => result.language_inference_ms)),
+    language_tokenization_ms: Object.assign({}, ...responses.map(result => result.language_tokenization_ms)),
+  };
 }
 
-export async function translateBatch(
+export async function translateForLanguages(
   text: string,
   sourceLanguage: string,
   targetLanguages: TargetLanguage[],

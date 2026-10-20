@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -338,7 +339,7 @@ export async function POST(
      * to the existing frontend contract.
      */
     const audioResponse =
-      await fetch(
+      await websocketFetch(
         audioUrl,
         {
           cache:

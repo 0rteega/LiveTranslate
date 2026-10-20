@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 /*
 |--------------------------------------------------------------------------
 | Listener Logger
@@ -27,7 +28,7 @@ export async function logListener(
   payload: ListenerLogPayload,
 ): Promise<void> {
   try {
-    await fetch(
+    await websocketFetch(
       "/api/listener/log",
       {
         method: "POST",

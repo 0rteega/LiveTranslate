@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 export const dynamic = "force-dynamic";
 
 import {
@@ -97,7 +98,7 @@ async function parseServiceResponse(
  */
 export async function GET() {
   try {
-    const response = await fetch(
+    const response = await websocketFetch(
       SPEECH_HEALTH_URL,
       {
         method: "GET",
@@ -282,7 +283,7 @@ export async function POST(
       }
     }
 
-    const response = await fetch(
+    const response = await websocketFetch(
       SPEECH_TRANSCRIBE_URL,
       {
         method: "POST",

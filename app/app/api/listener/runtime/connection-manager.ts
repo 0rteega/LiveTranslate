@@ -1,3 +1,4 @@
+import { websocketUrl } from "@/lib/websocket/transport";
 /*
 |--------------------------------------------------------------------------
 | Connection Manager
@@ -66,7 +67,7 @@ export class ConnectionManager {
     >();
 
   private eventSource:
-    EventSource | null =
+    WebSocket | null =
     null;
 
   private reconnectTimer:
@@ -254,8 +255,8 @@ export class ConnectionManager {
       undefined;
 
     this.eventSource =
-      new EventSource(
-        `/api/sessions/${this.options.sessionId}/listen?${query.toString()}`,
+      new WebSocket(
+        websocketUrl(`/ws/sessions/${encodeURIComponent(this.options.sessionId)}/listen?${query.toString()}`),
       );
 
     this.eventSource.onopen =
@@ -286,7 +287,7 @@ export class ConnectionManager {
         );
       };
 
-    this.eventSource.onerror =
+    this.eventSource.onclose =
       () => {
         this.handleError();
       };
@@ -419,6 +420,7 @@ export class ConnectionManager {
     if (
       this.eventSource
     ) {
+      this.eventSource.onclose = null;
       this.eventSource.close();
 
       this.eventSource =

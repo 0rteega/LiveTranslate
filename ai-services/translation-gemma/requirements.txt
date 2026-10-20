@@ -1,0 +1,9 @@
+# CUDA-enabled PyTorch is installed separately (see README).
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+transformers==4.57.3
+accelerate>=1.2,<2
+bitsandbytes>=0.49,<1
+sentencepiece>=0.2,<1
+pillow>=11,<13
+protobuf>=5,<7

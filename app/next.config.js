@@ -6,6 +6,9 @@ const nextConfig = {
   output: process.env.NEXT_OUTPUT_MODE,
   productionBrowserSourceMaps: false,
   experimental: {
+    // Preserve Node's optional native-addon loading in ws. Bundling it can
+    // turn a missing bufferutil addon into an object without mask/unmask.
+    serverComponentsExternalPackages: ['ws'],
     outputFileTracingRoot: path.join(__dirname, '../'),
   },
   eslint: {

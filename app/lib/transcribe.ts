@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 export type TranscriptionContext = {
   sessionId?: string;
   sessionName?: string;
@@ -127,7 +128,7 @@ export async function transcribeAudio(
   }
 
   const response =
-    await fetch(
+    await websocketFetch(
       "/api/transcribe",
       {
         method: "POST",

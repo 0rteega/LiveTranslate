@@ -1,3 +1,4 @@
+import { websocketFetch } from "@/lib/websocket/transport";
 const SPEECH_API = "http://localhost:8000";
 
 /* --------------------------------------------------------
@@ -80,7 +81,7 @@ export interface SpeechTranscriptionRequest {
  * ------------------------------------------------------ */
 
 export async function getSpeechHealth(): Promise<SpeechHealth> {
-  const response = await fetch(
+  const response = await websocketFetch(
     `${SPEECH_API}/health`,
     {
       cache: "no-store",
@@ -101,7 +102,7 @@ export async function getSpeechHealth(): Promise<SpeechHealth> {
  * ------------------------------------------------------ */
 
 export async function getSpeechConfig(): Promise<SpeechConfig> {
-  const response = await fetch(
+  const response = await websocketFetch(
     `${SPEECH_API}/config`,
     {
       cache: "no-store",
@@ -122,7 +123,7 @@ export async function getSpeechConfig(): Promise<SpeechConfig> {
  * ------------------------------------------------------ */
 
 export async function getSpeechMetrics(): Promise<SpeechMetrics> {
-  const response = await fetch(
+  const response = await websocketFetch(
     `${SPEECH_API}/metrics`,
     {
       cache: "no-store",
@@ -143,7 +144,7 @@ export async function getSpeechMetrics(): Promise<SpeechMetrics> {
  * ------------------------------------------------------ */
 
 export async function loadSpeechModel() {
-  const response = await fetch(
+  const response = await websocketFetch(
     `${SPEECH_API}/load`,
     {
       cache: "no-store",
@@ -214,7 +215,7 @@ export async function transcribeAudio(
   }
 
   const response =
-    await fetch(
+    await websocketFetch(
       `${SPEECH_API}/transcribe`,
       {
         method: "POST",

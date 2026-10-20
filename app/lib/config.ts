@@ -5,5 +5,5 @@ export const API = {
 
   translation:
     process.env.NEXT_PUBLIC_TRANSLATION_API ??
-    "http://127.0.0.1:8001",
+    "http://127.0.0.1:8007",
 };

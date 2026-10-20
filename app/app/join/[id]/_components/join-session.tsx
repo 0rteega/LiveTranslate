@@ -1,4 +1,5 @@
 'use client';
+import { websocketFetch } from "@/lib/websocket/transport";
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Languages, Volume2, VolumeX, Radio, ArrowLeft, Headphones, AlertCircle, Loader2, WifiOff, RefreshCw } from 'lucide-react';
@@ -98,7 +99,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     const fetchSessionInfo = async () => {
       try {
-        const res = await fetch(`/api/sessions/${sessionId}`);
+        const res = await websocketFetch(`/api/sessions/${sessionId}`);
         if (res.ok) {
           const data = await res.json();
           if (data?.session) {
