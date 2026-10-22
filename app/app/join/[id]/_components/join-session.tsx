@@ -6,6 +6,7 @@ import { Languages, Volume2, VolumeX, Radio, ArrowLeft, Headphones, AlertCircle,
 import Link from 'next/link';
 import { SUPPORTED_LANGUAGES, LANGUAGE_MAP } from '@/lib/constants';
 import type { LanguageCode } from '@/lib/constants';
+import { TranscriptReader } from './transcript-reader';
 
 
 import {
@@ -20,35 +21,6 @@ function getTranslationLanguage(code: string) {
     code
   );
 }
-
-interface TranslationMessage {
-  type: string;
-  text: string;
-  originalText?: string;
-  language?: string;
-  timestamp?: string;
-  sessionId?: string;
-  sessionName?: string;
-  runId?: string;
-  chunkSequence?: number;
-  session_id?: string;
-  session_name?: string;
-  run_id?: string;
-  chunk_sequence?: number;
-  sequence?: number;
-  metadata?: {
-    sessionId?: string;
-    sessionName?: string;
-    runId?: string;
-    chunkSequence?: number;
-    session_id?: string;
-    session_name?: string;
-    run_id?: string;
-    chunk_sequence?: number;
-    sequence?: number;
-  };
-}
-
 
 export function JoinSession({ sessionId }: { sessionId: string }) {
   const [selectedLang, setSelectedLang] = useState<LanguageCode | null>(null);
@@ -554,24 +526,12 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
             </div>
           )}
 
-          <div className="space-y-3">
-            {(messages ?? []).map((msg: TranslationMessage, i: number) => (
-              <div
-                key={i}
-                className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 animate-in fade-in slide-in-from-bottom-2 duration-300"
-              >
-                <p className="text-base sm:text-lg leading-relaxed">{msg?.text ?? ''}</p>
-                {msg?.originalText &&
-                  speakerTranslationLanguage !==
-                    getTranslationLanguage(msg.language ?? "") && (
-                  <p className="text-xs sm:text-sm text-white/30 mt-2 border-t border-white/5 pt-2">
-                    Original: {msg.originalText}
-                  </p>
-                )}
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
+          <TranscriptReader
+            messages={messages ?? []}
+            sourceLanguage={speakerTranslationLanguage}
+            translationLanguage={getTranslationLanguage(selectedLang)}
+          />
+          <div ref={messagesEndRef} />
         </div>
       </div>
 
