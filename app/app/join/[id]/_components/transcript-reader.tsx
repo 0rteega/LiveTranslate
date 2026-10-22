@@ -132,11 +132,11 @@ export function TranscriptReader({
           return (
             <article key={index} className="break-words rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
               {displayOriginal && (
-                <p className={`${TEXT_SIZES[textSize].className} font-semibold leading-relaxed whitespace-pre-wrap`}>
+                <p className={`${TEXT_SIZES[textSize].className} text-white/70 leading-relaxed whitespace-pre-wrap`}>
                   {original}
                 </p>
               )}
-              <p className={`${TEXT_SIZES[textSize].className} leading-relaxed whitespace-pre-wrap ${displayOriginal ? 'mt-2 border-t border-white/10 pt-2 text-white/70' : 'font-semibold'}`}>
+              <p className={`${TEXT_SIZES[textSize].className} font-semibold text-white leading-relaxed whitespace-pre-wrap ${displayOriginal ? 'mt-2 border-t border-white/10 pt-2' : ''}`}>
                 {message.text}
               </p>
             </article>

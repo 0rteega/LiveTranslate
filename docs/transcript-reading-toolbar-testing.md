@@ -13,7 +13,8 @@ message delivery are unaffected.
 
 1. Start a session with a source language and a different listener language.
    Join its listener link and select that language.
-2. Speak several passages. Confirm originals appear above their translations.
+2. Speak several passages. Confirm muted originals appear above bold, bright
+   translations. Translations should stay bold and bright with originals off.
 3. Confirm header buttons appear in order: Audio, Text size, Original text.
    Scroll through a long transcript and confirm all three stay visible.
 4. Toggle Original text off. Confirm only originals disappear, translations stay
