@@ -6,7 +6,7 @@ import { Languages, Volume2, VolumeX, Radio, ArrowLeft, Headphones, AlertCircle,
 import Link from 'next/link';
 import { SUPPORTED_LANGUAGES, LANGUAGE_MAP } from '@/lib/constants';
 import type { LanguageCode } from '@/lib/constants';
-import { TranscriptReader } from './transcript-reader';
+import { TranscriptReader, TranscriptReadingControls, useTranscriptReading } from './transcript-reader';
 
 
 import {
@@ -23,6 +23,7 @@ function getTranslationLanguage(code: string) {
 }
 
 export function JoinSession({ sessionId }: { sessionId: string }) {
+  const reading = useTranscriptReading();
   const [selectedLang, setSelectedLang] = useState<LanguageCode | null>(null);
   const [connected, setConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -449,22 +450,22 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
     <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button onClick={handleDisconnect} className="p-2 rounded-lg hover:bg-white/10 transition-colors">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+            <button onClick={handleDisconnect} className="shrink-0 p-2 rounded-lg hover:bg-white/10 transition-colors">
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">{currentLang?.flag}</span>
-              <div>
-                <span className="font-medium text-sm sm:text-base">{currentLang?.name}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="hidden min-[380px]:inline text-2xl">{currentLang?.flag}</span>
+              <div className="min-w-0">
+                <span className="block truncate font-medium text-sm sm:text-base">{currentLang?.name}</span>
                 {sessionInfo?.name && (
-                  <p className="text-[11px] sm:text-xs text-white/40 leading-tight">{sessionInfo.name}</p>
+                  <p className="truncate text-[11px] sm:text-xs text-white/40 leading-tight">{sessionInfo.name}</p>
                 )}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             {connected && (
               <span className="flex items-center gap-1.5 text-xs text-green-400">
                 <Radio className="w-3 h-3 animate-pulse" /> <span className="hidden sm:inline">Live</span>
@@ -481,11 +482,16 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
               </span>
             )}
             <button
+              type="button"
+              aria-label="Enable audio"
+              aria-pressed={audioEnabled}
+              title={audioEnabled ? 'Mute audio' : 'Enable audio'}
               onClick={handleToggleAudio}
-              className={`p-2 rounded-lg transition-colors ${audioEnabled ? 'bg-violet-500/20 text-violet-400' : 'bg-white/10 text-white/50'}`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 transition-colors ${audioEnabled ? 'bg-violet-500/20 text-violet-400' : 'bg-white/10 text-white/50'}`}
             >
               {audioEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
             </button>
+            <TranscriptReadingControls reading={reading} />
           </div>
         </div>
       </header>
@@ -527,6 +533,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
           )}
 
           <TranscriptReader
+            reading={reading}
             messages={messages ?? []}
             sourceLanguage={speakerTranslationLanguage}
             translationLanguage={getTranslationLanguage(selectedLang)}
