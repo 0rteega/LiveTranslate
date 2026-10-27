@@ -27,7 +27,7 @@ export async function transcribeAudio(
   audio: Blob,
   language?: string,
   context?: TranscriptionContext
-): Promise<string> {
+): Promise<{ transcript: string; language?: string }> {
   const formData =
     new FormData();
 
@@ -166,7 +166,8 @@ export async function transcribeAudio(
   const result =
     await response.json();
 
-  return (
-    result.data?.transcript ?? ""
-  );
+  return {
+    transcript: result.data?.transcript ?? "",
+    language: result.data?.language,
+  };
 }

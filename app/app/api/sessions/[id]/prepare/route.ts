@@ -11,6 +11,7 @@ import {
 } from "next/server";
 
 import { prisma } from "@/lib/db";
+import { getTranslationCode } from "@/app/runtime/language-registry";
 
 
 /* -------------------------------------------------------------------------- */
@@ -32,6 +33,7 @@ const SPEECH_WARMUP_RUNS = 1;
 
 const TRANSLATION_WARMUP_TEXT =
   "Guiados pelo Espírito Santo, demonstramos misericórdia, humildade e amor uns pelos outros.";
+const TRANSLATION_WARMUP_SOURCE_LANGUAGE = "pt";
 
 const OMNIVOICE_MODEL =
   "k2-fsa/OmniVoice";
@@ -601,22 +603,22 @@ Promise<ServiceHealthResult> {
       payload,
     };
   } catch (error: unknown) {
+    const message = error instanceof Error
+      ? error.message
+      : "Translation service unavailable.";
+    const connectionError = `Translation health check failed at ${TRANSLATION_HEALTH_URL}: ${message}`;
+    console.error("[Conference preparation]", connectionError);
     return {
       reachable: false,
       responseOk: false,
       ready: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Translation service unavailable.",
+      error: connectionError,
     };
   }
 }
 
 
 async function warmTranslation(
-  sourceConfiguration:
-    ConferenceLanguagePreparation,
   targetConfigurations:
     ConferenceLanguagePreparation[],
   session: {
@@ -637,9 +639,9 @@ async function warmTranslation(
   translations: Record<string, string>;
   totalMs: number;
 }> {
-  const sourceLanguage =
-    sourceConfiguration
-      .translationLanguage;
+  // The fixed warm-up sample is Portuguese, regardless of the session's
+  // source setting (which may be "auto" until speech detection runs).
+  const sourceLanguage = TRANSLATION_WARMUP_SOURCE_LANGUAGE;
 
   const targetLanguages =
     Array.from(
@@ -647,8 +649,7 @@ async function warmTranslation(
         targetConfigurations
           .map(
             (configuration) =>
-              configuration
-                .translationLanguage,
+              getTranslationCode(configuration.translationLanguage),
           )
           .filter(
             (language) =>
@@ -1554,7 +1555,6 @@ export async function POST(
 
     const translationWarmup =
       await warmTranslation(
-        sourceConfiguration,
         targetConfigurations,
         {
           id: session.id,

@@ -26,7 +26,15 @@ source .venv/bin/activate
 python app.py
 ```
 
-Startup loads and warms the model before accepting requests. Use one process, without `--workers` or `--reload`, to avoid duplicate GPU models. There is no CPU offload fallback. All inference calls are serialized to keep GPU memory bounded; concurrent language requests queue and expose `queue_ms`.
+Startup loads and warms the model before accepting requests. Use one process, without `--workers` or `--reload`, to avoid duplicate GPU models. There is no CPU offload fallback. Each request batches all distinct target languages into one generation call using left padding. Requests remain serialized; concurrent requests queue and expose `queue_ms`. Larger batches require more GPU memory.
+
+The app sends all target languages in one translation request. Responses include `batch_size` (excluding source-language passthrough). Per-language inference and tokenization timings report shared batch durations, not isolated language costs. `generated_tokens` counts each row through its first end token and excludes subsequent batch padding. The whole request fails if any row is truncated or empty.
+
+Run CPU-only batch regression tests without loading model weights:
+
+```bash
+.venv/bin/python test_batch_inference.py
+```
 
 After the first complete download, start fully offline:
 
@@ -86,3 +94,5 @@ python -m unittest discover -s tests -v
 `requirements-lock.txt` records the tested environment; its CUDA packages use the CUDA 13 PyTorch index shown above.
 
 The tests validate template construction, decoding, input limits, token-limit errors and route behavior without downloading or loading GPU weights. Real quality and latency are measured by the benchmark.
+
+Known leading English/Portuguese translation preambles (for example, “OK, here's your translation:”) are removed before publication. Ordinary acknowledgments and phrases inside the translation remain intact. Cleanup is skipped when source text explicitly mentions translation, to preserve legitimate spoken content. This is a conservative output filter, not a guarantee against every possible model commentary.

@@ -52,6 +52,11 @@ export interface VoiceActivityDetectorOptions {
    */
   onAudioLevel?: (level: number) => void;
 
+  /** Optional diagnostics for emitted segments and minimum-speech discards. */
+  onDiagnostic?: (value: VADUtteranceMetadata & {
+    sequence: number; sampleCount: number; emitted: boolean;
+  }) => void;
+
   /**
    * Optional callback for detector state changes.
    */
@@ -152,6 +157,12 @@ export class VoiceActivityDetector {
   private peakLevel = 0;
 
   private stopping = false;
+  private nextFrameAt: number | null = null;
+  private continuationAt: number | null = null;
+  private continuationLastSpeechAt: number | null = null;
+  private isContinuation = false;
+  private sequence = 0;
+  private readonly onDiagnostic?: VoiceActivityDetectorOptions['onDiagnostic'];
 
   constructor(options: VoiceActivityDetectorOptions) {
     this.profile = this.validateProfile({
@@ -160,6 +171,7 @@ export class VoiceActivityDetector {
     });
 
     this.onUtterance = options.onUtterance;
+    this.onDiagnostic = options.onDiagnostic;
     this.onAudioLevel = options.onAudioLevel;
     this.onStateChange = options.onStateChange;
     this.onError = options.onError;
@@ -296,6 +308,18 @@ export class VoiceActivityDetector {
   }
 
   private processAudioFrame(samples: Float32Array, now: number): void {
+    // Use captured sample counts rather than callback scheduling intervals.
+    const frameDurationMs = samples.length / this.getSampleRate() * 1000;
+    now = (this.nextFrameAt ?? now - frameDurationMs) + frameDurationMs;
+    this.nextFrameAt = now;
+    if (this.continuationAt !== null) {
+      this.speechStartedAt = this.continuationAt;
+      this.lastSpeechAt = this.continuationLastSpeechAt;
+      this.continuationAt = null;
+      this.continuationLastSpeechAt = null;
+      this.isContinuation = true;
+      this.setState('speaking');
+    }
     const level = this.calculateRms(samples);
     this.onAudioLevel?.(level);
 
@@ -426,9 +450,17 @@ export class VoiceActivityDetector {
       speechDurationMs >= this.profile.minimumSpeechMs &&
       this.utteranceSampleCount > 0;
 
+    const lastSpeechAt = this.lastSpeechAt;
+    const emitted = shouldEmit || this.isContinuation;
+    const sampleCount = this.utteranceSampleCount;
     this.resetUtteranceState();
+    // Continue on the next frame without replaying audio or gating quiet tails.
+    if (reason === 'maximum-duration' && emitted && !this.stopping) {
+      this.continuationAt = endedAt;
+      this.continuationLastSpeechAt = lastSpeechAt;
+    }
 
-    if (shouldEmit) {
+    if (emitted) {
       const wavBlob = this.encodeWav(
         chunks,
         sampleRate,
@@ -456,7 +488,12 @@ export class VoiceActivityDetector {
       }
     }
 
-    if (!this.stopping && this.state !== 'error') {
+    this.onDiagnostic?.({
+      reason, startedAt, endedAt, durationMs, speechDurationMs,
+      peakLevel, averageLevel, mimeType: 'audio/wav', sampleRate,
+      sequence: ++this.sequence, sampleCount, emitted,
+    });
+    if (!this.stopping && this.state !== 'error' && this.continuationAt === null) {
       this.setState('listening');
     }
   }
@@ -542,10 +579,15 @@ export class VoiceActivityDetector {
     this.preSpeechChunks = [];
     this.preSpeechSampleCount = 0;
     this.stopping = false;
+    this.nextFrameAt = null;
+    this.sequence = 0;
     this.resetUtteranceState();
   }
 
   private resetUtteranceState(): void {
+    this.continuationAt = null;
+    this.continuationLastSpeechAt = null;
+    this.isContinuation = false;
     this.utteranceChunks = [];
     this.utteranceSampleCount = 0;
     this.detectedSpeechSampleCount = 0;

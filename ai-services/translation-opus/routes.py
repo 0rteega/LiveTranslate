@@ -13,6 +13,9 @@ from config import (
     MAX_NEW_TOKENS,
     MODEL_ID,
     NUM_BEAMS,
+    LENGTH_PENALTY,
+    NO_REPEAT_NGRAM_SIZE,
+    EARLY_STOPPING,
     NUM_STREAMS,
     PERFORMANCE_HINT,
     PORT,
@@ -185,6 +188,9 @@ def config() -> dict[str, Any]:
             MAX_NEW_TOKENS
         ),
         "num_beams": NUM_BEAMS,
+        "length_penalty": LENGTH_PENALTY,
+        "no_repeat_ngram_size": NO_REPEAT_NGRAM_SIZE,
+        "early_stopping": EARLY_STOPPING,
         "openvino_config": (
             openvino_config
         ),

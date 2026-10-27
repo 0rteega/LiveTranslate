@@ -54,9 +54,13 @@ MAX_NEW_TOKENS = int(
 NUM_BEAMS = int(
     os.getenv(
         "OPUS_NUM_BEAMS",
-        "1",
+        "5",
     )
 )
+
+LENGTH_PENALTY = float(os.getenv("OPUS_LENGTH_PENALTY", "0.8"))
+NO_REPEAT_NGRAM_SIZE = int(os.getenv("OPUS_NO_REPEAT_NGRAM_SIZE", "3"))
+EARLY_STOPPING = os.getenv("OPUS_EARLY_STOPPING", "true").lower() == "true"
 
 WARMUP_RUNS = int(
     os.getenv(

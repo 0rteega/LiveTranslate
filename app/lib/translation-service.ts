@@ -154,7 +154,7 @@ export async function translate(
 ): Promise<TranslateResponse> {
   const text = request.text.trim();
   const sourceLanguage =
-    request.source_language.trim().toLowerCase();
+    getTranslationCode(request.source_language);
 
   if (!text) {
     throw new Error(
@@ -172,7 +172,7 @@ export async function translate(
     new Set(
       request.target_languages
         .map((language) =>
-          language.trim().toLowerCase()
+          getTranslationCode(language)
         )
         .filter(
           (language) =>
@@ -205,22 +205,10 @@ export async function translate(
     target_languages: targetLanguages,
   };
 
-  const responses = await Promise.all(targetLanguages.map(language =>
-    requestJson<TranslateResponse>("/translate", {
-      method: "POST",
-      body: JSON.stringify({ ...normalizedRequest, target_languages: [language] }),
-    })
-  ));
-  return {
-    ...responses[0],
-    translations: Object.assign({}, ...responses.map(result => result.translations)),
-    processing_ms: Math.max(...responses.map(result => result.processing_ms)),
-    workers_used: Array.from(new Set(responses.flatMap(result => result.workers_used ?? []))),
-    worker_assignments: Object.assign({}, ...responses.map(result => result.worker_assignments)),
-    language_processing_ms: Object.assign({}, ...responses.map(result => result.language_processing_ms)),
-    language_inference_ms: Object.assign({}, ...responses.map(result => result.language_inference_ms)),
-    language_tokenization_ms: Object.assign({}, ...responses.map(result => result.language_tokenization_ms)),
-  };
+  return requestJson<TranslateResponse>("/translate", {
+    method: "POST",
+    body: JSON.stringify(normalizedRequest),
+  });
 }
 
 export async function translateForLanguages(

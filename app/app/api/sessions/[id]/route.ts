@@ -17,7 +17,7 @@ export async function GET(
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
     const listenerCount = sessionStore.getListenerCount(session.id);
-    return NextResponse.json({ session, listenerCount });
+    return NextResponse.json({ session, listenerCount, listenersByLanguage: sessionStore.getListenerCountByLanguage(session.id) });
   } catch (error: any) {
     console.error('Failed to fetch session:', error);
     return NextResponse.json({ error: 'Failed to fetch session' }, { status: 500 });

@@ -3,6 +3,7 @@ from threading import Lock
 from time import perf_counter
 
 import config
+from translation_output import clean_translation_output
 
 
 class TranslationInputError(ValueError):
@@ -25,6 +26,19 @@ def translation_messages(text, source, target):
              "target_lang_code": normalize_language(target)}]}]
 
 
+def configure_greedy_generation(model):
+    """Match existing greedy calls without inheriting sampling-only settings."""
+    generation = model.generation_config
+    generation.do_sample = False
+    generation.temperature = 1.0
+    generation.top_p = 1.0
+    generation.top_k = 50
+    # Match generate()'s existing EOS fallback, preserving all stop tokens.
+    if generation.pad_token_id is None:
+        eos = generation.eos_token_id
+        generation.pad_token_id = eos[0] if isinstance(eos, list) else eos
+
+
 class Translator:
     def __init__(self):
         self.model = self.processor = self.torch = None
@@ -44,12 +58,16 @@ class Translator:
         dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
         quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                         bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
-        processor = AutoProcessor.from_pretrained(config.MODEL_PATH, local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR)
+        processor = AutoProcessor.from_pretrained(config.MODEL_PATH, local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR, use_fast=False)
         model = Gemma3ForConditionalGeneration.from_pretrained(
             config.MODEL_PATH, quantization_config=quantization,
-            device_map={"": config.DEVICE_INDEX}, torch_dtype=dtype,
+            device_map={"": config.DEVICE_INDEX}, dtype=dtype,
             attn_implementation="sdpa", local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR,
         ).eval()
+        configure_greedy_generation(model)
+        processor.tokenizer.padding_side = "left"
+        if processor.tokenizer.pad_token_id is None:
+            processor.tokenizer.pad_token_id = model.generation_config.pad_token_id
         self.processor, self.model, self.torch = processor, model, torch
         self.load_seconds = round(perf_counter() - started, 3)
 
@@ -72,56 +90,62 @@ class Translator:
         targets = list(dict.fromkeys(normalize_language(code) for code in targets))
         with self.lock:
             acquired = perf_counter()
-            # Validate every template/input before starting any inference.
-            prepared = {}
-            tokenization = {}
-            for target in targets:
-                if target == source:
-                    continue
+            batch_targets = [target for target in targets if target != source]
+            translations = {source: text} if source in targets else {}
+            timings, inference, tokenization, generated_tokens = {}, {}, {}, {}
+            if source in targets:
+                timings[source] = inference[source] = tokenization[source] = 0.0
+                generated_tokens[source] = 0
+            torch = self.torch
+            torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
+            if batch_targets:
                 token_started = perf_counter()
                 try:
                     inputs = self.processor.apply_chat_template(
-                        translation_messages(text, source, target), tokenize=True,
-                        add_generation_prompt=True, return_dict=True, return_tensors="pt",
+                        [translation_messages(text, source, target) for target in batch_targets],
+                        tokenize=True, padding=True, add_generation_prompt=True,
+                        return_dict=True, return_tensors="pt",
                     )
                 except (ValueError, TypeError) as error:
                     raise TranslationInputError(str(error)) from error
-                if inputs["input_ids"].shape[-1] > config.MAX_INPUT_TOKENS:
-                    raise TranslationInputError("Input exceeds the model context budget; send a shorter completed sentence")
-                prepared[target] = inputs
-                tokenization[target] = round((perf_counter() - token_started) * 1000, 2)
-            translations, timings, inference, generated_tokens = {}, {}, {}, {}
-            torch = self.torch
-            torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
-            for target in targets:
-                if target == source:
-                    translations[target] = text
-                    timings[target] = inference[target] = tokenization[target] = 0.0
-                    generated_tokens[target] = 0
-                    continue
-                inputs = prepared[target].to(self.model.device)
+                # Left-padded decoder-only batches share the same prompt width.
                 input_length = inputs["input_ids"].shape[-1]
+                if input_length > config.MAX_INPUT_TOKENS:
+                    raise TranslationInputError("Input exceeds the model context budget; send a shorter completed sentence")
+                tokenization_ms = round((perf_counter() - token_started) * 1000, 2)
+                inputs = inputs.to(self.model.device)
                 torch.cuda.synchronize(config.DEVICE_INDEX)
                 inference_started = perf_counter()
                 with torch.inference_mode():
                     output = self.model.generate(**inputs, max_new_tokens=config.MAX_NEW_TOKENS,
                                                  do_sample=False, num_beams=1, use_cache=True)
                 torch.cuda.synchronize(config.DEVICE_INDEX)
-                inference[target] = round((perf_counter() - inference_started) * 1000, 2)
-                tokens = output[0, input_length:]
-                generated_tokens[target] = len(tokens)
+                inference_ms = round((perf_counter() - inference_started) * 1000, 2)
                 eos = self.model.generation_config.eos_token_id
                 eos = eos if isinstance(eos, list) else [eos]
-                if len(tokens) >= config.MAX_NEW_TOKENS and int(tokens[-1]) not in eos:
-                    raise RuntimeError("Translation reached its token limit; shorten the input or increase GEMMA_MAX_NEW_TOKENS")
-                translated = self.processor.decode(tokens, skip_special_tokens=True).strip()
-                if not translated:
-                    raise RuntimeError(f"Model returned an empty translation for {target}")
-                translations[target] = translated
-                timings[target] = round(tokenization[target] + inference[target], 2)
-                del output, inputs, tokens
+                for index, target in enumerate(batch_targets):
+                    tokens = output[index, input_length:]
+                    # Finished rows are padded while longer translations continue.
+                    # Count through the first EOS, excluding padding after it.
+                    token_ids = tokens.tolist()
+                    end = next((i + 1 for i, token in enumerate(token_ids) if token in eos), None)
+                    if end is None:
+                        raise RuntimeError("Translation reached its token limit; shorten the input or increase GEMMA_MAX_NEW_TOKENS")
+                    tokens = tokens[:end]
+                    generated_tokens[target] = end
+                    translated = clean_translation_output(
+                        self.processor.decode(tokens, skip_special_tokens=True), text
+                    )
+                    if not translated:
+                        raise RuntimeError(f"Model returned an empty translation for {target}")
+                    translations[target] = translated
+                    # These are shared batch durations, not individual GPU timings.
+                    tokenization[target] = tokenization_ms
+                    inference[target] = inference_ms
+                    timings[target] = round(tokenization_ms + inference_ms, 2)
+                del output, inputs
             return {"translations": translations, "processing_ms": round((perf_counter() - started) * 1000, 2),
-                    "queue_ms": round((acquired - started) * 1000, 2),
+                    "queue_ms": round((acquired - started) * 1000, 2), "batch_size": len(batch_targets),
                     "provider": config.PROVIDER, "model": config.MODEL_ID, "precision": "nf4",
                     "device": f"cuda:{config.DEVICE_INDEX}", "workers_used": [0],
                     "worker_assignments": {target: 0 for target in targets},

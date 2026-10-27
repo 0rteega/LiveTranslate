@@ -1,6 +1,7 @@
 'use client';
 import { websocketFetch } from "@/lib/websocket/transport";
 
+import { useAudioInput } from "@/hooks/use-audio-input";
 import { transcribeAudio } from "@/lib/transcribe";
 import { toSpeechLanguage } from "@/lib/languages";
 import {
@@ -89,15 +90,21 @@ interface ConferencePreparationResult {
 }
 
 const MAX_LATENCY_HISTORY = 100;
+// Temporary comparison: retain dictionaries, but omit live Speech hotwords.
+const ENABLE_SPEECH_HOTWORDS = false;
 
 export function OperatorConsole() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const audioInput = useAudioInput(activeSession?.status === 'active' ? activeSession.id : undefined);
   const [transcript, setTranscript] = useState<string[]>([]);
+  const [selectedTranslationLanguage, setSelectedTranslationLanguage] = useState<string | null>(null);
+  const [translationHistory, setTranslationHistory] = useState<Record<string, string[]>>({});
   const [qrData, setQrData] = useState<{ qrDataUrl: string; joinUrl: string } | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [listenerCount, setListenerCount] = useState(0);
+  const [listenersByLanguage, setListenersByLanguage] = useState<Record<string, number>>({});
   const [isCreating, setIsCreating] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [isPreparingConference, setIsPreparingConference] = useState(false);
@@ -142,6 +149,10 @@ export function OperatorConsole() {
   useEffect(() => {
     setPreparationResult(null);
     setIsPreparingConference(false);
+    setSelectedTranslationLanguage(null);
+    setTranslationHistory({});
+    setListenerCount(0);
+    setListenersByLanguage({});
   }, [activeSession?.id]);
 
   useEffect(() => {
@@ -175,7 +186,11 @@ export function OperatorConsole() {
         try {
           const res = await websocketFetch(`/api/sessions/${activeSession.id}`);
           const data = await res.json();
+          if (activeSessionRef.current?.id !== activeSession.id) return;
           setListenerCount(data?.listenerCount ?? 0);
+          const counts = data?.listenersByLanguage ?? {};
+          setListenersByLanguage(counts);
+          setSelectedTranslationLanguage(current => current && (counts[current] ?? 0) > 0 ? current : null);
         } catch (e: any) { /* ignore */ }
       };
       poll();
@@ -284,6 +299,7 @@ export function OperatorConsole() {
     if (!activeSession?.id) return;
     try {
       await stopRecording();
+      audioInput.stop();
       const fullTranscript = transcript.join('\n');
       await websocketFetch(`/api/sessions/${activeSession.id}`, {
         method: 'PATCH',
@@ -439,8 +455,15 @@ export function OperatorConsole() {
       runIdRef.current = crypto.randomUUID();
       processingQueueRef.current = Promise.resolve();
 
+      const inputStream = audioInput.stream.current?.active
+        ? audioInput.stream.current
+        : await audioInput.start();
       const detector = new VoiceActivityDetector({
+        stream: inputStream,
         profile: DEFAULT_VAD_PROFILE,
+        onDiagnostic: process.env.NODE_ENV === 'development'
+          ? (diagnostic) => console.debug('[VAD segment]', diagnostic)
+          : undefined,
         onUtterance: (blob, metadata) => {
           enqueueUtterance(blob, metadata);
         },
@@ -554,6 +577,7 @@ export function OperatorConsole() {
           [];
 
         const hotwords =
+          !ENABLE_SPEECH_HOTWORDS ||
           session.sourceLanguage === "auto" ||
           !speechLanguage
             ? undefined
@@ -576,7 +600,7 @@ export function OperatorConsole() {
         const transcriptionStartedAt =
           performance.now();
 
-        text = (
+        const transcription =
           await transcribeAudio(
             blob,
             speechLanguage,
@@ -587,8 +611,21 @@ export function OperatorConsole() {
               chunkSequence: sequenceId,
               hotwords,
             },
-          )
-        ).trim();
+          );
+        text = transcription.transcript.trim();
+
+        const translationSourceLanguage =
+          session.sourceLanguage.trim().toLowerCase() === "auto"
+            ? transcription.language?.trim()
+            : session.sourceLanguage;
+
+        if (
+          text &&
+          (!translationSourceLanguage ||
+            translationSourceLanguage.toLowerCase() === "auto")
+        ) {
+          throw new Error("Speech language detection returned no language. Please select a source language and try again.");
+        }
 
         transcriptionMs =
           performance.now() -
@@ -620,7 +657,7 @@ export function OperatorConsole() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text,
-            sourceLanguage: session.sourceLanguage,
+            sourceLanguage: translationSourceLanguage,
             sessionName: session.name,
             runId,
             chunkSequence: sequenceId,
@@ -637,6 +674,18 @@ export function OperatorConsole() {
               errorBody ? `: ${errorBody}` : ''
             }`
           );
+        }
+        const data = await translationResponse.json();
+        if (activeSessionRef.current?.id === session.id) {
+          setTranslationHistory((previous) => {
+            const next = { ...previous };
+            for (const translation of data.translations ?? []) {
+              if (typeof translation.code === 'string' && typeof translation.text === 'string') {
+                next[translation.code] = [...(next[translation.code] ?? []), translation.text];
+              }
+            }
+            return next;
+          });
         }
       } finally {
         setIsTranslating(false);
@@ -1129,10 +1178,43 @@ export function OperatorConsole() {
                 <p className="text-white/60 text-sm mb-6">
                   Start recording to capture conference audio. Speech will be transcribed and translated automatically.
                 </p>
+                <div className="mb-6 space-y-4">
+                  <div>
+                    <label htmlFor="audio-input" className="mb-2 block text-sm font-medium">Audio input</label>
+                    <select
+                      id="audio-input"
+                      value={audioInput.deviceId}
+                      disabled={isRecording || audioInput.busy}
+                      onChange={(event) => {
+                        const id = event.target.value;
+                        audioInput.setDeviceId(id);
+                        void audioInput.start(id).catch(() => {});
+                      }}
+                      className="w-full rounded-xl border border-white/20 bg-[#302b63] p-3 text-sm disabled:opacity-50"
+                    >
+                      <option value="">System default microphone</option>
+                      {audioInput.devices.filter(device => device.deviceId).map((device, index) => (
+                        <option key={device.deviceId} value={device.deviceId}>{device.label || `Audio input ${index + 1}`}</option>
+                      ))}
+                    </select>
+                    <p className="mt-2 text-xs text-white/50">Allow microphone access to see device names and the live signal level. Stop recording to change the source.</p>
+                  </div>
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+                      <span>Input level</span>
+                      <span className="text-white/60">{!audioInput.monitoring ? (audioInput.busy ? 'Connecting audio…' : 'Audio unavailable') : audioInput.peak >= 0.98 ? 'Too loud / clipping' : audioInput.levelDb < -45 ? 'Quiet / no signal' : audioInput.levelDb < -30 ? 'Low signal' : 'Good level'}</span>
+                    </div>
+                    <div role="meter" aria-label="Audio input level" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(audioInput.levelDb)} aria-valuetext={`${Math.round(audioInput.levelDb)} dBFS`} className="h-3 overflow-hidden rounded-full bg-white/10">
+                      <div className={`h-full transition-all duration-100 ${audioInput.peak >= 0.98 ? 'bg-red-400' : audioInput.levelDb < -30 ? 'bg-amber-400' : 'bg-green-400'}`} style={{ width: `${audioInput.monitoring ? Math.min(100, Math.max(0, (audioInput.levelDb + 60) / 60 * 100)) : 0}%` }} />
+                    </div>
+                    <div className="mt-1 flex justify-between text-xs text-white/40"><span>Quiet</span><span>{audioInput.monitoring ? `${Math.round(audioInput.levelDb)} dBFS` : '—'}</span><span>Loud</span></div>
+                  </div>
+                  {audioInput.error && <p role="alert" className="text-sm text-red-300">{audioInput.error}</p>}
+                </div>
                 <div className="flex items-center gap-4">
                   <button
                     onClick={isRecording ? stopRecording : startRecording}
-                    disabled={!isRecording && (!preparationResult?.success || isPreparingConference)}
+                    disabled={!isRecording && (!preparationResult?.success || isPreparingConference || audioInput.busy)}
                     className={`px-8 py-4 rounded-xl font-semibold text-lg transition-all flex items-center gap-3 disabled:cursor-not-allowed disabled:opacity-50 ${
                       isRecording
                         ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
@@ -1183,9 +1265,13 @@ export function OperatorConsole() {
                       ),
                     )
                     .map((lang) => (
-                      <div
+                      <button
+                        type="button"
                         key={lang.code}
-                        className="flex items-center gap-3 rounded-xl bg-white/5 p-3"
+                        aria-pressed={selectedTranslationLanguage === lang.code}
+                        disabled={(listenersByLanguage[lang.code] ?? 0) === 0}
+                        onClick={() => setSelectedTranslationLanguage(lang.code)}
+                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40 disabled:cursor-not-allowed ${selectedTranslationLanguage === lang.code ? 'border-violet-400 bg-violet-500/25' : 'border-transparent bg-white/5 hover:bg-white/10'}`}
                       >
                         <span className="text-2xl">
                           {lang.flag}
@@ -1197,22 +1283,28 @@ export function OperatorConsole() {
                           <p className="text-xs text-white/40">
                             {lang.nativeName}
                           </p>
+                          <p className="mt-1 flex items-center gap-1 text-xs text-white/50">
+                            <Users className="h-3.5 w-3.5" />
+                            {listenersByLanguage[lang.code] ?? 0} listener{(listenersByLanguage[lang.code] ?? 0) !== 1 ? 's' : ''}
+                          </p>
                         </div>
-                      </div>
+                      </button>
                     ))}
                 </div>
               </div>
             </div>
 
+            <div className="grid gap-4 lg:grid-cols-2 sm:gap-6">
             {/* Transcript */}
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
-              <div className="flex items-center justify-between mb-4">
+            <div className="min-w-0 rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="font-display text-lg font-semibold flex items-center gap-2">
                   <Volume2 className="w-5 h-5 text-violet-400" />
                   Live Transcript (Original)
                 </h3>
-                {(transcript?.length ?? 0) > 0 && (
                   <button
+                    type="button"
+                    disabled={transcript.length === 0}
                     onClick={() => {
                       const blob = new Blob([transcript.join('\n')], { type: 'text/plain' });
                       const url = URL.createObjectURL(blob);
@@ -1224,12 +1316,11 @@ export function OperatorConsole() {
                       document.body.removeChild(a);
                       URL.revokeObjectURL(url);
                     }}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 transition-colors text-sm font-medium"
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Download className="w-4 h-4" />
                     Download Transcript
                   </button>
-                )}
               </div>
               {(transcript?.length ?? 0) === 0 ? (
                 <div className="flex items-center gap-3 text-white/40 py-8 justify-center">
@@ -1237,14 +1328,49 @@ export function OperatorConsole() {
                   <p>No transcript yet. Start recording to see speech transcription here.</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                <div className="h-96 space-y-2 overflow-y-auto">
                   {(transcript ?? []).map((text: string, i: number) => (
-                    <div key={i} className="p-3 rounded-xl bg-white/5 text-sm leading-relaxed">
+                    <div key={i} className="p-3 rounded-xl bg-white/5 text-sm leading-relaxed break-words">
                       {text}
                     </div>
                   ))}
                 </div>
               )}
+            </div>
+            <div className="min-w-0 rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h3 className="font-display text-lg font-semibold flex items-center gap-2">
+                  <Languages className="w-5 h-5 text-violet-400" />
+                  Live Translation{selectedTranslationLanguage ? ` (${SUPPORTED_LANGUAGES.find(language => language.code === selectedTranslationLanguage)?.name ?? selectedTranslationLanguage})` : ''}
+                </h3>
+                <button
+                  type="button"
+                  disabled={!selectedTranslationLanguage || !(translationHistory[selectedTranslationLanguage]?.length)}
+                  onClick={() => {
+                    if (!selectedTranslationLanguage) return;
+                    const blob = new Blob([(translationHistory[selectedTranslationLanguage] ?? []).join('\n')], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `${(activeSession?.name ?? 'session').replace(/[^a-zA-Z0-9]/g, '_')}_translation_${selectedTranslationLanguage}.txt`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="flex items-center gap-2 rounded-lg bg-violet-500/20 px-4 py-2 text-sm text-violet-300 hover:bg-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Download className="w-4 h-4" /> Download Translation
+                </button>
+              </div>
+              <div className="h-96 overflow-y-auto space-y-2" aria-live="polite" aria-relevant="additions text">
+                {!selectedTranslationLanguage ? (
+                  <p className="py-12 text-center text-sm text-white/40">Select a language with active listeners above to view live translation.</p>
+                ) : !(translationHistory[selectedTranslationLanguage]?.length) ? (
+                  <p className="py-12 text-center text-sm text-white/40">Waiting for translations. New translations will appear here while recording.</p>
+                ) : translationHistory[selectedTranslationLanguage].map((line, index) => (
+                  <div key={index} className="rounded-xl bg-white/5 p-3 text-sm break-words">{line}</div>
+                ))}
+              </div>
+            </div>
             </div>
 
             {/* Back */}

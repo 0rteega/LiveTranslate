@@ -44,7 +44,8 @@ def translate(request: TranslateRequest):
         record(result["processing_ms"])
         add("Translation", "INFO", "TranslateGemma translation completed", **context,
             duration_ms=result["processing_ms"], metadata={"sourceLanguage": request.source_language,
-            "targetLanguages": request.target_languages, "queueMs": result["queue_ms"], "memory": result["memory"]})
+            "targetLanguages": request.target_languages, "batchSize": result["batch_size"],
+            "queueMs": result["queue_ms"], "memory": result["memory"]})
         return result
     except TranslationInputError as error:
         raise HTTPException(422, str(error)) from error

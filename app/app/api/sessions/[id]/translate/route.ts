@@ -1012,6 +1012,16 @@ export async function POST(
       ) ??
       "en";
 
+    if (sourceLanguage.toLowerCase() === "auto") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "A detected speech language is required for translation when automatic detection is selected.",
+        },
+        { status: 400 },
+      );
+    }
+
     const sessionName =
       normalizeOptionalString(
         body.sessionName,

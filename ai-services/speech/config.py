@@ -10,7 +10,7 @@ MODEL_NAME = "large-v3"
 # Transcription Settings
 # ==========================================
 
-BEAM_SIZE = 5
+BEAM_SIZE = 8
 
 TEMPERATURE = 0.0
 
