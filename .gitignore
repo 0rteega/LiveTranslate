@@ -89,3 +89,7 @@ ai-services/translation-openvino/models/
 # TranslateGemma downloads and isolated environment
 ai-services/translation-gemma/models/
 ai-services/translation-gemma/.venv/
+
+# Hy-MT2 local model snapshots and runtime artifacts
+ai-services/translation-hymt/models/
+ai-services/translation-hymt/benchmarks/results/

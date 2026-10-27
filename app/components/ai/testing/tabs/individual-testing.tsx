@@ -69,7 +69,7 @@ export default function IndividualTesting({
           </h2>
 
           <p className="mt-2 text-muted-foreground">
-            Validate multilingual translation using Qwen3.
+            Validate multilingual translation using the active local translation provider.
           </p>
 
         </div>
