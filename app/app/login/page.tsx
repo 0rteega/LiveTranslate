@@ -76,10 +76,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white flex flex-col">
       <header className="px-6 py-4">
         <Link href="/" className="flex items-center gap-3 w-fit">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-teal-500 to-teal-800 flex items-center justify-center">
             <Languages className="w-5 h-5 text-white" />
           </div>
           <span className="font-display text-xl font-bold tracking-tight">LiveTranslate</span>
@@ -98,7 +98,7 @@ export default function LoginPage() {
                 </p>
                 <button
                   onClick={() => { setPendingApproval(false); setIsSignup(false); setError(''); }}
-                  className="text-sm text-violet-400 hover:text-violet-300 transition-colors"
+                  className="text-sm text-teal-400 hover:text-teal-300 transition-colors"
                 >
                   Back to login
                 </button>
@@ -123,7 +123,7 @@ export default function LoginPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your name"
-                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                     />
                   </div>
                 </div>
@@ -139,7 +139,7 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="your@email.com"
                     required
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -154,7 +154,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={isSignup ? 'Min 6 characters' : 'Your password'}
                     required
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -166,7 +166,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-semibold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 font-semibold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 {isSignup ? 'Create Account' : 'Sign In'}
@@ -176,7 +176,7 @@ export default function LoginPage() {
             <div className="mt-6 text-center">
               <button
                 onClick={() => { setIsSignup(!isSignup); setError(''); }}
-                className="text-sm text-violet-400 hover:text-violet-300 transition-colors"
+                className="text-sm text-teal-400 hover:text-teal-300 transition-colors"
               >
                 {isSignup ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
               </button>

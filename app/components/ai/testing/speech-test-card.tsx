@@ -68,7 +68,7 @@ export default function SpeechEngineCard({
           <button
             type="button"
             onClick={onLoadModel}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-white transition hover:bg-indigo-700"
+            className="rounded-lg bg-teal-600 px-4 py-2 text-white transition hover:bg-teal-700"
           >
             Load Model
           </button>

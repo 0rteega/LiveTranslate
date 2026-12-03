@@ -303,7 +303,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   // --- Session ended (before language selection) ---
   if (hasSessionEnded && !selectedLang) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white flex items-center justify-center">
         <div className="text-center px-6">
           <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-6">
             <AlertCircle className="w-10 h-10 text-white/60" />
@@ -312,7 +312,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
           <p className="text-white/60 mb-6">This translation session has concluded.</p>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 font-semibold"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 font-semibold"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Home
@@ -337,10 +337,10 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
       : [];
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white">
+      <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white">
         <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-teal-500 to-teal-800 flex items-center justify-center">
               <Languages className="w-5 h-5 text-white" />
             </div>
             <span className="font-display text-xl font-bold tracking-tight">LiveTranslate</span>
@@ -348,7 +348,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
         </header>
 
         <div className="max-w-[600px] mx-auto px-4 sm:px-6 py-10 sm:py-16 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/20 text-violet-300 text-sm mb-6">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-teal-500/20 text-teal-300 text-sm mb-6">
             <Headphones className="w-4 h-4" />
             Join Translation Session
           </div>
@@ -398,7 +398,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
                       lang.code as LanguageCode,
                     )
                   }
-                  className="group p-4 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-violet-500/40 transition-all duration-300 text-left active:scale-[0.97]"
+                  className="group p-4 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-teal-500/40 transition-all duration-300 text-left active:scale-[0.97]"
                 >
                   <span className="text-3xl sm:text-4xl block mb-2 sm:mb-3">
                     {lang.flag}
@@ -427,7 +427,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
   // Session ended (after connected)
   if (hasSessionEnded) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white flex items-center justify-center">
         <div className="text-center px-6">
           <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-6">
             <AlertCircle className="w-10 h-10 text-white/60" />
@@ -436,7 +436,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
           <p className="text-white/60 mb-6">The translation session has been concluded by the presenter.</p>
           <button
             onClick={handleDisconnect}
-            className="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 font-semibold"
+            className="px-6 py-3 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 font-semibold"
           >
             Choose Another Language
           </button>
@@ -447,7 +447,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
   // Translation view
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
@@ -477,7 +477,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
               </span>
             )}
             {isSpeaking && (
-              <span className="flex items-center gap-1 text-xs text-violet-400">
+              <span className="flex items-center gap-1 text-xs text-teal-400">
                 <Volume2 className="w-3 h-3 animate-pulse" />
               </span>
             )}
@@ -487,7 +487,7 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
               aria-pressed={audioEnabled}
               title={audioEnabled ? 'Mute audio' : 'Enable audio'}
               onClick={handleToggleAudio}
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 transition-colors ${audioEnabled ? 'bg-violet-500/20 text-violet-400' : 'bg-white/10 text-white/50'}`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 transition-colors ${audioEnabled ? 'bg-teal-500/20 text-teal-400' : 'bg-white/10 text-white/50'}`}
             >
               {audioEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
             </button>
@@ -544,8 +544,8 @@ export function JoinSession({ sessionId }: { sessionId: string }) {
 
       {/* Audio indicator */}
       {audioEnabled && (messages?.length ?? 0) > 0 && (
-        <div className="sticky bottom-0 px-4 sm:px-6 py-3 bg-gradient-to-t from-[#24243e] to-transparent">
-          <div className="max-w-[800px] mx-auto flex items-center gap-2 text-violet-400 text-sm">
+        <div className="sticky bottom-0 px-4 sm:px-6 py-3 bg-gradient-to-t from-[#141415] to-transparent">
+          <div className="max-w-[800px] mx-auto flex items-center gap-2 text-teal-400 text-sm">
             <Volume2 className="w-4 h-4" />
             {isSpeaking ? 'Speaking...' : 'AI voice enabled'}
           </div>

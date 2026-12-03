@@ -120,7 +120,7 @@ export default function TranslationSettingsCard({
 
         <button
           disabled
-          className="cursor-not-allowed rounded-lg bg-indigo-600 px-5 py-2 font-medium text-white opacity-50"
+          className="cursor-not-allowed rounded-lg bg-teal-600 px-5 py-2 font-medium text-white opacity-50"
         >
           Save Configuration
         </button>

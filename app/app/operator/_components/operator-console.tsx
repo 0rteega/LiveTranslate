@@ -715,12 +715,12 @@ export function OperatorConsole() {
   const isSessionActive = activeSession?.status === 'active';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white">
+    <div className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white">
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-teal-500 to-teal-800 flex items-center justify-center">
               <Languages className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <span className="font-display text-lg sm:text-xl font-bold tracking-tight">LiveTranslate</span>
@@ -763,7 +763,7 @@ export function OperatorConsole() {
                     value={sessionName}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSessionName(e.target.value)}
                     placeholder="Session name (e.g., 'Keynote Day 1')"
-                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                     onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && createSession()}
                   />
 
@@ -787,14 +787,14 @@ export function OperatorConsole() {
                           }
                           className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all text-left ${
                             selected
-                              ? "bg-violet-600/30 border-violet-500 text-white shadow-md shadow-violet-500/10"
+                              ? "bg-teal-600/30 border-teal-500 text-white shadow-md shadow-teal-500/10"
                               : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:border-white/20"
                           }`}
                         >
                           <span
                             className={
                               language.code === "auto"
-                                ? "flex min-w-10 items-center justify-center text-xs font-bold tracking-wide text-violet-200"
+                                ? "flex min-w-10 items-center justify-center text-xs font-bold tracking-wide text-teal-200"
                                 : "flex min-w-10 items-center justify-center text-sm font-semibold"
                             }
                           >
@@ -831,7 +831,7 @@ export function OperatorConsole() {
                         </p>
                       </div>
 
-                      <span className="shrink-0 rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-200">
+                      <span className="shrink-0 rounded-full bg-teal-500/15 px-2.5 py-1 text-xs font-medium text-teal-200">
                         {selectedListenerLanguages.length} selected
                       </span>
                     </div>
@@ -856,7 +856,7 @@ export function OperatorConsole() {
                               }
                               className={`relative flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                                 selected
-                                  ? "border-violet-500 bg-violet-600/30 text-white shadow-md shadow-violet-500/10"
+                                  ? "border-teal-500 bg-teal-600/30 text-white shadow-md shadow-teal-500/10"
                                   : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:bg-white/10"
                               }`}
                             >
@@ -876,7 +876,7 @@ export function OperatorConsole() {
                               <span
                                 className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border ${
                                   selected
-                                    ? "border-violet-400 bg-violet-500 text-white"
+                                    ? "border-teal-400 bg-teal-500 text-white"
                                     : "border-white/20 bg-black/10 text-transparent"
                                 }`}
                               >
@@ -895,7 +895,7 @@ export function OperatorConsole() {
                     <button
                       onClick={createSession}
                       disabled={isCreating}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-semibold transition-all disabled:opacity-50 flex items-center gap-2"
+                      className="px-6 py-3 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 font-semibold transition-all disabled:opacity-50 flex items-center gap-2"
                     >
                       {isCreating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                       Create Session
@@ -911,7 +911,7 @@ export function OperatorConsole() {
               ) : (
                 <button
                   onClick={() => { setShowNewSession(true); setSelectedListenerLanguages([]); }}
-                  className="px-8 py-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-semibold text-lg transition-all flex items-center gap-2 shadow-lg shadow-violet-500/25"
+                  className="px-8 py-4 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 font-semibold text-lg transition-all flex items-center gap-2 shadow-lg shadow-teal-500/25"
                 >
                   <Plus className="w-5 h-5" />
                   New Session
@@ -922,7 +922,7 @@ export function OperatorConsole() {
             {/* Past Sessions */}
             <div className="rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
               <h3 className="font-display text-xl font-semibold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-violet-400" />
+                <Clock className="w-5 h-5 text-teal-400" />
                 Recent Sessions
               </h3>
               {isLoading ? (
@@ -963,7 +963,7 @@ export function OperatorConsole() {
                         {s?.status === 'ended' && (
                           <button
                             onClick={(e: React.MouseEvent) => { e.stopPropagation(); downloadTranscript(s.id, s.name); }}
-                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 transition-colors"
                             title="Download transcript"
                           >
                             <Download className="w-3 h-3" />
@@ -1008,7 +1008,7 @@ export function OperatorConsole() {
                   <span className="flex items-center gap-1.5 text-sm text-green-400">
                     <Radio className="w-3.5 h-3.5 animate-pulse" /> Live
                   </span>
-                  <span className="flex items-center gap-1.5 text-sm text-violet-300">
+                  <span className="flex items-center gap-1.5 text-sm text-teal-300">
                     <Languages className="w-3.5 h-3.5" />
                     {(() => {
                       const language =
@@ -1067,7 +1067,7 @@ export function OperatorConsole() {
                 </div>
                 <p className="text-white/60 text-sm mb-3">Scan this QR code to join the translation session</p>
                 <div className="flex items-center gap-2 justify-center">
-                  <code className="px-4 py-2 rounded-lg bg-white/10 text-sm text-violet-300 font-mono">
+                  <code className="px-4 py-2 rounded-lg bg-white/10 text-sm text-teal-300 font-mono">
                     {qrData?.joinUrl}
                   </code>
                   <button
@@ -1088,9 +1088,9 @@ export function OperatorConsole() {
                     {preparationResult?.success ? (
                       <Check className="w-5 h-5 text-green-400" />
                     ) : isPreparingConference ? (
-                      <Loader2 className="w-5 h-5 animate-spin text-violet-400" />
+                      <Loader2 className="w-5 h-5 animate-spin text-teal-400" />
                     ) : (
-                      <Clock className="w-5 h-5 text-violet-400" />
+                      <Clock className="w-5 h-5 text-teal-400" />
                     )}
                     Prepare Conference
                   </h3>
@@ -1103,7 +1103,7 @@ export function OperatorConsole() {
                   type="button"
                   onClick={prepareConference}
                   disabled={isPreparingConference || isRecording}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-3 font-semibold transition-all hover:from-violet-500 hover:to-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 px-6 py-3 font-semibold transition-all hover:from-teal-800 hover:to-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPreparingConference ? (
                     <>
@@ -1172,7 +1172,7 @@ export function OperatorConsole() {
               {/* Mic Control */}
               <div className="rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
                 <h3 className="font-display text-lg font-semibold mb-4 flex items-center gap-2">
-                  <Mic className="w-5 h-5 text-violet-400" />
+                  <Mic className="w-5 h-5 text-teal-400" />
                   Audio Capture
                 </h3>
                 <p className="text-white/60 text-sm mb-6">
@@ -1218,7 +1218,7 @@ export function OperatorConsole() {
                     className={`px-8 py-4 rounded-xl font-semibold text-lg transition-all flex items-center gap-3 disabled:cursor-not-allowed disabled:opacity-50 ${
                       isRecording
                         ? 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30'
-                        : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-lg shadow-violet-500/25'
+                        : 'bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 shadow-lg shadow-teal-500/25'
                     }`}
                   >
                     {isRecording ? (
@@ -1241,7 +1241,7 @@ export function OperatorConsole() {
                   )}
                 </div>
                 {isTranslating && (
-                  <div className="mt-4 flex items-center gap-2 text-violet-400 text-sm">
+                  <div className="mt-4 flex items-center gap-2 text-teal-400 text-sm">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Translating...
                   </div>
@@ -1251,7 +1251,7 @@ export function OperatorConsole() {
               {/* Languages Status */}
               <div className="rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
                 <h3 className="font-display text-lg font-semibold mb-4 flex items-center gap-2">
-                  <Languages className="w-5 h-5 text-violet-400" />
+                  <Languages className="w-5 h-5 text-teal-400" />
                   Translation Languages
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
@@ -1271,7 +1271,7 @@ export function OperatorConsole() {
                         aria-pressed={selectedTranslationLanguage === lang.code}
                         disabled={(listenersByLanguage[lang.code] ?? 0) === 0}
                         onClick={() => setSelectedTranslationLanguage(lang.code)}
-                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40 disabled:cursor-not-allowed ${selectedTranslationLanguage === lang.code ? 'border-violet-400 bg-violet-500/25' : 'border-transparent bg-white/5 hover:bg-white/10'}`}
+                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 disabled:opacity-40 disabled:cursor-not-allowed ${selectedTranslationLanguage === lang.code ? 'border-teal-400 bg-teal-500/25' : 'border-transparent bg-white/5 hover:bg-white/10'}`}
                       >
                         <span className="text-2xl">
                           {lang.flag}
@@ -1299,7 +1299,7 @@ export function OperatorConsole() {
             <div className="min-w-0 rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="font-display text-lg font-semibold flex items-center gap-2">
-                  <Volume2 className="w-5 h-5 text-violet-400" />
+                  <Volume2 className="w-5 h-5 text-teal-400" />
                   Live Transcript (Original)
                 </h3>
                   <button
@@ -1316,7 +1316,7 @@ export function OperatorConsole() {
                       document.body.removeChild(a);
                       URL.revokeObjectURL(url);
                     }}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Download className="w-4 h-4" />
                     Download Transcript
@@ -1340,7 +1340,7 @@ export function OperatorConsole() {
             <div className="min-w-0 rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="font-display text-lg font-semibold flex items-center gap-2">
-                  <Languages className="w-5 h-5 text-violet-400" />
+                  <Languages className="w-5 h-5 text-teal-400" />
                   Live Translation{selectedTranslationLanguage ? ` (${SUPPORTED_LANGUAGES.find(language => language.code === selectedTranslationLanguage)?.name ?? selectedTranslationLanguage})` : ''}
                 </h3>
                 <button
@@ -1356,7 +1356,7 @@ export function OperatorConsole() {
                     link.click();
                     URL.revokeObjectURL(url);
                   }}
-                  className="flex items-center gap-2 rounded-lg bg-violet-500/20 px-4 py-2 text-sm text-violet-300 hover:bg-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex items-center gap-2 rounded-lg bg-teal-500/20 px-4 py-2 text-sm text-teal-300 hover:bg-teal-500/30 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Download className="w-4 h-4" /> Download Translation
                 </button>
@@ -1387,7 +1387,7 @@ export function OperatorConsole() {
       {/* Change Password Modal */}
       {showPasswordModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowPasswordModal(false)}>
-          <div className="w-full max-w-md mx-4 rounded-2xl bg-[#1a1740] border border-white/10 p-8 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md mx-4 rounded-2xl bg-[#19191b] border border-white/10 p-8 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-display text-xl font-bold">Change Password</h2>
               <button onClick={() => setShowPasswordModal(false)} className="text-white/50 hover:text-white">
@@ -1400,7 +1400,7 @@ export function OperatorConsole() {
                 <div className="text-4xl mb-3">✅</div>
                 <p className="text-green-400 font-semibold mb-1">Password Changed</p>
                 <p className="text-white/60 text-sm mb-6">Your password has been updated successfully.</p>
-                <button onClick={() => setShowPasswordModal(false)} className="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-sm font-semibold transition-colors">Done</button>
+                <button onClick={() => setShowPasswordModal(false)} className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-sm font-semibold transition-colors">Done</button>
               </div>
             ) : (
               <form onSubmit={async (e) => {
@@ -1424,24 +1424,24 @@ export function OperatorConsole() {
                 <div>
                   <label className="block text-sm font-medium text-white/70 mb-1.5">Current Password</label>
                   <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required
-                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                     placeholder="Enter current password" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-white/70 mb-1.5">New Password</label>
                   <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required
-                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                     placeholder="Min 6 characters" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-white/70 mb-1.5">Confirm New Password</label>
                   <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required
-                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                     placeholder="Repeat new password" />
                 </div>
                 {passwordError && <p className="text-red-400 text-sm text-center bg-red-500/10 rounded-lg py-2">{passwordError}</p>}
                 <button type="submit" disabled={changingPassword}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-semibold transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 font-semibold transition-all disabled:opacity-50 flex items-center justify-center gap-2">
                   {changingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
                   Change Password
                 </button>

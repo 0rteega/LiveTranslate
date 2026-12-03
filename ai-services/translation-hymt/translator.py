@@ -48,7 +48,10 @@ class Translator:
             raise RuntimeError("Hy-MT2 BF16 is not supported by this GPU")
         started = perf_counter()
         manifest = json.loads((config.MODEL_PATH / "provisioned.json").read_text())
-        tokenizer = AutoTokenizer.from_pretrained(config.MODEL_PATH, local_files_only=True, trust_remote_code=False)
+        tokenizer = AutoTokenizer.from_pretrained(
+            config.MODEL_PATH, local_files_only=True, trust_remote_code=False,
+            clean_up_tokenization_spaces=False,
+        )
         tokenizer.padding_side = "left"
         if tokenizer.pad_token_id is None:
             tokenizer.pad_token = tokenizer.eos_token

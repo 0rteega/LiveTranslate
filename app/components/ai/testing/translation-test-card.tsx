@@ -241,7 +241,7 @@ export default function TranslationTestCard() {
         disabled={
           loading
         }
-        className="rounded-lg bg-violet-600 px-6 py-3 font-medium text-white transition hover:bg-violet-700 disabled:opacity-50"
+        className="rounded-lg bg-teal-600 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
       >
         {loading
           ? "Translating..."
@@ -274,7 +274,7 @@ export default function TranslationTestCard() {
                   }
                   className="rounded-lg border bg-slate-50 p-4"
                 >
-                  <div className="mb-2 font-semibold text-violet-700">
+                  <div className="mb-2 font-semibold text-teal-700">
                     {getLanguageName(
                       code,
                     )}

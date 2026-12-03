@@ -90,7 +90,7 @@ export function TranscriptReadingControls({ reading }: { reading: ReadingSetting
         aria-label={`Text size: ${TEXT_SIZES[textSize].name}. Change to ${TEXT_SIZES[(textSize + 1) % TEXT_SIZES.length].name.toLowerCase()}`}
         title={`Text size: ${TEXT_SIZES[textSize].name}. Click to cycle sizes`}
         onClick={cycleTextSize}
-        className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+        className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
       >
         <Type className="h-5 w-5" aria-hidden="true" />
         <span className="text-[10px] leading-3" aria-hidden="true">{textSize + 1}/3</span>
@@ -101,7 +101,7 @@ export function TranscriptReadingControls({ reading }: { reading: ReadingSetting
         aria-pressed={showOriginal}
         title={showOriginal ? 'Hide original text' : 'Show original text'}
         onClick={toggleOriginal}
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${showOriginal ? 'bg-violet-500/20 text-violet-400' : 'bg-white/10 text-white/50'}`}
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${showOriginal ? 'bg-teal-500/20 text-teal-400' : 'bg-white/10 text-white/50'}`}
       >
         <MessageSquare className="h-5 w-5" aria-hidden="true" />
       </button>

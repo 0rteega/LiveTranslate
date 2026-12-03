@@ -3,12 +3,12 @@ import { Languages, Mic, QrCode, Radio, Users, Headphones, ArrowRight, Smartphon
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] text-white">
+    <main className="min-h-screen bg-gradient-to-br from-[#141415] via-[#141415] to-[#141415] text-white">
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/5 border-b border-white/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-teal-500 to-teal-800 flex items-center justify-center">
               <Languages className="w-5 h-5 text-white" />
             </div>
             <span className="font-display text-xl font-bold tracking-tight">LiveTranslate</span>
@@ -26,11 +26,11 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/20 text-violet-300 text-sm mb-8">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-teal-500/20 text-teal-300 text-sm mb-8">
           <Radio className="w-4 h-4" />
           Real-time Conference Translation
         </div>
-        <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-bold tracking-tight mb-6 bg-gradient-to-r from-white via-violet-200 to-indigo-300 bg-clip-text text-transparent">
+        <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-bold tracking-tight mb-6 bg-gradient-to-r from-[#ededed] via-[#ededed] to-[#ededed] bg-clip-text text-transparent">
           Break Language
           <br className="hidden sm:block" />
           Barriers
@@ -42,7 +42,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
             href="/admin"
-            className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 transition-all text-white font-semibold text-lg shadow-lg shadow-violet-500/25 hover:shadow-violet-500/40"
+            className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 transition-all text-white font-semibold text-lg shadow-lg shadow-teal-500/25 hover:shadow-teal-500/40"
           >
             <Mic className="w-5 h-5" />
             Start a Session
@@ -77,10 +77,10 @@ export default function HomePage() {
           ].map((item, i) => (
             <div key={i} className="relative">
               <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 border border-violet-500/20 flex items-center justify-center mb-5">
-                  <item.icon className="w-7 h-7 text-violet-400" />
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-500/20 to-teal-500/20 border border-teal-500/20 flex items-center justify-center mb-5">
+                  <item.icon className="w-7 h-7 text-teal-400" />
                 </div>
-                <div className="text-xs font-semibold text-violet-400 mb-2 uppercase tracking-wider">Step {item.step}</div>
+                <div className="text-xs font-semibold text-teal-400 mb-2 uppercase tracking-wider">Step {item.step}</div>
                 <h3 className="font-display text-lg font-semibold mb-2">{item.title}</h3>
                 <p className="text-white/50 text-sm leading-relaxed max-w-xs">{item.description}</p>
               </div>
@@ -133,10 +133,10 @@ export default function HomePage() {
           ].map((feature: any, i: number) => (
             <div
               key={i}
-              className="group p-5 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-violet-500/30 transition-all duration-300"
+              className="group p-5 sm:p-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-teal-500/30 transition-all duration-300"
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 flex items-center justify-center mb-4 group-hover:from-violet-500/30 group-hover:to-indigo-500/30 transition-colors">
-                <feature.icon className="w-6 h-6 text-violet-400" />
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500/20 to-teal-500/20 flex items-center justify-center mb-4 group-hover:from-teal-800/30 group-hover:to-teal-800/30 transition-colors">
+                <feature.icon className="w-6 h-6 text-teal-400" />
               </div>
               <h3 className="font-display text-lg font-semibold mb-2">{feature?.title}</h3>
               <p className="text-white/60 text-sm leading-relaxed">{feature?.description}</p>

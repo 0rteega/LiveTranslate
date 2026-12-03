@@ -179,7 +179,7 @@ export default function TTSTestCard() {
 
         disabled={loading}
 
-        className="rounded-lg bg-violet-600 px-6 py-3 font-medium text-white transition hover:bg-violet-700 disabled:opacity-50"
+        className="rounded-lg bg-teal-600 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
 
       >
 
@@ -205,7 +205,7 @@ export default function TTSTestCard() {
 
             </div>
 
-            <div className="text-2xl font-bold text-violet-700">
+            <div className="text-2xl font-bold text-teal-700">
 
               {processingTime} ms
 

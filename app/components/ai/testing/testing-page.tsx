@@ -82,7 +82,7 @@ export default function TestingPage() {
           }
           className={`rounded-lg px-5 py-2 font-medium transition ${
             selectedTab === "individual"
-              ? "bg-violet-600 text-white"
+              ? "bg-teal-600 text-white"
               : "border bg-white hover:bg-slate-50"
           }`}
         >
@@ -95,7 +95,7 @@ export default function TestingPage() {
           }
           className={`rounded-lg px-5 py-2 font-medium transition ${
             selectedTab === "pipeline"
-              ? "bg-violet-600 text-white"
+              ? "bg-teal-600 text-white"
               : "border bg-white hover:bg-slate-50"
           }`}
         >

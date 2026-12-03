@@ -116,7 +116,7 @@ export default function ConsoleSidebar() {
               href={item.href}
               className={`flex items-center gap-3 rounded-lg px-4 py-3 transition-colors ${
                 active
-                  ? "bg-indigo-600 text-white"
+                  ? "bg-teal-600 text-white"
                   : "hover:bg-slate-100"
               }`}
             >
