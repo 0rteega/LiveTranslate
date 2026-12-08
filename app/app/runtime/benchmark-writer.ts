@@ -80,16 +80,9 @@ function buildFilename(
   const runtime =
     benchmark.runtime;
 
-  const session =
-    runtime.sessionName?.trim()
-      ? sanitizeFilename(
-          runtime.sessionName,
-        )
-      : runtime.sessionId?.trim()
-        ? sanitizeFilename(
-            runtime.sessionId,
-          )
-        : "unknown-session";
+  const session = runtime.sessionId?.trim()
+    ? sanitizeFilename(runtime.sessionId)
+    : "unknown-session";
 
   return `${session}_${today}.jsonl`;
 }

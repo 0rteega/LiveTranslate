@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from time import perf_counter
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import (
     BaseModel,
     Field,
@@ -35,6 +35,17 @@ from synthesizer import (
 
 
 router = APIRouter()
+
+
+@router.delete("/session-audio/{session_id}")
+def delete_session_audio(session_id: str):
+    from audio_utils import clear_session_audio
+    try:
+        clear_session_audio(session_id)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return {"success": True}
+
 
 
 
@@ -182,6 +193,7 @@ def speak_text(
             provider=request.provider,
             model=request.model,
             voice=request.voice,
+            session_id=request.session_id,
         )
 
         duration_ms = (
@@ -332,6 +344,7 @@ def speak_text_batch(
         result = speak_batch(
             requests=[
                 {
+                    "session_id": request.session_id,
                     "text": item.text,
                     "language": (
                         item.language

@@ -960,6 +960,24 @@ export function OperatorConsole() {
                         {s?.status === 'active' && (
                           <span className="text-xs px-3 py-1 rounded-full bg-green-500/20 text-green-400">Resume</span>
                         )}
+                        <button
+                          onClick={async (e: React.MouseEvent) => {
+                            e.stopPropagation();
+                            if (!confirm(`Clear audio, logs and transcript for "${s.name}"? Stop any ongoing recording first. The session will remain. This cannot be undone.`)) return;
+                            try {
+                              const res = await websocketFetch(`/api/sessions/${s.id}/clear-data`, { method: 'POST' });
+                              const result = await res.json();
+                              if (!res.ok) throw new Error(result.error || 'Failed to clear session data');
+                              toast.success('Session data cleared');
+                            } catch (error) {
+                              toast.error(error instanceof Error ? error.message : 'Failed to clear session data');
+                            }
+                          }}
+                          className="text-xs px-3 py-1.5 rounded-full bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-colors"
+                          title="Clear session audio, logs and transcript"
+                        >
+                          Clear data
+                        </button>
                         {s?.status === 'ended' && (
                           <button
                             onClick={(e: React.MouseEvent) => { e.stopPropagation(); downloadTranscript(s.id, s.name); }}
@@ -973,7 +991,7 @@ export function OperatorConsole() {
                         <button
                           onClick={async (e: React.MouseEvent) => {
                             e.stopPropagation();
-                            if (!confirm(`Delete session "${s?.name ?? 'Untitled'}"? This cannot be undone.`)) return;
+                            if (!confirm(`Delete session "${s?.name ?? 'Untitled'}" and its audio, logs and transcript? Stop any ongoing recording first. This cannot be undone.`)) return;
                             try {
                               const res = await websocketFetch(`/api/sessions/${s.id}`, { method: 'DELETE' });
                               if (res.ok) {
@@ -981,7 +999,8 @@ export function OperatorConsole() {
                                 if (activeSession?.id === s.id) setActiveSession(null);
                                 toast.success('Session deleted');
                               } else {
-                                toast.error('Failed to delete session');
+                                const result = await res.json().catch(() => ({}));
+                                toast.error(result.error || 'Failed to delete session');
                               }
                             } catch { toast.error('Failed to delete session'); }
                           }}

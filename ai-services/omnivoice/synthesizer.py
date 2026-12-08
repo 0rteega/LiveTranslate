@@ -19,6 +19,7 @@ def speak(
     provider: str,
     model: str,
     voice: str,
+    session_id: str | None = None,
 ):
     """
     Runtime entry point for one OmniVoice speech-synthesis request.
@@ -59,6 +60,7 @@ def speak(
     audio_file = save_wav(
         samples=result.samples,
         sample_rate=result.sample_rate,
+        session_id=session_id,
     )
 
     # --------------------------------------------------
@@ -188,6 +190,7 @@ def speak_batch(
         audio_file = save_wav(
             samples=result.samples,
             sample_rate=result.sample_rate,
+            session_id=request.get("session_id"),
         )
 
         save_ms = int(

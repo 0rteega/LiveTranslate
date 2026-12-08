@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { sessionStore } from '@/lib/session-store';
+import { clearSessionFiles, SessionAudioCleanupError } from '@/lib/session-data-cleanup';
 
 // GET: Get a single session
 export async function GET(
@@ -37,6 +38,7 @@ export async function DELETE(
     if (!session) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
+    await clearSessionFiles(session.id);
     // End SSE connections if session is still active
     if (session.status === 'active') {
       sessionStore.endSession(params?.id);
@@ -44,6 +46,9 @@ export async function DELETE(
     await prisma.session.delete({ where: { id: params?.id } });
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    if (error instanceof SessionAudioCleanupError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error('Failed to delete session:', error);
     return NextResponse.json({ error: 'Failed to delete session' }, { status: 500 });
   }

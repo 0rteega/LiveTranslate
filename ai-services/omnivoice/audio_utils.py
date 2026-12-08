@@ -1,4 +1,6 @@
 import uuid
+import re
+import shutil
 
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from config import (
 def save_wav(
     samples,
     sample_rate: int = 24000,
+    session_id: str | None = None,
 ):
     """
     Saves synthesized audio and returns
@@ -21,7 +24,9 @@ def save_wav(
 
     filename = f"{uuid.uuid4()}.wav"
 
-    filepath = GENERATED_FOLDER / filename
+    folder = session_folder(session_id) if session_id else GENERATED_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    filepath = folder / filename
 
     sf.write(
         filepath,
@@ -32,5 +37,16 @@ def save_wav(
     return {
         "filename": filename,
         "filepath": filepath,
-        "audio_url": f"{PUBLIC_URL}/generated/{filename}",
+        "audio_url": f"{PUBLIC_URL}/generated/{session_id + '/' if session_id else ''}{filename}",
     }
+
+def session_folder(session_id: str) -> Path:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
+        raise ValueError("Invalid session ID")
+    return GENERATED_FOLDER / session_id
+
+
+def clear_session_audio(session_id: str) -> None:
+    folder = session_folder(session_id)
+    if folder.exists():
+        shutil.rmtree(folder)

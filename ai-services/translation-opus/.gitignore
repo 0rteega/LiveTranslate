@@ -1,8 +1,0 @@
-.venv/
-__pycache__/
-*.py[cod]
-
-models/
-
-*_results.json
-*_results.csv

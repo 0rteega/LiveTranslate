@@ -75,16 +75,9 @@ function buildFilename(
       .toISOString()
       .slice(0, 10);
 
-  const session =
-    entry.sessionName?.trim()
-      ? sanitizeFilename(
-          entry.sessionName,
-        )
-      : entry.sessionId?.trim()
-        ? sanitizeFilename(
-            entry.sessionId,
-          )
-        : "unknown-session";
+  const session = entry.sessionId?.trim()
+    ? sanitizeFilename(entry.sessionId)
+    : "unknown-session";
 
   return `${session}_${today}.jsonl`;
 }
