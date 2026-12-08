@@ -83,11 +83,11 @@ export default function TTSTestCard() {
 
   return (
 
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
       <div className="mb-6">
 
-        <h2 className="text-2xl font-semibold">
+        <h2 className="text-xl font-semibold">
 
           Text-to-Speech Testing
 
@@ -179,7 +179,7 @@ export default function TTSTestCard() {
 
         disabled={loading}
 
-        className="rounded-lg bg-teal-600 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
+        className="rounded-lg bg-teal-800 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
 
       >
 
@@ -205,7 +205,7 @@ export default function TTSTestCard() {
 
             </div>
 
-            <div className="text-2xl font-bold text-teal-700">
+            <div className="text-2xl font-bold text-teal-300">
 
               {processingTime} ms
 

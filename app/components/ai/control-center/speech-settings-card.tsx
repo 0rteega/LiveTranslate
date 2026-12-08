@@ -16,17 +16,17 @@ export default function SpeechSettingsCard({
   vadEnabled,
 }: Props) {
   return (
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
       {/* Header */}
 
       <div className="mb-8">
 
-        <h2 className="text-2xl font-semibold">
-          🎙 Speech Engine
+        <h2 className="text-xl font-semibold">
+          Speech Engine
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-white/50">
           Configure the local Faster Whisper speech recognition engine.
         </p>
 
@@ -38,7 +38,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Model
           </p>
 
@@ -50,7 +50,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Compute Type
           </p>
 
@@ -62,7 +62,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Beam Size
           </p>
 
@@ -74,7 +74,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Temperature
           </p>
 
@@ -86,7 +86,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Voice Activity Detection
           </p>
 
@@ -98,7 +98,7 @@ export default function SpeechSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Chunk Duration
           </p>
 
@@ -116,7 +116,7 @@ export default function SpeechSettingsCard({
 
         <button
           disabled
-          className="cursor-not-allowed rounded-lg bg-teal-600 px-5 py-2 font-medium text-white opacity-50"
+          className="cursor-not-allowed rounded-lg bg-teal-800 px-5 py-2 font-medium text-white opacity-50"
         >
           Save Configuration
         </button>

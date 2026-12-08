@@ -129,9 +129,9 @@ export default function PipelineTesting() {
 
     <div className="space-y-8">
 
-      <div className="rounded-xl border bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-        <h2 className="text-3xl font-bold">
+        <h2 className="text-xl font-semibold">
 
           End-to-End Pipeline
 
@@ -147,7 +147,7 @@ export default function PipelineTesting() {
 
       </div>
 
-      <div className="rounded-xl border bg-white p-6 shadow-sm space-y-6">
+      <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6 space-y-6">
 
         <div>
 
@@ -277,7 +277,7 @@ export default function PipelineTesting() {
 
           disabled={running}
 
-          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white disabled:opacity-50"
+          className="rounded-lg bg-teal-800 px-6 py-3 font-medium text-white disabled:opacity-50"
 
         >
 
@@ -289,7 +289,7 @@ export default function PipelineTesting() {
 
         {error && (
 
-          <div className="rounded border border-red-300 bg-red-50 p-4 text-red-700">
+          <div className="rounded border border-red-500/20 bg-red-500/10 p-4 text-red-400">
 
             {error}
 
@@ -306,9 +306,9 @@ export default function PipelineTesting() {
           {/* Transcript                                        */}
           {/* ------------------------------------------------ */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-            <h3 className="text-2xl font-semibold">
+            <h3 className="text-xl font-semibold">
 
               Transcript
 
@@ -342,9 +342,9 @@ export default function PipelineTesting() {
           {/* Translations                                     */}
           {/* ------------------------------------------------ */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-            <h3 className="text-2xl font-semibold">
+            <h3 className="text-xl font-semibold">
 
               Translations
 
@@ -390,9 +390,9 @@ export default function PipelineTesting() {
           {/* Pipeline Benchmark                               */}
           {/* ------------------------------------------------ */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-            <h3 className="text-2xl font-semibold">
+            <h3 className="text-xl font-semibold">
 
               Pipeline Benchmark
 
@@ -408,7 +408,7 @@ export default function PipelineTesting() {
 
                 </div>
 
-                <div className="mt-2 text-3xl font-bold">
+                <div className="mt-2 text-xl font-semibold">
 
                   {result.benchmark.speechMs} ms
 
@@ -424,7 +424,7 @@ export default function PipelineTesting() {
 
                 </div>
 
-                <div className="mt-2 text-3xl font-bold">
+                <div className="mt-2 text-xl font-semibold">
 
                   {result.benchmark.translationMs} ms
 
@@ -440,7 +440,7 @@ export default function PipelineTesting() {
 
                 </div>
 
-                <div className="mt-2 text-4xl font-bold">
+                <div className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">
 
                   {result.benchmark.totalMs} ms
 
@@ -456,9 +456,9 @@ export default function PipelineTesting() {
           {/* TTS Benchmark                                    */}
           {/* ------------------------------------------------ */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-            <h3 className="text-2xl font-semibold">
+            <h3 className="text-xl font-semibold">
 
               TTS Benchmark
 
@@ -522,9 +522,9 @@ export default function PipelineTesting() {
           {/* Generated Audio                                 */}
           {/* ------------------------------------------------ */}
 
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
-            <h3 className="text-2xl font-semibold">
+            <h3 className="text-xl font-semibold">
 
               Generated Audio
 

@@ -12,7 +12,7 @@ export default function ServiceStatusCard({
   modelLoaded,
 }: Props) {
   return (
-    <div className="rounded-xl border p-6 shadow-sm bg-white">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
       <h2 className="text-xl font-semibold mb-4">
         {title}
@@ -32,7 +32,7 @@ export default function ServiceStatusCard({
 
         <div className="flex justify-between">
           <span>Model Loaded</span>
-          <span>{modelLoaded ? "✅ Yes" : "❌ No"}</span>
+          <span>{modelLoaded ? "Yes" : "No"}</span>
         </div>
 
       </div>

@@ -1,25 +1,13 @@
+import "./console.css";
 import ConsoleSidebar from "@/components/ai/console-sidebar";
 
-export default function ConsoleLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-slate-50">
-
-      {/* Sidebar */}
-
+    <div className="dark min-h-screen bg-[#141415] text-white">
       <ConsoleSidebar />
-
-      {/* Main Content */}
-
-      <main className="flex-1 overflow-y-auto">
-
+      <main className="console-content mx-auto max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8">
         {children}
-
       </main>
-
     </div>
   );
 }

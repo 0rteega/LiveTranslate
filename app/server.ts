@@ -3,10 +3,13 @@ import next from "next";
 import { createServer as httpServer } from "node:http";
 import { createServer as httpsServer } from "node:https";
 import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 
 async function main() {
 const dev = process.argv.includes("--dev");
+// A fresh code is held in memory and becomes invalid on restart.
+process.env.LIVETRANSLATE_SETUP_CODE = randomBytes(24).toString("base64url");
 const port = Number(process.env.PORT ?? 3000);
 // Keep Next's lazy upgrade listener off the public application socket server.
 const internal = httpServer();
@@ -123,7 +126,17 @@ server.on("upgrade", (req, socket, head) => {
   });
 });
 const heartbeat = setInterval(() => { for (const ws of wss.clients) ws.ping(); }, 15000);
-server.listen(port, "0.0.0.0", () => console.info(`LiveTranslate listening on ${tls ? "https" : "http"}://0.0.0.0:${port}`));
+server.listen(port, "0.0.0.0", async () => {
+  console.info(`LiveTranslate listening on ${tls ? "https" : "http"}://0.0.0.0:${port}`);
+  try {
+    const { prisma } = await import("./lib/db");
+    const administrators = await prisma.user.count({ where: { role: "admin" } });
+    const completed = await prisma.installation.findUnique({ where: { id: "initial" } });
+    if (!administrators && !completed) console.info(`First-time setup: open /setup and enter this one-time code: ${process.env.LIVETRANSLATE_SETUP_CODE}`);
+  } catch {
+    console.error("Could not check first-time setup. Ensure PostgreSQL is running and database migrations are applied.");
+  }
+});
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => {
   clearInterval(heartbeat);
   for (const ws of wss.clients) ws.close(1001, "Server shutting down");

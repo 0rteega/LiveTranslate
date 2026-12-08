@@ -75,7 +75,7 @@ export default function MonitoringPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl p-8">
+      <div className="py-8 text-white/60">
         Loading AI Monitoring...
       </div>
     );
@@ -87,12 +87,12 @@ export default function MonitoringPage() {
       : "-";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-8">
+    <div className="space-y-8">
       {/* Header */}
 
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold">
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
             AI Monitoring
           </h1>
 
@@ -115,7 +115,7 @@ export default function MonitoringPage() {
       ===================================== */}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-xl font-semibold text-white/80">
           AI Services
         </h2>
 
@@ -157,30 +157,30 @@ export default function MonitoringPage() {
 
           {/* Translation */}
 
-          <div className="min-h-[320px] rounded-xl border bg-white p-6 shadow-sm">
+          <div className="min-h-[320px] rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
             <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-2xl font-semibold">
-                🌍 Translation Engine
+              <h2 className="text-xl font-semibold">
+                Translation Engine
               </h2>
 
               <span
                 className={`rounded-full px-3 py-1 text-sm font-medium ${
                   translationHealth.data?.status ===
                   "healthy"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
+                    ? "bg-green-500/15 text-green-400"
+                    : "bg-red-500/15 text-red-400"
                 }`}
               >
                 {translationHealth.data?.status ===
                 "healthy"
-                  ? "🟢 Healthy"
-                  : "🔴 Offline"}
+                  ? "Healthy"
+                  : "Offline"}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-x-8 gap-y-5">
               <div>
-                <p className="text-xs uppercase tracking-wide text-gray-500">
+                <p className="text-xs text-white/50">
                   Provider
                 </p>
 
@@ -191,7 +191,7 @@ export default function MonitoringPage() {
               </div>
 
               <div>
-                <p className="text-xs uppercase tracking-wide text-gray-500">
+                <p className="text-xs text-white/50">
                   Model
                 </p>
 
@@ -202,7 +202,7 @@ export default function MonitoringPage() {
               </div>
 
               <div className="col-span-2">
-                <p className="text-xs uppercase tracking-wide text-gray-500">
+                <p className="text-xs text-white/50">
                   Endpoint
                 </p>
 
@@ -220,14 +220,14 @@ export default function MonitoringPage() {
       ===================================== */}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-xl font-semibold text-white/80">
           Service Performance
         </h2>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <PerformanceCard
             title="Speech Engine"
-            icon="🎙"
+
             requests={
               speechMetrics.data?.data.requests ??
               0
@@ -252,7 +252,7 @@ export default function MonitoringPage() {
 
           <PerformanceCard
             title="Translation Engine"
-            icon="🌍"
+
             requests={
               translationMetrics.data?.requests ??
               0
@@ -282,7 +282,7 @@ export default function MonitoringPage() {
       ===================================== */}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-xl font-semibold text-white/80">
           Host System
         </h2>
 

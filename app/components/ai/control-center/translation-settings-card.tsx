@@ -12,17 +12,17 @@ export default function TranslationSettingsCard({
   endpoint,
 }: Props) {
   return (
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
       {/* Header */}
 
       <div className="mb-8">
 
-        <h2 className="text-2xl font-semibold">
-          🌍 Translation Engine
+        <h2 className="text-xl font-semibold">
+          Translation Engine
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-white/50">
           Configure the local AI translation engine.
         </p>
 
@@ -34,7 +34,7 @@ export default function TranslationSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Provider
           </p>
 
@@ -46,7 +46,7 @@ export default function TranslationSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Model
           </p>
 
@@ -58,7 +58,7 @@ export default function TranslationSettingsCard({
 
         <div className="col-span-2">
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Endpoint
           </p>
 
@@ -70,7 +70,7 @@ export default function TranslationSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Temperature
           </p>
 
@@ -82,7 +82,7 @@ export default function TranslationSettingsCard({
 
         <div>
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             Max Tokens
           </p>
 
@@ -94,11 +94,11 @@ export default function TranslationSettingsCard({
 
         <div className="col-span-2">
 
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs text-white/50">
             System Prompt
           </p>
 
-          <div className="mt-2 rounded-lg border bg-gray-50 p-4 text-sm text-gray-600">
+          <div className="mt-2 rounded-lg border bg-white/5 p-4 text-sm text-white/70">
 
             Professional real-time conference interpreter.
 
@@ -120,7 +120,7 @@ export default function TranslationSettingsCard({
 
         <button
           disabled
-          className="cursor-not-allowed rounded-lg bg-teal-600 px-5 py-2 font-medium text-white opacity-50"
+          className="cursor-not-allowed rounded-lg bg-teal-800 px-5 py-2 font-medium text-white opacity-50"
         >
           Save Configuration
         </button>

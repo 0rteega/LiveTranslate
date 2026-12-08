@@ -40,7 +40,7 @@ export default function ControlCenterPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl p-8">
+      <div className="py-8 text-white/60">
         Loading AI Control Center...
       </div>
     );
@@ -52,13 +52,13 @@ export default function ControlCenterPage() {
       : "-";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-8">
+    <div className="space-y-8">
       {/* =====================================
           Header
       ===================================== */}
 
       <div>
-        <h1 className="text-4xl font-bold">
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
           AI Control Center
         </h1>
 

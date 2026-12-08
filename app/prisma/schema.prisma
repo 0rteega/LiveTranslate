@@ -13,6 +13,7 @@ model User {
   email          String    @unique
   hashedPassword String
   approved       Boolean   @default(false)
+  role           String    @default("operator")
   approvalToken  String?   @unique
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -35,4 +36,8 @@ model Session {
   endedAt            DateTime?
 
   @@index([status])
+}
+model Installation {
+  id          String   @id
+  completedAt DateTime @default(now())
 }

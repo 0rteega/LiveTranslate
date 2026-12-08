@@ -49,20 +49,20 @@ export default function TestingPage() {
 
   if (!health || !config) {
     return (
-      <div className="mx-auto max-w-7xl p-8">
+      <div className="py-8 text-white/60">
         Loading AI Testing...
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-8">
+    <div className="space-y-8">
 
       {/* Header */}
 
       <div>
 
-        <h1 className="text-4xl font-bold">
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
           AI Testing
         </h1>
 
@@ -82,8 +82,8 @@ export default function TestingPage() {
           }
           className={`rounded-lg px-5 py-2 font-medium transition ${
             selectedTab === "individual"
-              ? "bg-teal-600 text-white"
-              : "border bg-white hover:bg-slate-50"
+              ? "bg-teal-800 text-white"
+              : "border border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
           }`}
         >
           Individual Services
@@ -95,8 +95,8 @@ export default function TestingPage() {
           }
           className={`rounded-lg px-5 py-2 font-medium transition ${
             selectedTab === "pipeline"
-              ? "bg-teal-600 text-white"
-              : "border bg-white hover:bg-slate-50"
+              ? "bg-teal-800 text-white"
+              : "border border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
           }`}
         >
           End-to-End Pipeline

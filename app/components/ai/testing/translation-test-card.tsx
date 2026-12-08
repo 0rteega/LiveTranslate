@@ -115,11 +115,11 @@ export default function TranslationTestCard() {
 
 
   return (
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
       {/* Header */}
 
       <div className="mb-6">
-        <h2 className="text-2xl font-semibold">
+        <h2 className="text-xl font-semibold">
           Translation Testing
         </h2>
 
@@ -207,7 +207,7 @@ export default function TranslationTestCard() {
                   key={
                     language.code
                   }
-                  className="flex items-center gap-2 rounded-lg border p-3 hover:bg-slate-50"
+                  className="flex items-center gap-2 rounded-lg border p-3 hover:bg-white/5"
                 >
                   <input
                     type="checkbox"
@@ -241,7 +241,7 @@ export default function TranslationTestCard() {
         disabled={
           loading
         }
-        className="rounded-lg bg-teal-600 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
+        className="rounded-lg bg-teal-800 px-6 py-3 font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
       >
         {loading
           ? "Translating..."
@@ -272,15 +272,15 @@ export default function TranslationTestCard() {
                   key={
                     code
                   }
-                  className="rounded-lg border bg-slate-50 p-4"
+                  className="rounded-lg border bg-white/5 p-4"
                 >
-                  <div className="mb-2 font-semibold text-teal-700">
+                  <div className="mb-2 font-semibold text-teal-300">
                     {getLanguageName(
                       code,
                     )}
                   </div>
 
-                  <div className="text-slate-700">
+                  <div className="text-white/70">
                     {
                       translation
                     }

@@ -28,7 +28,7 @@ export default function IndividualTesting({
 
         <div>
 
-          <h2 className="text-3xl font-bold">
+          <h2 className="text-xl font-semibold">
             Speech Service
           </h2>
 
@@ -64,7 +64,7 @@ export default function IndividualTesting({
 
         <div>
 
-          <h2 className="text-3xl font-bold">
+          <h2 className="text-xl font-semibold">
             Translation Service
           </h2>
 
@@ -86,7 +86,7 @@ export default function IndividualTesting({
 
         <div>
 
-          <h2 className="text-3xl font-bold">
+          <h2 className="text-xl font-semibold">
             Text-to-Speech Service
           </h2>
 

@@ -1,11 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { Languages, Loader2, Mail, Lock, User, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function LoginPage() {
+  useEffect(() => {
+    fetch('/api/setup', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(data => {
+      if (data?.setupRequired) window.location.replace('/setup');
+    }).catch(() => {});
+  }, []);
+
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -94,7 +100,7 @@ export default function LoginPage() {
                 <div className="text-4xl mb-4">⏳</div>
                 <h1 className="font-display text-2xl font-bold mb-3">Approval Pending</h1>
                 <p className="text-white/60 text-sm leading-relaxed mb-6">
-                  Your account has been created successfully. The administrator has been notified and will review your request. You will be able to log in once your account is approved.
+                  Your account has been created successfully. Ask your administrator to review your request in the AI Console. You will be able to log in once your account is approved.
                 </p>
                 <button
                   onClick={() => { setPendingApproval(false); setIsSignup(false); setError(''); }}
@@ -152,7 +158,7 @@ export default function LoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={isSignup ? 'Min 6 characters' : 'Your password'}
+                    placeholder={isSignup ? 'Min 12 characters' : 'Your password'}
                     required
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
                   />

@@ -2,17 +2,17 @@
 
 export default function AdvancedActionsCard() {
   return (
-    <div className="rounded-xl border bg-white p-6 shadow-sm">
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
 
       {/* Header */}
 
       <div className="mb-8">
 
-        <h2 className="text-2xl font-semibold">
-          ⚙ Advanced Actions
+        <h2 className="text-xl font-semibold">
+          Advanced Actions
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-white/50">
           Administrative tools for managing AI services.
         </p>
 
@@ -24,21 +24,21 @@ export default function AdvancedActionsCard() {
 
         <button
           disabled
-          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <div>
 
             <p className="font-semibold">
-              🔄 Reload Speech Model
+              Reload Speech Model
             </p>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-white/50">
               Reload the Faster Whisper model without restarting the platform.
             </p>
 
           </div>
 
-          <span className="text-sm font-medium text-gray-400">
+          <span className="text-sm font-medium text-white/40">
             Coming Soon
           </span>
 
@@ -46,21 +46,21 @@ export default function AdvancedActionsCard() {
 
         <button
           disabled
-          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <div>
 
             <p className="font-semibold">
-              🌍 Reload Translation Model
+              Reload Translation Model
             </p>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-white/50">
               Reload the translation model.
             </p>
 
           </div>
 
-          <span className="text-sm font-medium text-gray-400">
+          <span className="text-sm font-medium text-white/40">
             Coming Soon
           </span>
 
@@ -68,21 +68,21 @@ export default function AdvancedActionsCard() {
 
         <button
           disabled
-          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center justify-between rounded-lg border p-4 text-left transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <div>
 
             <p className="font-semibold">
-              🚀 Restart AI Services
+              Restart AI Services
             </p>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-white/50">
               Restart all local AI services without restarting the application.
             </p>
 
           </div>
 
-          <span className="text-sm font-medium text-gray-400">
+          <span className="text-sm font-medium text-white/40">
             Coming Soon
           </span>
 
@@ -90,21 +90,21 @@ export default function AdvancedActionsCard() {
 
         <button
           disabled
-          className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-4 text-left transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center justify-between rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-left transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <div>
 
-            <p className="font-semibold text-red-700">
-              ♻ Restore Default Configuration
+            <p className="font-semibold text-red-400">
+              Restore Default Configuration
             </p>
 
-            <p className="mt-1 text-sm text-red-600">
+            <p className="mt-1 text-sm text-red-400">
               Restore all AI services to their default configuration.
             </p>
 
           </div>
 
-          <span className="text-sm font-medium text-red-500">
+          <span className="text-sm font-medium text-red-400">
             Coming Soon
           </span>
 
@@ -116,11 +116,11 @@ export default function AdvancedActionsCard() {
 
       <div className="mt-8 rounded-lg border border-dashed p-4">
 
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-white/50">
           Future versions will also support:
         </p>
 
-        <ul className="mt-3 space-y-2 text-sm text-gray-600">
+        <ul className="mt-3 space-y-2 text-sm text-white/70">
 
           <li>• Download AI models</li>
 

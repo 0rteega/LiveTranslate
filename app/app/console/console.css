@@ -1,0 +1,29 @@
+/* Native form controls in the AI console follow the operator's dark surfaces. */
+.console-content {
+  color-scheme: dark;
+}
+
+.console-content :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #29292a;
+  border-color: rgb(255 255 255 / 0.15);
+  color: #fff;
+}
+
+.console-content :is(input, select, textarea):focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+
+.console-content :is(input, textarea)::placeholder {
+  color: rgb(255 255 255 / 0.4);
+}
+
+.console-content input[type="file"]::file-selector-button {
+  margin-right: 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #115e59;
+  padding: 0.5rem 0.75rem;
+  color: white;
+  cursor: pointer;
+}

@@ -36,9 +36,15 @@ export const authOptions: NextAuthOptions = {
   },
   callbacks: {
     async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-      }
+      if (user) token.id = user.id;
+      // JWTs remain valid cryptographically after an account is deleted.
+      // Recheck the stable user ID so removing access invalidates existing sessions.
+      if (typeof token.id !== 'string') throw new Error('Invalid session');
+      const account = await prisma.user.findUnique({
+        where: { id: token.id },
+        select: { approved: true },
+      });
+      if (!account?.approved) throw new Error('Account is no longer active');
       return token;
     },
     async session({ session, token }) {

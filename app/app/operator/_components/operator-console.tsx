@@ -10,7 +10,7 @@ import {
   type VADUtteranceMetadata,
 } from "@/lib/audio/voice-activity-detector";
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Mic, MicOff, Radio, Square, QrCode, Languages, Users, Plus, Clock, AlertCircle, Volume2, Copy, Check, Loader2, Download, FileText, BookOpen, X, Tag, Trash2, LogOut, KeyRound } from 'lucide-react';
+import { Mic, MicOff, Radio, Square, QrCode, Languages, Users, Plus, Clock, AlertCircle, Volume2, Copy, Check, Loader2, Download, FileText, BookOpen, X, Tag, Trash2, LogOut, KeyRound, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import {
@@ -727,6 +727,15 @@ export function OperatorConsole() {
           </Link>
           <div className="flex items-center gap-2 sm:gap-4">
             <span className="text-xs sm:text-sm text-white/50 hidden sm:inline">Operator Console</span>
+            <Link
+              href="/console"
+              className="flex items-center gap-1.5 text-xs sm:text-sm text-white/50 hover:text-white transition-colors"
+              aria-label="AI Console"
+              title="AI Console"
+            >
+              <Activity className="w-4 h-4" />
+              <span className="hidden sm:inline">AI Console</span>
+            </Link>
             <button
               onClick={() => { setShowPasswordModal(true); setPasswordError(''); setPasswordSuccess(false); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); }}
               className="flex items-center gap-1.5 text-xs sm:text-sm text-white/50 hover:text-white transition-colors"
@@ -1425,7 +1434,7 @@ export function OperatorConsole() {
               <form onSubmit={async (e) => {
                 e.preventDefault();
                 setPasswordError('');
-                if (newPassword.length < 6) { setPasswordError('New password must be at least 6 characters'); return; }
+                if (newPassword.length < 12) { setPasswordError('New password must be at least 12 characters'); return; }
                 if (newPassword !== confirmPassword) { setPasswordError('Passwords do not match'); return; }
                 setChangingPassword(true);
                 try {
@@ -1450,7 +1459,7 @@ export function OperatorConsole() {
                   <label className="block text-sm font-medium text-white/70 mb-1.5">New Password</label>
                   <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required
                     className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
-                    placeholder="Min 6 characters" />
+                    placeholder="Min 12 characters" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-white/70 mb-1.5">Confirm New Password</label>
