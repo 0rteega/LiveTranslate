@@ -63,6 +63,8 @@ The Windows installer requires an x64 PC with WSL 2 support, virtualization enab
 
 For packaging, troubleshooting, and data locations, see the [Windows installer guide](installer/README.md).
 
+[Download LiveTranslate-Setup.exe](../LiveTranslate-Setup.exe)
+
 ### Linux
 
 These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git, OpenSSL, Docker Compose, and the `libsndfile1` system package. The GPU commands use the project's CUDA 13.0 and NVIDIA compute capability 12.0 profile. Install a compatible NVIDIA driver and CUDA toolkit before starting the services. Run the commands from the repository root unless a block changes directory.
