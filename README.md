@@ -2,6 +2,8 @@
 
 LiveTranslate is a local-first platform for translating live speech at conferences, churches, classrooms, and other events. An operator starts a session, captures speech, and makes translated text and synthesized audio available to listeners in their selected languages.
 
+![LiveTranslate home page with a Start a Session button](docs/screenshots/home.png)
+
 ## Current capabilities
 
 - Authenticated operator console for creating, resuming, ending, and deleting sessions.
@@ -14,6 +16,16 @@ LiveTranslate is a local-first platform for translating live speech at conferenc
 - A session **Clear data** action that removes its session-associated audio, logs, and saved transcript while keeping the session. Deleting a session also attempts to remove that data.
 
 Processing is continuous at the session level but **chunk-based**: transcription and translation operate on completed speech chunks, and TTS produces completed audio files. The current pipeline is not incremental token or audio-sample streaming. Latency and listener synchronization still need validation under real event conditions.
+
+## App screenshots
+
+**AI Control Center** for editing speech and translation settings and reloading the AI services.
+
+![AI Control Center showing Speech, Translation, and OmniVoice settings](docs/screenshots/control-center.png)
+
+**AI Testing** for trying OmniVoice with sample text before a session.
+
+![OmniVoice text-to-speech test with English selected and sample text entered](docs/screenshots/tts-testing.png)
 
 ## Architecture
 
