@@ -3,3 +3,4 @@ uvicorn[standard]
 torch
 faster-whisper
 python-multipart
+av==18.0.0

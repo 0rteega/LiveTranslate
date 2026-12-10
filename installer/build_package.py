@@ -12,6 +12,8 @@ EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".safetensors", ".gguf", ".ckpt", ".onnx", 
 
 def allowed(path: Path) -> bool:
     parts = path.relative_to(ROOT).parts
+    if path.name == 'runtime-settings.json':
+        return False
     if parts[:3] == ('ai-services', 'translation-hymt', 'models'):
         return False
     if any(part in EXCLUDED_DIRS for part in parts):

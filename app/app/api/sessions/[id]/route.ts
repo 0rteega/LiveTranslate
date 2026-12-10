@@ -65,6 +65,13 @@ export async function PATCH(
     if (denied) return denied;
     const body = await request.json();
     const status = body?.status;
+    if (status === 'active') {
+      const session = await prisma.session.update({
+        where: { id: params.id },
+        data: { status: 'active', endedAt: null },
+      });
+      return NextResponse.json({ session });
+    }
     if (status === 'ended') {
       const transcript = body?.transcript;
       const session = await prisma.session.update({

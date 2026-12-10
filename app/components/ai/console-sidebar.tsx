@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowLeft, FlaskConical, Languages, Settings2, Users } from "lucide-react";
+import { Activity, ArrowLeft, FlaskConical, Languages, Settings, Settings2, Users } from "lucide-react";
 
 const menu = [
   { title: "Monitoring", href: "/console/monitoring", icon: Activity },
   { title: "Control Center", href: "/console/control-center", icon: Settings2 },
   { title: "Testing", href: "/console/testing", icon: FlaskConical },
   { title: "Accounts", href: "/console/users", icon: Users },
+  { title: "App Settings", href: "/console/app-settings", icon: Settings },
 ];
 
 export default function ConsoleSidebar() {

@@ -46,7 +46,8 @@ PY
   echo "$name did not become ready. See $log" >&2
   exit 1
 }
-start_service speech "$root/ai-services/speech" 8000 http://127.0.0.1:8000/health "$root/ai-services/speech/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8000
+speech_cuda="$root/ai-services/speech/.venv/ctranslate2-cuda12/nvidia"
+start_service speech "$root/ai-services/speech" 8000 http://127.0.0.1:8000/health env "LD_LIBRARY_PATH=$speech_cuda/cublas/lib:$speech_cuda/cudnn/lib:$LD_LIBRARY_PATH" "$root/ai-services/speech/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8000
 start_service translation "$root/ai-services/translation-hymt" 8009 http://127.0.0.1:8009/health "$root/ai-services/translation-hymt/.venv/bin/python" app.py
 start_service omnivoice "$root/ai-services/omnivoice" 8004 http://127.0.0.1:8004/health "$root/ai-services/omnivoice/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8004
 start_service app "$root/app" 3000 https://127.0.0.1:3000/api/setup "$base/node/bin/node" "$root/app/node_modules/tsx/dist/cli.mjs" server.ts --dev
@@ -56,7 +57,7 @@ if curl -kfsS https://127.0.0.1:3000/api/setup | grep -q '"setupRequired":true';
     grep -Fq 'First-time setup:' "$state/app.log" && break
     sleep 1
   done
+  setup_line=$(grep -F 'First-time setup:' "$state/app.log" | tail -n 1 || true)
+  [[ -z $setup_line ]] || printf '%s\n' "$setup_line"
 fi
-setup_line=$(grep -F 'First-time setup:' "$state/app.log" | tail -n 1 || true)
-[[ -z $setup_line ]] || printf '%s\n' "$setup_line"
 echo "Service logs: $state"

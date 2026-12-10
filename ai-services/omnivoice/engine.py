@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import logging
 import re
 import threading
@@ -812,6 +813,18 @@ def get_model() -> OmniVoice:
     return _MODEL
 
 
+def reload_model() -> None:
+    global _MODEL, _REFERENCE_PROMPTS_READY
+    with _GENERATION_LOCK, _MODEL_LOCK:
+        _MODEL = None
+        _REFERENCE_PROMPTS_READY = False
+        _VOICE_PROMPT_CACHE.clear()
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        _MODEL = _load_model()
+
+
 def is_model_loaded() -> bool:
     """
     Return true only after the model and all bundled prompts
@@ -1009,14 +1022,10 @@ def synthesize(
         )
     )
 
-    model_instance = get_model()
-
-    if not are_reference_prompts_ready():
-        raise RuntimeError(
-            "OmniVoice reference prompts are not ready."
-        )
 
     with _GENERATION_LOCK:
+        model_instance = get_model()
+
         (
             voice_prompt,
             cache_hit,
@@ -1148,12 +1157,6 @@ def synthesize_batch(
             f"{MAX_SYNTHESIS_BATCH_SIZE} requests per call."
         )
 
-    model_instance = get_model()
-
-    if not are_reference_prompts_ready():
-        raise RuntimeError(
-            "OmniVoice reference prompts are not ready."
-        )
 
     prepared_items: list[
         dict[str, object]
@@ -1248,6 +1251,8 @@ def synthesize_batch(
         )
 
     with _GENERATION_LOCK:
+        model_instance = get_model()
+
         voice_prompts: list[Any] = []
         prompt_ms_total = 0.0
         all_prompts_cached = True

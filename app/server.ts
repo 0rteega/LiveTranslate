@@ -4,13 +4,23 @@ import { createServer as httpServer } from "node:http";
 import { createServer as httpsServer } from "node:https";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
+import { networkCertificateDirectory, networkOrigin, readNetworkProfile } from "./lib/network-settings";
 
 async function main() {
 const dev = process.argv.includes("--dev");
 // A fresh code is held in memory and becomes invalid on restart.
 process.env.LIVETRANSLATE_SETUP_CODE = randomBytes(24).toString("base64url");
 const port = Number(process.env.PORT ?? 3000);
+const network = readNetworkProfile();
+if (network) {
+  const directory = networkCertificateDirectory(network.id);
+  process.env.APP_URL = networkOrigin(network.address);
+  process.env.NEXTAUTH_URL = process.env.APP_URL;
+  process.env.TLS_KEY = join(directory, "key.pem");
+  process.env.TLS_CERT = join(directory, "cert.pem");
+}
 // Keep Next's lazy upgrade listener off the public application socket server.
 const internal = httpServer();
 const app = next({ dev, hostname: "0.0.0.0", port, httpServer: internal });

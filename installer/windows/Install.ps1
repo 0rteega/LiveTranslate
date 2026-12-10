@@ -1,9 +1,16 @@
+param([switch]$NonInteractiveSetup, [string]$LanIp, [string]$AdminInputFile, [switch]$ManagedShortcut)
+
+# Windows PowerShell 5.1 can default to an older TLS protocol.
+# Keep normal certificate validation enabled.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $ErrorActionPreference = 'Stop'
 $Distro = 'LiveTranslate'
 $Root = Join-Path $env:LOCALAPPDATA 'LiveTranslate'
 $Source = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $RootfsName = 'ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz'
-$RootfsBase = 'https://partner.cloud-images.ubuntu.com/wsl/releases/noble/20240423'
+# SHA-256 from Ubuntu's published 20240423 release manifest.
+$RootfsSha256 = '8251e27ffff381a4af5f41dcb94d867de3e0d9774a9241908ab34555d99315ea'
+$RootfsBase = 'https://cloud-images.ubuntu.com/wsl/releases/noble/20240423'
 function Invoke-Wsl([string[]]$Arguments) {
     & wsl.exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "WSL command failed with exit code $LASTEXITCODE." }
@@ -18,7 +25,7 @@ try {
         $Process = Start-Process -FilePath 'wsl.exe' -ArgumentList '--install', '--no-distribution' -Verb RunAs -Wait -PassThru
         if ($Process.ExitCode -ne 0 -and $Process.ExitCode -ne 3010) { throw "WSL installation failed with exit code $($Process.ExitCode)." }
         Write-Host 'Restart Windows, then run Install.cmd again to continue.'
-        exit 0
+        exit 3010
     }
     $Distros = ((& wsl.exe --list --quiet) -join "`n") -replace "`0", ''
     if ($LASTEXITCODE -ne 0) { throw 'Could not list WSL distributions.' }
@@ -27,30 +34,79 @@ try {
         Write-Host 'Downloading the Ubuntu 24.04 WSL image...'
         $Archive = Join-Path $Root $RootfsName
         Invoke-WebRequest -UseBasicParsing -Uri "$RootfsBase/$RootfsName" -OutFile $Archive
-        $Sums = (Invoke-WebRequest -UseBasicParsing -Uri "$RootfsBase/SHA256SUMS").Content
-        $Match = [regex]::Match($Sums, "(?m)^([a-fA-F0-9]{64})\s+\*?$([regex]::Escape($RootfsName))\s*$")
-        if (-not $Match.Success -or (Get-FileHash -Algorithm SHA256 $Archive).Hash -ne $Match.Groups[1].Value) { throw 'Ubuntu image checksum verification failed.' }
+        $ActualSha256 = (Get-FileHash -Algorithm SHA256 -Path $Archive).Hash
+        if ($ActualSha256 -ne $RootfsSha256) {
+            throw "Ubuntu image checksum verification failed. Expected: $RootfsSha256; downloaded: $ActualSha256. The image was not imported."
+        }
+        Write-Host 'Ubuntu image checksum verified.'
         Invoke-Wsl @('--import', $Distro, (Join-Path $Root 'wsl'), $Archive, '--version', '2')
         Invoke-Wsl @('-d', $Distro, '-u', 'root', '--', 'touch', '/etc/livetranslate-installer')
         Remove-Item $Archive
     } else {
-        & wsl.exe -d $Distro -u root -- test -f /etc/livetranslate-installer
-        if ($LASTEXITCODE -ne 0) { throw 'A WSL distribution named LiveTranslate already exists but was not created by this installer. It has not been changed.' }
+        $Marker = & wsl.exe -d $Distro -u root --exec sh -c 'if test -f /etc/livetranslate-installer; then echo installer-owned; else echo marker-missing; fi'
+        if ($LASTEXITCODE -ne 0) { throw 'WSL could not start the LiveTranslate distribution to check its installer marker. Check the WSL error above before retrying.' }
+        if ($Marker -notcontains 'installer-owned') { throw 'The existing LiveTranslate distribution has no installer marker. Setup cannot reuse it.' }
     }
     Write-Host 'Preparing isolated LiveTranslate environment. This may take a long time and download several GB.'
-    $WslSource = (& wsl.exe -d $Distro -u root -- wslpath -a -u $Source).Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $WslSource) { throw 'Could not access the installer files from WSL.' }
-    Invoke-Wsl @('-d', $Distro, '-u', 'root', '--', 'bash', "$WslSource/installer/linux/install.sh", $WslSource)
+    # Let WSL resolve the Windows working directory before starting Bash.
+    if (-not $NonInteractiveSetup) { $LanIp = (Read-Host 'Windows LAN IPv4 for listener QR codes (Enter to keep the current setting)').Trim() }
+    $InstallArguments = @('-d', $Distro, '-u', 'root', '--cd', $Source, '--exec', 'bash', './installer/linux/install.sh', '.')
+    if ($LanIp) {
+        if ($LanIp -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' -or ($LanIp.Split('.') | Where-Object { [int]$_ -gt 255 })) {
+            throw 'Enter a valid IPv4 address, such as 192.168.1.136.'
+        }
+        $InstallArguments += $LanIp
+    }
+    Invoke-Wsl $InstallArguments
+    if ($AdminInputFile) {
+        $secureInput = (Get-Content -LiteralPath $AdminInputFile -Raw).Trim() | ConvertTo-SecureString
+        Remove-Item -LiteralPath $AdminInputFile -Force
+        $buffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureInput)
+        try {
+            $bytes = [Text.Encoding]::UTF8.GetBytes([Runtime.InteropServices.Marshal]::PtrToStringBSTR($buffer))
+            [Convert]::ToBase64String($bytes) | wsl.exe -d $Distro -u livetranslate --exec /bin/bash /opt/livetranslate/source/installer/linux/desktop-admin.sh
+            if ($LASTEXITCODE -ne 0) { throw 'Administrator setup did not complete.' }
+        } finally {
+            if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($buffer)
+            $secureInput.Dispose()
+        }
+    }
+    if ($ManagedShortcut) {
+        & wsl.exe -d $Distro -u root --exec /bin/bash /opt/livetranslate/source/installer/linux/check-admin.sh
+        if ($LASTEXITCODE -ne 0) { throw 'No approved administrator was found. Run Setup and enter administrator details.' }
+    }
+
     $Launcher = Join-Path $Root 'launcher'
     New-Item -ItemType Directory -Force -Path $Launcher | Out-Null
+    if ($LanIp) { Set-Content -LiteralPath (Join-Path $Launcher 'app-url.txt') -Value "https://${LanIp}:3000" -Encoding ASCII }
+    Write-Host 'Preparing the LiveTranslate desktop window...'
+    & (Join-Path $PSScriptRoot 'Install-WebView2.ps1') -Launcher $Launcher
     Copy-Item (Join-Path $PSScriptRoot 'Start-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Stop-LiveTranslate.*') $Launcher -Force
     $Shell = New-Object -ComObject WScript.Shell
-    $ShortcutPath = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\LiveTranslate.lnk'
-    $Shortcut = $Shell.CreateShortcut($ShortcutPath)
-    $Shortcut.TargetPath = Join-Path $Launcher 'Start-LiveTranslate.cmd'
-    $Shortcut.WorkingDirectory = $Launcher
-    $Shortcut.Description = 'Start LiveTranslate'
-    $Shortcut.Save()
-    Write-Host 'Installation complete. Start LiveTranslate from the Start menu.'
-} catch { Write-Error $_; exit 1 }
+    $Programs = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
+    $LauncherTarget = Join-Path $Launcher 'Start-LiveTranslate.cmd'
+    $ShortcutPath = Join-Path $Programs 'Start LiveTranslate.lnk'
+    if (-not $ManagedShortcut) {
+        $Shortcut = $Shell.CreateShortcut($ShortcutPath)
+        $Shortcut.TargetPath = Join-Path $PSHOME 'powershell.exe'
+        $Shortcut.Arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Launcher 'Start-LiveTranslate.ps1') + '"'
+        $Shortcut.WorkingDirectory = $Launcher
+        $Shortcut.Description = 'Start LiveTranslate'
+        $Shortcut.Save()
+    }
+
+    # Remove the old app shortcut only when it points to our launcher.
+    $OldShortcutPath = Join-Path $Programs 'LiveTranslate.lnk'
+    if (Test-Path -LiteralPath $OldShortcutPath -PathType Leaf) {
+        $OldShortcut = $Shell.CreateShortcut($OldShortcutPath)
+        if ($OldShortcut.TargetPath -eq $LauncherTarget) {
+            Remove-Item -LiteralPath $OldShortcutPath
+        }
+    }
+    Write-Host 'Installation complete. Open Start LiveTranslate from the Start menu.'
+} catch {
+    [Console]::Error.WriteLine("LiveTranslate setup error: $($_.Exception.Message)")
+    exit 1
+}

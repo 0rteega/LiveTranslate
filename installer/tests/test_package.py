@@ -14,6 +14,17 @@ class PackageTest(unittest.TestCase):
             with zipfile.ZipFile(output) as package:
                 names = package.namelist()
                 for name in ('LiveTranslate/Install.cmd', 'LiveTranslate/installer/linux/install.sh',
+                             'LiveTranslate/installer/windows/Setup-Window.ps1',
+                             'LiveTranslate/installer/windows/LiveTranslate.iss',
+                             'LiveTranslate/installer/windows/Add-DesktopShortcut.ps1',
+                             'LiveTranslate/installer/windows/LicenseAgreement.txt',
+                             'LiveTranslate/installer/windows/Protect-AdminInput.ps1',
+                             'LiveTranslate/installer/windows/Install-WebView2.ps1',
+                             'LiveTranslate/installer/windows/Start-LiveTranslate.ps1',
+                             'LiveTranslate/installer/linux/desktop-start.sh',
+                             'LiveTranslate/installer/linux/desktop-admin.sh',
+                             'LiveTranslate/app/scripts/provision-first-admin.ts',
+                             'LiveTranslate/installer/linux/desktop-stop.sh',
                              'LiveTranslate/app/prisma/schema.prisma',
                              'LiveTranslate/app/prisma/migrations/20261208000000_user_roles/migration.sql',
                              'LiveTranslate/ai-services/omnivoice/audio/Default/en_f1.wav',

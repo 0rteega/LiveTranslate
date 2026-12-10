@@ -4,11 +4,11 @@ import time
 from typing import Any
 
 from whisper_service import get_model
+from runtime_config import settings
+from runtime_settings import synchronized
 
 from config import (
-    BEAM_SIZE,
     MIN_SILENCE_DURATION_MS,
-    TEMPERATURE,
     VAD_ENABLED,
     WORD_TIMESTAMPS,
 )
@@ -67,6 +67,7 @@ def _build_vad_parameters() -> dict[str, Any]:
     }
 
 
+@synchronized(settings.lock)
 def transcribe_file(
     audio_path: str,
     language: str = "pt",
@@ -113,8 +114,8 @@ def transcribe_file(
         audio_path,
         language=normalized_language,
         task="transcribe",
-        beam_size=BEAM_SIZE,
-        temperature=TEMPERATURE,
+        beam_size=settings.active["beam_size"],
+        temperature=settings.active["temperature"],
         vad_filter=VAD_ENABLED,
         vad_parameters=(
             _build_vad_parameters()

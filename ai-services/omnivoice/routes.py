@@ -460,3 +460,10 @@ def speak_text_batch(
         )
 
         raise
+
+@router.post("/runtime-reload")
+def reload_runtime():
+    from engine import reload_model
+
+    reload_model()
+    return {"success": True}

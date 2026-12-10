@@ -41,7 +41,7 @@ export default function HomePage() {
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
-            href="/admin"
+            href="/operator"
             className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-teal-800 to-teal-800 hover:from-teal-800 hover:to-teal-800 transition-all text-white font-semibold text-lg shadow-lg shadow-teal-500/25 hover:shadow-teal-500/40"
           >
             <Mic className="w-5 h-5" />

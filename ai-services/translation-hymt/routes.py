@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 import config
+from runtime_config import TranslationSettings, settings as runtime_config
 from logs import add, get, clear
 from metrics import get as get_metrics, record
 from schemas import TranslateRequest
@@ -26,8 +27,7 @@ def settings():
             "max_new_tokens": config.MAX_NEW_TOKENS, "max_input_tokens": config.CONTEXT_TOKENS - config.MAX_NEW_TOKENS,
             "num_beams": 1, "local_files_only": True,
             "max_batch_size": config.MAX_BATCH_SIZE, "do_sample": config.DO_SAMPLE,
-            "temperature": config.TEMPERATURE, "top_p": config.TOP_P, "top_k": config.TOP_K,
-            "repetition_penalty": config.REPETITION_PENALTY, "revision": translator.revision,
+            **runtime_config.active, "revision": translator.revision,
             "available_cpu_threads": 0, "threads_per_worker": 0, "openvino_config": {}}
 
 
@@ -67,3 +67,22 @@ def logs():
 @router.delete("/logs")
 def clear_logs():
     return {"success": True, "data": {"removed_entries": clear()}}
+
+@router.get("/runtime-settings")
+def runtime_settings():
+    return runtime_config.describe()
+
+
+@router.put("/runtime-settings")
+def save_runtime_settings(values: TranslationSettings):
+    return runtime_config.save(values.model_dump())
+
+
+@router.delete("/runtime-settings")
+def restore_runtime_settings():
+    return runtime_config.save(runtime_config.defaults)
+
+
+@router.post("/runtime-reload")
+def reload_runtime():
+    return translator.reload()

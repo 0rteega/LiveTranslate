@@ -2,10 +2,13 @@ from faster_whisper import WhisperModel
 from config import MODEL_NAME, DEVICE, COMPUTE_TYPE
 
 import torch
+from runtime_config import settings
+from runtime_settings import synchronized
 
 _model = None
 
 
+@synchronized(settings.lock)
 def get_model():
 
     global _model
@@ -37,3 +40,9 @@ def get_model():
 def is_loaded():
 
     return _model is not None
+
+
+def reload_model():
+    global _model
+    _model = None
+    get_model()

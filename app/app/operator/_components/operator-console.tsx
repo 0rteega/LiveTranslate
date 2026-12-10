@@ -3,6 +3,7 @@ import { websocketFetch } from "@/lib/websocket/transport";
 
 import { useAudioInput } from "@/hooks/use-audio-input";
 import { transcribeAudio } from "@/lib/transcribe";
+import { controlCenterRequest, type RuntimeSettings, type SpeechSettings } from '@/lib/control-center';
 import { toSpeechLanguage } from "@/lib/languages";
 import {
   DEFAULT_VAD_PROFILE,
@@ -31,6 +32,7 @@ interface Session {
   customTerms: string | null;
   createdAt: string;
   endedAt: string | null;
+  transcript?: string | null;
 }
 
 interface ConferenceUtterance {
@@ -99,6 +101,12 @@ export function OperatorConsole() {
   const [isRecording, setIsRecording] = useState(false);
   const audioInput = useAudioInput(activeSession?.status === 'active' ? activeSession.id : undefined);
   const [transcript, setTranscript] = useState<string[]>([]);
+  const transcriptRef = useRef<string[]>([]);
+  const [resumingSessionId, setResumingSessionId] = useState<string | null>(null);
+  const replaceTranscript = (lines: string[]) => {
+    transcriptRef.current = lines;
+    setTranscript(lines);
+  };
   const [selectedTranslationLanguage, setSelectedTranslationLanguage] = useState<string | null>(null);
   const [translationHistory, setTranslationHistory] = useState<Record<string, string[]>>({});
   const [qrData, setQrData] = useState<{ qrDataUrl: string; joinUrl: string } | null>(null);
@@ -259,7 +267,7 @@ export function OperatorConsole() {
 
       if (data?.session) {
         setActiveSession(data.session);
-        setTranscript([]);
+        replaceTranscript([]);
         recentContextRef.current = '';
         setSessions((prev) => [data.session, ...(prev ?? [])]);
         setShowNewSession(false);
@@ -286,7 +294,7 @@ export function OperatorConsole() {
 
   const fetchQr = async (sessionId: string) => {
     try {
-      const res = await websocketFetch(`/api/sessions/${sessionId}/qrcode`);
+      const res = await fetch(`/api/sessions/${sessionId}/qrcode`, { cache: "no-store" });
       const data = await res.json();
       setQrData(data);
     } catch (e: any) {
@@ -300,17 +308,45 @@ export function OperatorConsole() {
     try {
       await stopRecording();
       audioInput.stop();
-      const fullTranscript = transcript.join('\n');
-      await websocketFetch(`/api/sessions/${activeSession.id}`, {
+      const fullTranscript = transcriptRef.current.join('\n');
+      const response = await websocketFetch(`/api/sessions/${activeSession.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'ended', transcript: fullTranscript }),
       });
-      setActiveSession((prev) => prev ? { ...prev, status: 'ended' } : null);
+      if (!response.ok) throw new Error('Failed to end session');
+      const { session } = await response.json();
+      setActiveSession(session);
       toast.success('Session ended — transcript saved!');
       fetchSessions();
     } catch (e: any) {
       toast.error('Failed to end session');
+    }
+  };
+
+  const resumeSession = async (session: Session) => {
+    if (resumingSessionId) return;
+    setResumingSessionId(session.id);
+    try {
+      const response = await websocketFetch(`/api/sessions/${session.id}`, session.status === 'ended' ? {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'active' }),
+      } : undefined);
+      if (!response.ok) throw new Error('Failed to resume session');
+      const { session: resumed } = await response.json() as { session: Session };
+      if (resumed.status !== 'active') throw new Error('Session has ended. Refresh the list and try again.');
+      setPreparationResult(null);
+      replaceTranscript(resumed.transcript ? resumed.transcript.split('\n') : []);
+      recentContextRef.current = '';
+      setQrData(null);
+      setActiveSession(resumed);
+      setSessions(previous => previous.map(item => item.id === resumed.id ? resumed : item));
+      void fetchQr(resumed.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to resume session');
+    } finally {
+      setResumingSessionId(null);
     }
   };
 
@@ -455,12 +491,13 @@ export function OperatorConsole() {
       runIdRef.current = crypto.randomUUID();
       processingQueueRef.current = Promise.resolve();
 
+      const speechSettings = await controlCenterRequest<RuntimeSettings<SpeechSettings>>('speech');
       const inputStream = audioInput.stream.current?.active
         ? audioInput.stream.current
         : await audioInput.start();
       const detector = new VoiceActivityDetector({
         stream: inputStream,
-        profile: DEFAULT_VAD_PROFILE,
+        profile: speechSettings.active.vad_profile ?? DEFAULT_VAD_PROFILE,
         onDiagnostic: process.env.NODE_ENV === 'development'
           ? (diagnostic) => console.debug('[VAD segment]', diagnostic)
           : undefined,
@@ -646,7 +683,7 @@ export function OperatorConsole() {
 
       // Because processUtterance is called through the ordered queue, transcript
       // state is always appended in sequence-ID order.
-      setTranscript((prev) => [...(prev ?? []), text]);
+      replaceTranscript([...transcriptRef.current, text]);
 
       setIsTranslating(true);
       translationStartedAt = performance.now();
@@ -946,15 +983,7 @@ export function OperatorConsole() {
                     <div
                       key={s?.id}
                       className="flex items-center justify-between p-4 rounded-xl bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
-                      onClick={() => {
-                        if (s?.status === 'active') {
-                          setActiveSession(s);
-                          setPreparationResult(null);
-                          setTranscript([]);
-                          recentContextRef.current = '';
-                          fetchQr(s.id);
-                        }
-                      }}
+                      onClick={() => { if (s.status === 'active') void resumeSession(s); }}
                     >
                       <div className="flex items-center gap-3">
                         <div className={`w-2.5 h-2.5 rounded-full ${s?.status === 'active' ? 'bg-green-400 animate-pulse' : 'bg-white/20'}`} />
@@ -966,9 +995,17 @@ export function OperatorConsole() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        {s?.status === 'active' && (
-                          <span className="text-xs px-3 py-1 rounded-full bg-green-500/20 text-green-400">Resume</span>
-                        )}
+                        <button
+                          type="button"
+                          disabled={resumingSessionId !== null}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void resumeSession(s);
+                          }}
+                          className="rounded-full bg-green-500/20 px-3 py-1 text-xs text-green-400 hover:bg-green-500/30 disabled:opacity-50"
+                        >
+                          {resumingSessionId === s.id ? 'Resuming…' : 'Resume'}
+                        </button>
                         <button
                           onClick={async (e: React.MouseEvent) => {
                             e.stopPropagation();
@@ -1403,7 +1440,7 @@ export function OperatorConsole() {
 
             {/* Back */}
             <button
-              onClick={() => { setActiveSession(null); setPreparationResult(null); setTranscript([]); setQrData(null); }}
+              onClick={() => { setActiveSession(null); setPreparationResult(null); replaceTranscript([]); setQrData(null); }}
               className="text-white/50 hover:text-white/80 transition-colors text-sm"
             >
               ← Back to all sessions

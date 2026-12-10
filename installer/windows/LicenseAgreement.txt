@@ -1,0 +1,27 @@
+LiveTranslate License Agreement
+
+LiveTranslate is provided free of charge for noncommercial use only. You may not use LiveTranslate for commercial purposes or to earn revenue or profit. This includes using it to provide paid translation services or in a monetized product or service.
+
+A church or other nonprofit may use LiveTranslate at an event that charges admission or accepts donations, provided it does not charge separately for translation or sell access to LiveTranslate.
+
+LiveTranslate includes third-party AI components. Their original licenses and notices apply separately.
+
+Third-party AI components
+
+Faster Whisper / Whisper large-v3 (speech recognition)
+The Faster Whisper code and the Whisper large-v3 model used by LiveTranslate are distributed under the MIT License.
+https://github.com/SYSTRAN/faster-whisper/blob/master/LICENSE
+https://huggingface.co/Systran/faster-whisper-large-v3
+
+Tencent Hy-MT2-1.8B (translation)
+The model is licensed under the Apache License, Version 2.0.
+https://huggingface.co/tencent/Hy-MT2-1.8B/blob/main/LICENSE.txt
+
+OmniVoice (text-to-speech)
+The OmniVoice code is licensed under the Apache License, Version 2.0. The pretrained OmniVoice model weights used by LiveTranslate are licensed under CC BY-NC.
+https://github.com/k2-fsa/OmniVoice/blob/main/LICENSE
+https://huggingface.co/k2-fsa/OmniVoice
+https://github.com/k2-fsa/OmniVoice/issues/258
+
+The OmniVoice audio tokenizer is a separate third-party component. See the upstream tokenizer notice for its terms.
+https://huggingface.co/bosonai/higgs-audio-v2-tokenizer/blob/main/LICENSE

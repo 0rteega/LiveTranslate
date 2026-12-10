@@ -26,7 +26,7 @@ export async function GET(
 
     const protocol =
       request.headers.get("x-forwarded-proto") ??
-      "http";
+      request.nextUrl.protocol.replace(/:$/, "");
 
     const baseUrl =
       configuredAppUrl ||

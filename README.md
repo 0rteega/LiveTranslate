@@ -50,62 +50,132 @@ Session records and saved transcripts are stored in PostgreSQL. Runtime and list
 
 The translation endpoint must point to a compatible service that is actually running; the app's default address does not itself start one. The repository also contains a translation service with SGLang/Ollama provider code. See [Hy-MT2 setup](ai-services/translation-hymt/README.md) for its installation, model provisioning, configuration, and tests, and [OmniVoice environment](ai-services/omnivoice/README.md) for its tested GPU environment. Model availability, language support, and latency depend on the selected service and hardware.
 
-## Windows installer
+## Installation
 
-An initial WSL-based Windows installer is available in [installer/README.md](installer/README.md). It provisions PostgreSQL and the AI services in an isolated distribution. Test it on a clean supported machine before use at an event; listener LAN access and certificate trust need additional setup.
+### Windows 11
 
-## Getting started
+The Windows installer requires an x64 PC with WSL 2 support, virtualization enabled, and a compatible NVIDIA driver. The bundled GPU profile targets NVIDIA compute capability **12.0**. Allow several gigabytes of free space and internet access for the Ubuntu image, dependencies, and models.
 
-The app, database, and AI services are separate processes. The included Docker Compose file starts **PostgreSQL only**; it does not start the app or AI services.
+1. Download `LiveTranslate-Setup.exe` from the project's releases and run it. If using the ZIP distribution, extract the entire archive and run `Install.cmd` from the extracted folder.
+2. Follow Setup. If Windows requests a restart to enable WSL 2, restart and run the installer again. Setup creates a dedicated Ubuntu 24.04 distribution named `LiveTranslate`, provisions PostgreSQL, applies database migrations, and installs the AI services and models.
+3. For attendees on phones or tablets, enter the Windows PC's local IPv4 address. They must be on the same network and able to reach the PC. In the EXE wizard, create your first administrator with a password of at least 12 characters. On upgrades, Setup retains the existing administrator. If the ZIP installer leaves first-time account setup pending, open `/setup` in the desktop app and use the one-time setup code it displays.
+4. Choose **Open LiveTranslate** at the end of Setup or launch **Start LiveTranslate** from the Windows Start menu. Closing the desktop window stops the app and its services.
 
-1. Start PostgreSQL from the repository root:
+For packaging, troubleshooting, and data locations, see the [Windows installer guide](installer/README.md).
+
+### Linux
+
+These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git, OpenSSL, Docker Compose, and the `libsndfile1` system package. The GPU commands use the project's CUDA 13.0 and NVIDIA compute capability 12.0 profile. Install a compatible NVIDIA driver and CUDA toolkit before starting the services. Run the commands from the repository root unless a block changes directory.
+
+1. Fetch the pinned OmniVoice fork and start PostgreSQL:
 
    ```bash
+   git submodule update --init --recursive
    docker compose up -d
    ```
 
-2. Configure `app/.env` for your environment, including `DATABASE_URL`, authentication settings, and the URLs for the selected services. Keep credentials and secrets out of version control. To use Hy-MT2, configure the three translation URL variables described in its [setup guide](ai-services/translation-hymt/README.md#app-connection).
+   Compose starts PostgreSQL only. The sample database credentials below match the included local Compose setup. For an existing PostgreSQL server, create a database and set `DATABASE_URL` to that server instead.
 
-3. Install app dependencies and apply database migrations:
+2. Create `app/.env` with these settings. Generate your own `NEXTAUTH_SECRET` with `openssl rand -hex 32`. If upgrading an existing installation, keep its database URL and authentication secret.
+
+   ```dotenv
+   DATABASE_URL="postgresql://livetranslate:livetranslate@127.0.0.1:5432/livetranslate?schema=public"
+   NEXTAUTH_SECRET="<generated secret>"
+   NEXTAUTH_URL="https://localhost:3000"
+   APP_URL="https://localhost:3000"
+   TRANSLATION_SERVICE_URL="http://127.0.0.1:8009"
+   NEXT_PUBLIC_TRANSLATION_SERVICE_URL="http://127.0.0.1:8009"
+   NEXT_PUBLIC_TRANSLATION_API="http://127.0.0.1:8009"
+   ```
+
+3. Install app dependencies, apply migrations, and generate a local HTTPS certificate if you do not already have one. Run this from the repository root:
+
+   ```bash
+   (
+     cd app
+     npm ci --legacy-peer-deps &&
+       npx prisma generate &&
+       npx prisma migrate deploy
+   )
+   ```
+
+   ```bash
+   mkdir -p app/certificates
+   (umask 077; openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 \
+     -keyout app/certificates/livetranslate-key.pem \
+     -out app/certificates/livetranslate-cert.pem \
+     -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1')
+   ```
+
+4. Install and start each AI service in a separate terminal. Start each block from the repository root. Once installed, reuse the service's virtual environment for subsequent launches.
+
+   **Speech**
+
+   ```bash
+   cd ai-services/speech
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
+   python -m pip install -r requirements.txt faster-whisper==1.2.1 ctranslate2==4.8.1
+   python -m pip install --target .venv/ctranslate2-cuda12 nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'
+   speech_cuda="$PWD/.venv/ctranslate2-cuda12/nvidia"
+   export LD_LIBRARY_PATH="$speech_cuda/cublas/lib:$speech_cuda/cudnn/lib:${LD_LIBRARY_PATH:-}"
+   python -m uvicorn app:app --host 127.0.0.1 --port 8000
+   ```
+
+   Faster Whisper fetches its model when first loaded.
+
+   **Translation**
+
+   ```bash
+   cd ai-services/translation-hymt
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu130
+   python -m pip install -r requirements.txt
+   python download_model.py
+   python app.py
+   ```
+
+   **OmniVoice**
+
+   ```bash
+   cd ai-services/omnivoice
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu130
+   python -m pip install -r requirements.txt \
+     --extra-index-url https://download.pytorch.org/whl/cu130 \
+     --extra-index-url https://flashinfer.ai/whl \
+     --extra-index-url https://flashinfer.ai/whl/cu130
+   export CUDA_HOME=/usr/local/cuda-13.0
+   export PATH="$CUDA_HOME/bin:$PATH"
+   export LD_LIBRARY_PATH="$CUDA_HOME/lib64:${LD_LIBRARY_PATH:-}"
+   export TORCH_CUDA_ARCH_LIST="12.0"
+   export FLASHINFER_CUDA_ARCH_LIST="12.0f"
+   export OMNIVOICE_ENABLE_FLASHINFER=true
+   export OMNIVOICE_ENABLE_CUDA_GRAPH=true
+   python -m uvicorn app:app --host 127.0.0.1 --port 8004
+   ```
+
+5. In another terminal, open `app/` and start the custom server:
 
    ```bash
    cd app
-   npm ci
-   npx prisma migrate deploy
-   ```
-
-4. Provision and start the speech, translation, and OmniVoice services in their respective Python environments. Model weights and GPU dependencies must be installed separately; Hy-MT2 and OmniVoice details are linked above.
-
-5. From `app/`, start the custom development server:
-
-   ```bash
    npm run dev
    ```
 
-   Development uses HTTPS and the configured certificate files. For a production build, use `npm run build` followed by `npm start`. The custom server is required for WebSocket transport; see the [transport documentation](docs/architecture/WEBSOCKET_TRANSPORT.md) for TLS configuration and deployment details.
+   Open `https://localhost:3000/setup` and enter the one-time code printed in the terminal. Create your administrator, then sign in. On upgrades, apply the migrations before starting the app and use your existing account. For a production build, run `npm run build` followed by `TLS_KEY=./certificates/livetranslate-key.pem TLS_CERT=./certificates/livetranslate-cert.pem npm start`. See the [transport documentation](docs/architecture/WEBSOCKET_TRANSPORT.md).
 
-6. On first startup, open `/setup` and enter the one-time setup code printed in the app server terminal. Create an administrator with your own email and password. On an existing installation, you can instead enter an approved account's email and current password to promote that account. The code changes on each server restart and setup closes once an administrator exists.
+### Connect attendee devices
 
-7. Sign in, create and prepare a session, select the listener languages, and start capturing speech. Listeners can join using the session's QR code and select a language. Administrators can create and remove operator accounts and approve account requests under **AI Console → Accounts**. Approval links from older versions no longer work.
-
-Existing installations must apply the new database migration before starting this version. Setup does not delete or change other existing accounts; review any legacy seeded accounts and change their default passwords or remove them separately. The seed command no longer creates default users.
+For phones and tablets, use **AI Console → App Settings → Change Network** to set the host's local IPv4 address. Restart LiveTranslate, then share a fresh session QR code. Allow inbound TCP port `3000` on your local network and make sure attendee devices trust the HTTPS certificate. The generated certificate is self-signed.
 
 ## Session data and cleanup
 
 For newly generated session data, audio is grouped by session ID and runtime/listener logs use the session ID in their filenames. **Clear data** removes these files and the saved transcript while retaining the session. **Delete session** performs the same file cleanup and removes the session record. Stop ongoing recording before using either action so in-flight work does not create new files afterward.
 
 OmniVoice must be reachable for cleanup. If cleanup fails, the app reports an error and retains the session for retry; some files may already have been removed. Older audio or logs created before session-based storage may not be identifiable by this cleanup mechanism.
-
-## Roadmap
-
-### Production readiness
-
-- Support multi-process deployment with a shared session/pubsub store; the current session store is process-local.
-- Improve production monitoring, deployment, and recovery procedures.
-- Explore hardware detection, automated AI provisioning, and a Windows installer.
-- Add recording and replay if required for the intended deployment.
-
-These are directions for future work, not guarantees of completed features or a release schedule.
 
 ## Repository layout
 

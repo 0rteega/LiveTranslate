@@ -4,6 +4,7 @@ from threading import Lock
 from time import perf_counter
 
 import config
+from runtime_config import settings
 
 
 class TranslationInputError(ValueError):
@@ -64,6 +65,13 @@ class Translator:
         self.revision = manifest["revision"]
         self.load_seconds = round(perf_counter() - started, 3)
 
+    def reload(self):
+        with self.lock:
+            self.model = self.tokenizer = None
+            if self.torch is not None:
+                self.torch.cuda.empty_cache()
+            return settings.reload(self.load)
+
     def memory(self):
         if not self.ready:
             return {}
@@ -76,8 +84,6 @@ class Translator:
                 "gpu_free_mb": round(free / mb, 2), "gpu_total_mb": round(total / mb, 2)}
 
     def translate(self, text, source, targets):
-        if not self.ready:
-            raise RuntimeError("Hy-MT2 model is not loaded")
         started = perf_counter()
         source = normalize_language(source)
         # Preserve regional request keys while normalizing the language for inference.
@@ -89,7 +95,10 @@ class Translator:
         if not self.lock.acquire(timeout=config.QUEUE_TIMEOUT):
             raise RuntimeError("Hy-MT2 inference queue is full; try again later")
         try:
+            if not self.ready:
+                raise RuntimeError("Hy-MT2 model is not loaded")
             acquired = perf_counter()
+            options_overrides = settings.active
             translations = {target: text for target, lang in normalized.items() if lang == source}
             counts = {target: 0 for target in translations}
             tokenization_ms = inference_ms = 0.0
@@ -113,9 +122,9 @@ class Translator:
                 torch.cuda.synchronize(config.DEVICE_INDEX)
                 tick = perf_counter()
                 options = dict(max_new_tokens=config.MAX_NEW_TOKENS, do_sample=config.DO_SAMPLE,
-                               num_beams=1, repetition_penalty=config.REPETITION_PENALTY, use_cache=True)
+                               num_beams=1, repetition_penalty=options_overrides["repetition_penalty"], use_cache=True)
                 if config.DO_SAMPLE:
-                    options.update(temperature=config.TEMPERATURE, top_p=config.TOP_P, top_k=config.TOP_K)
+                    options.update(temperature=options_overrides["temperature"], top_p=options_overrides["top_p"], top_k=options_overrides["top_k"])
                 with torch.inference_mode():
                     output = self.model.generate(**inputs, **options)
                 torch.cuda.synchronize(config.DEVICE_INDEX)

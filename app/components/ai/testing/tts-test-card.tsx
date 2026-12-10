@@ -95,7 +95,7 @@ export default function TTSTestCard() {
 
         <p className="mt-2 text-muted-foreground">
 
-          Test the Runtime + TTS Service using Kokoro.
+          Synthesize sample text with OmniVoice.
 
         </p>
 

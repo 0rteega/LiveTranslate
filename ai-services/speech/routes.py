@@ -8,17 +8,16 @@ from fastapi import APIRouter, File, Form, UploadFile
 from audio import delete_temp_file, save_uploaded_file
 from cleanup import clean_transcript, is_hallucination
 from config import (
-    BEAM_SIZE,
     COMPUTE_TYPE,
     DEVICE,
     MODEL_NAME,
-    TEMPERATURE,
     VAD_ENABLED,
 )
 from logs import logs
 from metrics import metrics
 from transcriber import transcribe_file
-from whisper_service import get_model, is_loaded
+from whisper_service import get_model, is_loaded, reload_model
+from runtime_config import SpeechSettings, settings
 
 
 router = APIRouter()
@@ -41,8 +40,8 @@ def _build_log_metadata(
         "model": MODEL_NAME,
         "device": DEVICE,
         "computeType": COMPUTE_TYPE,
-        "beamSize": BEAM_SIZE,
-        "temperature": TEMPERATURE,
+        "beamSize": settings.active["beam_size"],
+        "temperature": settings.active["temperature"],
         "vadEnabled": VAD_ENABLED,
     }
 
@@ -98,8 +97,8 @@ def config():
             "model": MODEL_NAME,
             "device": DEVICE,
             "compute_type": COMPUTE_TYPE,
-            "beam_size": BEAM_SIZE,
-            "temperature": TEMPERATURE,
+            "beam_size": settings.active["beam_size"],
+            "temperature": settings.active["temperature"],
             "vad_enabled": VAD_ENABLED,
         },
     }
@@ -398,3 +397,23 @@ def clear_logs(
             "removed_entries": removed_entries,
         },
     }
+
+
+@router.get("/runtime-settings")
+def runtime_settings():
+    return settings.describe()
+
+
+@router.put("/runtime-settings")
+def save_runtime_settings(values: SpeechSettings):
+    return settings.save(values.model_dump())
+
+
+@router.delete("/runtime-settings")
+def restore_runtime_settings():
+    return settings.save(settings.defaults)
+
+
+@router.post("/runtime-reload")
+def reload_runtime():
+    return settings.reload(reload_model)

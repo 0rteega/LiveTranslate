@@ -91,7 +91,7 @@ export default function IndividualTesting({
           </h2>
 
           <p className="mt-2 text-muted-foreground">
-            Validate speech synthesis using the selected TTS provider.
+            Validate speech synthesis with OmniVoice.
           </p>
 
         </div>
