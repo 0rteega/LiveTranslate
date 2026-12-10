@@ -4,7 +4,7 @@ This package provisions a dedicated Ubuntu 24.04 WSL 2 distribution named `LiveT
 
 ## Windows setup executable
 
-`LiveTranslate-Setup.exe` uses a standard Windows wizard. Accept the license agreement, configure the LAN address and initial administrator, review the installation, then watch provisioning progress. The Finish page can launch the desktop app. On upgrades, leave the administrator fields blank. Close LiveTranslate before upgrading.
+[Download LiveTranslate-Setup.exe](../LiveTranslate-Setup.exe) uses a standard Windows wizard. Accept the license agreement, configure the LAN address and initial administrator, review the installation, then watch provisioning progress. The Finish page can launch the desktop app. On upgrades, leave the administrator fields blank. Close LiveTranslate before upgrading.
 
 To build the executable, install [Inno Setup 7](https://jrsoftware.org/inno-setup/downloads) on Windows. First run `python3 installer/build_package.py` from your WSL checkout to refresh the ZIP. Then run the builder directly from **Windows PowerShell**:
 
