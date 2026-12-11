@@ -37,6 +37,9 @@ try {
         $certificatePath = "$certDirectory/network-$($profile.id)/cert.pem"
     }
     $origin = $url.GetLeftPart([UriPartial]::Authority)
+    if (-not $url.IsLoopback) {
+        & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $url.Host -RefreshOnly
+    }
 
     New-Item -ItemType Directory -Path $work | Out-Null
     $out = Join-Path $work 'startup.log'

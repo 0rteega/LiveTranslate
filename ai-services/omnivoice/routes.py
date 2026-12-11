@@ -15,6 +15,7 @@ from config import (
     SERVICE_NAME,
 )
 
+from engine import active_device
 from logs import (
     add,
     clear as clear_logs,
@@ -63,6 +64,7 @@ def health():
             "status": "healthy",
             "service": SERVICE_NAME,
             "provider": PROVIDER_NAME,
+            "device": active_device(),
         },
     }
 
@@ -78,6 +80,7 @@ def config():
         "success": True,
         "data": {
             "provider": PROVIDER_NAME,
+            "device": active_device(),
             "model": MODEL_NAME,
             "batchSynthesis": {
                 "supported": True,

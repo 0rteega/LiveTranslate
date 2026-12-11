@@ -35,7 +35,13 @@ def main():
     with zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         archive.writestr('LiveTranslate/Install.cmd', '@echo off\r\ncall "%~dp0installer\\windows\\Install.cmd"\r\n')
         for path in files:
-            archive.write(path, 'LiveTranslate/' + path.relative_to(ROOT).as_posix())
+            archive_name = 'LiveTranslate/' + path.relative_to(ROOT).as_posix()
+            if path.suffix == '.sh':
+                # WSL runs these scripts even when a Windows checkout uses CRLF.
+                entry = zipfile.ZipInfo.from_file(path, archive_name)
+                archive.writestr(entry, path.read_bytes().replace(b'\r\n', b'\n'), compress_type=zipfile.ZIP_DEFLATED)
+            else:
+                archive.write(path, archive_name)
     print(f'Created {destination} ({len(files)} files)')
 
 if __name__ == '__main__':

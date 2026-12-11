@@ -8,10 +8,19 @@ chmod 700 "$state"
 export PATH="$base/node/bin:/usr/local/cuda-13.0/bin:$PATH"
 export CUDA_HOME=/usr/local/cuda-13.0
 export LD_LIBRARY_PATH="/usr/local/cuda-13.0/lib64:${LD_LIBRARY_PATH:-}"
-export TORCH_CUDA_ARCH_LIST=12.0
-export FLASHINFER_CUDA_ARCH_LIST=12.0f
-export OMNIVOICE_ENABLE_FLASHINFER=true
-export OMNIVOICE_ENABLE_CUDA_GRAPH=true
+# Older installs already provisioned both GPU extensions.
+speech_gpu=true
+omnivoice_flashinfer=true
+if [[ -f "$base/gpu-extensions.conf" ]]; then
+  speech_gpu=$(sed -n 's/^speech_gpu=//p' "$base/gpu-extensions.conf")
+  omnivoice_flashinfer=$(sed -n 's/^omnivoice_flashinfer=//p' "$base/gpu-extensions.conf")
+fi
+export OMNIVOICE_ENABLE_FLASHINFER="${OMNIVOICE_ENABLE_FLASHINFER:-$omnivoice_flashinfer}"
+export OMNIVOICE_ENABLE_CUDA_GRAPH="${OMNIVOICE_ENABLE_CUDA_GRAPH:-$omnivoice_flashinfer}"
+if [[ $omnivoice_flashinfer == true ]]; then
+  export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-12.0}"
+  export FLASHINFER_CUDA_ARCH_LIST="${FLASHINFER_CUDA_ARCH_LIST:-12.0f}"
+fi
 
 start_service() {
   local name=$1 dir=$2 port=$3 health=$4
@@ -47,7 +56,9 @@ PY
   exit 1
 }
 speech_cuda="$root/ai-services/speech/.venv/ctranslate2-cuda12/nvidia"
-start_service speech "$root/ai-services/speech" 8000 http://127.0.0.1:8000/health env "LD_LIBRARY_PATH=$speech_cuda/cublas/lib:$speech_cuda/cudnn/lib:$LD_LIBRARY_PATH" "$root/ai-services/speech/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8000
+speech_env=("LD_LIBRARY_PATH=$speech_cuda/cublas/lib:$speech_cuda/cudnn/lib:$LD_LIBRARY_PATH")
+if [[ $speech_gpu != true ]]; then speech_env+=(LIVETRANSLATE_DEVICE=cpu); fi
+start_service speech "$root/ai-services/speech" 8000 http://127.0.0.1:8000/health env "${speech_env[@]}" "$root/ai-services/speech/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8000
 start_service translation "$root/ai-services/translation-hymt" 8009 http://127.0.0.1:8009/health "$root/ai-services/translation-hymt/.venv/bin/python" app.py
 start_service omnivoice "$root/ai-services/omnivoice" 8004 http://127.0.0.1:8004/health "$root/ai-services/omnivoice/.venv/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8004
 start_service app "$root/app" 3000 https://127.0.0.1:3000/api/setup "$base/node/bin/node" "$root/app/node_modules/tsx/dist/cli.mjs" server.ts --dev

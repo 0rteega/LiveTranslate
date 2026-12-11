@@ -100,7 +100,8 @@ class BatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             (path / 'provisioned.json').write_text(json.dumps({'revision': 'test'}))
-            cuda = SimpleNamespace(is_available=lambda: True, is_bf16_supported=lambda: True)
+            cuda = Mock()
+            cuda.is_available.return_value = False
             tokenizer = Mock(pad_token_id=0)
             with patch.object(config, 'MODEL_PATH', path), patch.object(torch, 'cuda', cuda), \
                  patch.object(AutoTokenizer, 'from_pretrained', return_value=tokenizer) as tok, \
@@ -112,6 +113,9 @@ class BatchTests(unittest.TestCase):
                     self.assertTrue(call.kwargs['local_files_only'])
                     self.assertFalse(call.kwargs['trust_remote_code'])
                 self.assertEqual(tokenizer.padding_side, 'left')
+                self.assertEqual(model.call_args.kwargs['device_map'], {'': 'cpu'})
+                self.assertEqual(model.call_args.kwargs['dtype'], torch.bfloat16)
+                self.assertEqual((engine.device, engine.precision, engine.memory()), ('cpu', 'bf16', {}))
 
 
 if __name__ == '__main__':

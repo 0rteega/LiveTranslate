@@ -1,5 +1,3 @@
-import torch
-
 # ==========================================
 # Speech Model
 # ==========================================
@@ -19,14 +17,6 @@ VAD_ENABLED = True
 MIN_SILENCE_DURATION_MS = 300
 
 WORD_TIMESTAMPS = False
-
-# ==========================================
-# Hardware
-# ==========================================
-
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-
-COMPUTE_TYPE = "float16" if DEVICE == "cuda" else "int8"
 
 # ==========================================
 # API

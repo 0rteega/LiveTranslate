@@ -80,10 +80,12 @@ try {
     $Launcher = Join-Path $Root 'launcher'
     New-Item -ItemType Directory -Force -Path $Launcher | Out-Null
     if ($LanIp) { Set-Content -LiteralPath (Join-Path $Launcher 'app-url.txt') -Value "https://${LanIp}:3000" -Encoding ASCII }
+    if ($LanIp) { & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $LanIp }
     Write-Host 'Preparing the LiveTranslate desktop window...'
     & (Join-Path $PSScriptRoot 'Install-WebView2.ps1') -Launcher $Launcher
     Copy-Item (Join-Path $PSScriptRoot 'Start-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Stop-LiveTranslate.*') $Launcher -Force
+    Copy-Item (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') $Launcher -Force
     $Shell = New-Object -ComObject WScript.Shell
     $Programs = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
     $LauncherTarget = Join-Path $Launcher 'Start-LiveTranslate.cmd'

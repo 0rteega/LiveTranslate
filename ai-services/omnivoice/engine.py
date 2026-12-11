@@ -3,6 +3,7 @@ from __future__ import annotations
 import gc
 import logging
 import re
+import sys
 import threading
 import time
 from pathlib import Path
@@ -35,6 +36,9 @@ from reference_voices import (
 )
 from voice_result import VoiceResult
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
+from inference_device import initialize_model
+
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +68,11 @@ _SAFE_VOICE_ID_PATTERN = re.compile(
 # CUDA helpers
 # ============================================================================
 
-def _sync_cuda() -> None:
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
+def _sync_cuda(device=None) -> None:
+    if device is None and _MODEL is not None:
+        device = _MODEL.device
+    if device is not None and str(device).startswith("cuda"):
+        torch.cuda.synchronize(device)
 
 
 # ============================================================================
@@ -106,24 +112,6 @@ def _resolve_dtype(
 
 
 def _validate_runtime() -> None:
-    if (
-        DEVICE.startswith("cuda")
-        and not torch.cuda.is_available()
-    ):
-        raise RuntimeError(
-            f"OmniVoice is configured to use '{DEVICE}', "
-            "but CUDA is not available."
-        )
-
-    if (
-        ENABLE_CUDA_GRAPH
-        and not ENABLE_FLASHINFER
-    ):
-        raise RuntimeError(
-            "OMNIVOICE_ENABLE_CUDA_GRAPH cannot be enabled when "
-            "OMNIVOICE_ENABLE_FLASHINFER is disabled."
-        )
-
     if not DEFAULT_REFERENCE_FOLDER.exists():
         raise FileNotFoundError(
             "OmniVoice default reference folder does not exist: "
@@ -332,13 +320,8 @@ def _normalize_waveform(
 
 def _apply_flashinfer(
     model: OmniVoice,
+    use_cuda_graph: bool,
 ) -> None:
-    if not ENABLE_FLASHINFER:
-        logger.info(
-            "FlashInfer is disabled for OmniVoice."
-        )
-        return
-
     try:
         from omnivoice.models.omnivoice_flashinfer import (
             apply_flashinfer,
@@ -351,14 +334,14 @@ def _apply_flashinfer(
 
     cuda_graph_buckets = (
         _CUDA_GRAPH_BUCKETS
-        if ENABLE_CUDA_GRAPH
+        if use_cuda_graph
         else None
     )
 
     logger.info(
         "Applying FlashInfer to OmniVoice "
         "(CUDA graph=%s, CUDA graph buckets=%s).",
-        ENABLE_CUDA_GRAPH,
+        use_cuda_graph,
         cuda_graph_buckets,
     )
 
@@ -366,11 +349,11 @@ def _apply_flashinfer(
 
     apply_flashinfer(
         model,
-        enable_cuda_graph=ENABLE_CUDA_GRAPH,
+        enable_cuda_graph=use_cuda_graph,
         cuda_graph_buckets=cuda_graph_buckets,
     )
 
-    _sync_cuda()
+    _sync_cuda(model.device)
 
     elapsed_ms = (
         time.perf_counter()
@@ -436,7 +419,7 @@ def _warm_up_model(
                 num_step=NUM_STEPS,
             )
 
-        _sync_cuda()
+        _sync_cuda(model.device)
 
         elapsed_ms = (
             time.perf_counter()
@@ -523,7 +506,7 @@ def _get_voice_clone_prompt(
         ref_text=reference_text,
     )
 
-    _sync_cuda()
+    _sync_cuda(model.device)
 
     preparation_ms = (
         time.perf_counter()
@@ -639,7 +622,7 @@ def _preload_reference_voice_prompts(
 
         raise
 
-    _sync_cuda()
+    _sync_cuda(model.device)
 
     total_ms = (
         time.perf_counter()
@@ -718,19 +701,22 @@ def get_reference_prompt_status() -> dict[str, object]:
 # Model lifecycle
 # ============================================================================
 
-def _load_model() -> OmniVoice:
-    _validate_runtime()
+def _load_on(device: str) -> OmniVoice:
+    uses_cuda = device.startswith("cuda")
+    use_flashinfer = uses_cuda and ENABLE_FLASHINFER
+    use_cuda_graph = use_flashinfer and ENABLE_CUDA_GRAPH
+    dtype_name = DTYPE if uses_cuda else "float32"
 
     dtype = _resolve_dtype(
-        DTYPE,
+        dtype_name,
     )
 
     logger.info(
         "Loading OmniVoice model '%s' "
         "(device=%s, dtype=%s, load_asr=%s).",
         MODEL_NAME,
-        DEVICE,
-        DTYPE,
+        device,
+        dtype_name,
         LOAD_ASR,
     )
 
@@ -738,12 +724,12 @@ def _load_model() -> OmniVoice:
 
     model = OmniVoice.from_pretrained(
         MODEL_NAME,
-        device_map=DEVICE,
+        device_map=device,
         dtype=dtype,
         load_asr=LOAD_ASR,
     )
 
-    _sync_cuda()
+    _sync_cuda(model.device)
 
     load_ms = (
         time.perf_counter()
@@ -755,9 +741,8 @@ def _load_model() -> OmniVoice:
         load_ms,
     )
 
-    _apply_flashinfer(
-        model,
-    )
+    if use_flashinfer:
+        _apply_flashinfer(model, use_cuda_graph)
 
     _warm_up_model(
         model,
@@ -780,8 +765,8 @@ def _load_model() -> OmniVoice:
         "reference_folder=%s, "
         "reference_prompts=%s/%s, "
         "reference_prompt_load_ms=%s).",
-        ENABLE_FLASHINFER,
-        ENABLE_CUDA_GRAPH,
+        use_flashinfer,
+        use_cuda_graph,
         NUM_STEPS,
         DEFAULT_REFERENCE_VOICE,
         DEFAULT_REFERENCE_FOLDER,
@@ -800,6 +785,28 @@ def _load_model() -> OmniVoice:
     return model
 
 
+def _load_model() -> OmniVoice:
+    _validate_runtime()
+    return initialize_model(
+        "OmniVoice", None if DEVICE == "cpu" else DEVICE,
+        torch.cuda.is_available, _load_on, _clear_model_cache,
+    )
+
+
+def _clear_model_cache() -> None:
+    global _REFERENCE_PROMPTS_READY, _REFERENCE_PROMPT_LOAD_MS
+    _REFERENCE_PROMPTS_READY = False
+    _REFERENCE_PROMPT_LOAD_MS = None
+    _VOICE_PROMPT_CACHE.clear()
+    gc.collect()
+    if torch.cuda.is_initialized():
+        torch.cuda.empty_cache()
+
+
+def active_device() -> str | None:
+    return str(_MODEL.device) if _MODEL is not None else None
+
+
 def get_model() -> OmniVoice:
     global _MODEL
 
@@ -814,14 +821,10 @@ def get_model() -> OmniVoice:
 
 
 def reload_model() -> None:
-    global _MODEL, _REFERENCE_PROMPTS_READY
+    global _MODEL
     with _GENERATION_LOCK, _MODEL_LOCK:
         _MODEL = None
-        _REFERENCE_PROMPTS_READY = False
-        _VOICE_PROMPT_CACHE.clear()
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        _clear_model_cache()
         _MODEL = _load_model()
 
 

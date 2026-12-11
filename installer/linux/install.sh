@@ -12,20 +12,38 @@ fi
 base=/opt/livetranslate
 source_root=$base/source
 [[ -f "$source_dir/app/package-lock.json" && -f "$source_dir/installer/linux/start.sh" ]] || { echo 'Installer source is incomplete.' >&2; exit 1; }
-if ! nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -n 1 | grep -Eq '^12\.0([[:space:]]|$)'; then
-  echo 'This installer requires the tested NVIDIA compute capability 12.0 configuration. Install a compatible Windows NVIDIA driver and verify GPU access in WSL.' >&2
-  exit 1
+gpu_profile=false
+flashinfer_profile=false
+if [[ ${LIVETRANSLATE_DEVICE:-auto} != cpu ]] &&
+   gpu_capabilities=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null); then
+  first_gpu=${gpu_capabilities%%$'\n'*}
+  if [[ $first_gpu =~ ^[0-9]+\.[0-9]+[[:space:]]*$ ]]; then
+    gpu_profile=true
+  fi
+  if [[ $first_gpu =~ ^12\.0[[:space:]]*$ ]]; then
+    flashinfer_profile=true
+  fi
 fi
 apt-get update
 apt-get install -y ca-certificates curl xz-utils openssl python3.12 python3.12-venv python3-pip postgresql postgresql-client libsndfile1 ffmpeg build-essential
-if [[ ! -x /usr/local/cuda-13.0/bin/nvcc ]]; then
-  echo 'Installing the CUDA 13.0 toolkit (not the Linux NVIDIA driver)...'
-  temp_dir=$(mktemp -d)
-  curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb -o "$temp_dir/cuda-keyring.deb"
-  dpkg -i "$temp_dir/cuda-keyring.deb"
-  rm -rf "$temp_dir"
-  apt-get update
-  apt-get install -y cuda-toolkit-13-0
+
+install_cuda_toolkit() (
+  temp_dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$temp_dir"' EXIT
+  curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb -o "$temp_dir/cuda-keyring.deb" &&
+    dpkg -i "$temp_dir/cuda-keyring.deb" &&
+    apt-get update &&
+    apt-get install -y cuda-toolkit-13-0
+)
+if [[ $flashinfer_profile == true && ! -x /usr/local/cuda-13.0/bin/nvcc ]]; then
+  echo 'Installing the CUDA 13.0 toolkit...'
+  if ! install_cuda_toolkit; then
+    echo 'CUDA toolkit setup failed. Continuing without FlashInfer.'
+    flashinfer_profile=false
+  fi
+fi
+if [[ $gpu_profile == false ]]; then
+  echo 'Using the CPU installation profile.'
 fi
 if ! id livetranslate >/dev/null 2>&1; then useradd --create-home --shell /bin/bash livetranslate; fi
 mkdir -p "$source_root" "$base/node"
@@ -48,35 +66,47 @@ if [[ ! -x "$base/node/bin/node" ]]; then
   rm -rf "$temp_dir"
 fi
 export PATH="$base/node/bin:/usr/local/cuda-13.0/bin:$PATH"
-export CUDA_HOME=/usr/local/cuda-13.0
-export LD_LIBRARY_PATH="/usr/local/cuda-13.0/lib64:${LD_LIBRARY_PATH:-}"
-export TORCH_CUDA_ARCH_LIST=12.0 FLASHINFER_CUDA_ARCH_LIST=12.0f
 chown -R livetranslate:livetranslate "$base"
 # The lockfile includes development lint packages with conflicting ESLint peers.
 runuser -u livetranslate -- bash -c 'cd "$1/app" && npm ci --legacy-peer-deps' _ "$source_root"
+
+# The launcher uses these flags to avoid trying GPU-only extensions absent from this install.
+speech_gpu=false
+omnivoice_flashinfer=false
 for service in speech translation-hymt omnivoice; do
   dir="$source_root/ai-services/$service"
   if [[ ! -x "$dir/.venv/bin/python" ]]; then runuser -u livetranslate -- python3.12 -m venv "$dir/.venv"; fi
-  runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip install --upgrade pip
-  if [[ $service == speech ]]; then torch_version=2.13.0; else torch_version=2.11.0; fi
-  runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip install "torch==$torch_version" --index-url https://download.pytorch.org/whl/cu130
-  if [[ $service == omnivoice ]]; then
-    (cd "$dir" && runuser -u livetranslate -- .venv/bin/python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://flashinfer.ai/whl --extra-index-url https://flashinfer.ai/whl/cu130)
-  else
-    runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip install -r "$dir/requirements.txt"
-    if [[ $service == speech ]]; then
-      runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip install faster-whisper==1.2.1 ctranslate2==4.8.1
-      # Keep the CUDA 12 libraries separate from PyTorch's CUDA 13 wheels.
-      runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip install \
-        --upgrade --target "$dir/.venv/ctranslate2-cuda12" nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'
+  pip=(runuser -u livetranslate -- "$dir/.venv/bin/python" -m pip)
+  "${pip[@]}" install --upgrade pip
+  if [[ $service == speech ]]; then
+    "${pip[@]}" install -r "$dir/requirements.txt" faster-whisper==1.2.1 ctranslate2==4.8.1
+    # Keep CTranslate2's CUDA 12 libraries separate from PyTorch's CUDA 13 libraries.
+    if [[ $gpu_profile == true ]] && "${pip[@]}" install --upgrade \
+        --target "$dir/.venv/ctranslate2-cuda12" nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'; then
+      speech_gpu=true
     fi
+    continue
+  fi
+
+  torch_packages=(torch==2.11.0)
+  if [[ $service == omnivoice ]]; then torch_packages+=(torchaudio==2.11.0); fi
+  service_gpu=false
+  if [[ $gpu_profile == true ]] && "${pip[@]}" install "${torch_packages[@]/%/+cu130}" \
+      --index-url https://download.pytorch.org/whl/cu130; then
+    service_gpu=true
+  else
+    "${pip[@]}" install "${torch_packages[@]/%/+cpu}" --index-url https://download.pytorch.org/whl/cpu
+  fi
+  (cd "$dir" && "${pip[@]}" install -r requirements.txt)
+  if [[ $service == omnivoice && $service_gpu == true && $flashinfer_profile == true &&
+        -f "$dir/vendor/omnivoice/omnivoice/models/omnivoice_flashinfer.py" ]] &&
+     (cd "$dir" && "${pip[@]}" install -r requirements-gpu.txt \
+       --extra-index-url https://flashinfer.ai/whl --extra-index-url https://flashinfer.ai/whl/cu130); then
+    omnivoice_flashinfer=true
   fi
 done
-# Verify each isolated environment can actually use the selected CUDA device.
-for service in speech translation-hymt omnivoice; do
-  runuser -u livetranslate -- "$source_root/ai-services/$service/.venv/bin/python" -c 'import torch; assert torch.cuda.is_available(), "CUDA is unavailable"; assert torch.cuda.get_device_capability(0) == (12, 0), "Expected CUDA compute capability 12.0"; assert torch.cuda.is_bf16_supported(), "GPU does not support BF16"; print("CUDA ready:", torch.cuda.get_device_name(0))'
-done
-runuser -u livetranslate -- "$source_root/ai-services/omnivoice/.venv/bin/python" -c 'import flashinfer; print("FlashInfer:", flashinfer.__version__)'
+printf 'speech_gpu=%s\nomnivoice_flashinfer=%s\n' "$speech_gpu" "$omnivoice_flashinfer" |
+  runuser -u livetranslate -- tee "$base/gpu-extensions.conf" >/dev/null
 # Check the actual model cache as the service user before downloading.
 if ! runuser -u livetranslate -- bash -c '
   cache=${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}

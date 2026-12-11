@@ -16,7 +16,7 @@ from websocket_transport import install_websocket
 @asynccontextmanager
 async def lifespan(app):
     try:
-        await run_in_threadpool(translator.load)
+        await run_in_threadpool(translator.load, warmup=config.WARMUP)
     except OSError as error:
         if "gated" in str(error).lower() or "403" in str(error):
             raise RuntimeError(
@@ -25,8 +25,6 @@ async def lifespan(app):
                 "this environment with `hf auth login`, then restart."
             ) from error
         raise
-    if config.WARMUP:
-        await run_in_threadpool(translator.translate, "Bom dia. Bem-vindos à conferência.", "pt", ["en"])
     yield
 
 

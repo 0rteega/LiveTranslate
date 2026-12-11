@@ -1,6 +1,6 @@
 # LiveTranslate TranslateGemma 4B
 
-Local translation service using Google's `google/translategemma-4b-it`, Transformers and bitsandbytes NF4 (4-bit double quantization). Same HTTP response contract as the OPUS service, plus the shared `/ws` transport. Default port: **8008**, bound to loopback.
+Local translation service using Google's `google/translategemma-4b-it` and Transformers. CUDA uses bitsandbytes NF4 (4-bit double quantization). CPU uses FP32 weights. Same HTTP response contract as the OPUS service, plus the shared `/ws` transport. Default port: **8008**, bound to loopback.
 
 ## Installation
 
@@ -26,7 +26,7 @@ source .venv/bin/activate
 python app.py
 ```
 
-Startup loads and warms the model before accepting requests. Use one process, without `--workers` or `--reload`, to avoid duplicate GPU models. There is no CPU offload fallback. Each request batches all distinct target languages into one generation call using left padding. Requests remain serialized; concurrent requests queue and expose `queue_ms`. Larger batches require more GPU memory.
+Startup loads and warms the model before accepting requests. Use one process, without `--workers` or `--reload`, to avoid duplicate GPU models. If CUDA initialization fails or CUDA is unavailable, the service loads the model on CPU with FP32 weights. For CPU-only installation, use the PyTorch CPU wheel index in the install command. Each request batches all distinct target languages into one generation call using left padding. Requests remain serialized; concurrent requests queue and expose `queue_ms`. Larger batches require more GPU memory.
 
 The app sends all target languages in one translation request. Responses include `batch_size` (excluding source-language passthrough). Per-language inference and tokenization timings report shared batch durations, not isolated language costs. `generated_tokens` counts each row through its first end token and excludes subsequent batch padding. The whole request fails if any row is truncated or empty.
 

@@ -12,7 +12,7 @@ router = APIRouter()
 def health():
     return {"status": "ok" if translator.ready else "loading", "ready": translator.ready,
             "service": config.SERVICE_NAME, "provider": config.PROVIDER, "model": config.MODEL_ID,
-            "precision": "nf4", "device": f"cuda:{config.DEVICE_INDEX}",
+            "precision": translator.precision, "device": translator.device,
             "configured_workers": 1, "loaded_workers": int(translator.ready),
             "pool_load_seconds": translator.load_seconds, "memory": translator.memory()}
 
@@ -20,7 +20,7 @@ def health():
 @router.get("/config")
 def settings():
     return {"service": config.SERVICE_NAME, "provider": config.PROVIDER, "model": config.MODEL_ID,
-            "precision": "nf4", "device": f"cuda:{config.DEVICE_INDEX}",
+            "precision": translator.precision, "device": translator.device,
             "host": config.HOST, "port": config.PORT, "configured_workers": 1,
             "max_new_tokens": config.MAX_NEW_TOKENS, "max_input_tokens": config.MAX_INPUT_TOKENS,
             "num_beams": 1, "local_files_only": config.LOCAL_FILES_ONLY,
@@ -52,7 +52,8 @@ def translate(request: TranslateRequest):
     except Exception as error:
         add("Translation", "ERROR", str(error), **context)
         if "out of memory" in str(error).lower():
-            raise HTTPException(503, "Insufficient GPU memory for TranslateGemma alongside other services") from error
+            device = "GPU" if translator.uses_cuda else "CPU"
+            raise HTTPException(503, f"Insufficient {device} memory for TranslateGemma alongside other services") from error
         raise HTTPException(503, str(error)) from error
 
 

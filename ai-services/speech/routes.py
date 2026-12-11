@@ -8,14 +8,13 @@ from fastapi import APIRouter, File, Form, UploadFile
 from audio import delete_temp_file, save_uploaded_file
 from cleanup import clean_transcript, is_hallucination
 from config import (
-    COMPUTE_TYPE,
-    DEVICE,
     MODEL_NAME,
     VAD_ENABLED,
 )
 from logs import logs
 from metrics import metrics
 from transcriber import transcribe_file
+import whisper_service
 from whisper_service import get_model, is_loaded, reload_model
 from runtime_config import SpeechSettings, settings
 
@@ -38,8 +37,8 @@ def _build_log_metadata(
 ) -> dict[str, Any]:
     metadata: dict[str, Any] = {
         "model": MODEL_NAME,
-        "device": DEVICE,
-        "computeType": COMPUTE_TYPE,
+        "device": whisper_service.runtime[0],
+        "computeType": whisper_service.runtime[1],
         "beamSize": settings.active["beam_size"],
         "temperature": settings.active["temperature"],
         "vadEnabled": VAD_ENABLED,
@@ -79,7 +78,7 @@ def health():
         "success": True,
         "data": {
             "status": "healthy",
-            "device": DEVICE,
+            "device": whisper_service.runtime[0],
             "model_loaded": is_loaded(),
         },
     }
@@ -95,8 +94,8 @@ def config():
         "success": True,
         "data": {
             "model": MODEL_NAME,
-            "device": DEVICE,
-            "compute_type": COMPUTE_TYPE,
+            "device": whisper_service.runtime[0],
+            "compute_type": whisper_service.runtime[1],
             "beam_size": settings.active["beam_size"],
             "temperature": settings.active["temperature"],
             "vad_enabled": VAD_ENABLED,
@@ -126,8 +125,8 @@ def load():
             duration_ms=load_duration_ms,
             metadata={
                 "model": MODEL_NAME,
-                "device": DEVICE,
-                "computeType": COMPUTE_TYPE,
+                "device": whisper_service.runtime[0],
+                "computeType": whisper_service.runtime[1],
             },
         )
 
@@ -151,8 +150,8 @@ def load():
             duration_ms=load_duration_ms,
             metadata={
                 "model": MODEL_NAME,
-                "device": DEVICE,
-                "computeType": COMPUTE_TYPE,
+                "device": whisper_service.runtime[0],
+                "computeType": whisper_service.runtime[1],
             },
         )
 

@@ -17,9 +17,9 @@ Adjust the WSL distribution and checkout path for your machine. The builder uses
 ## Requirements
 
 - 64-bit x64 Windows with WSL 2 support, virtualization enabled and internet access.
-- An NVIDIA GPU whose first device reports CUDA compute capability **12.0** and a compatible Windows NVIDIA driver. This is the currently tested OmniVoice profile; this installer does not silently disable FlashInfer or CUDA graphs.
-- Enough free disk space for the WSL distribution, CUDA toolkit, Python/Node dependencies, model downloads, database and future session data. The download is several gigabytes.
-- A network connection to Ubuntu, NVIDIA, Node.js, PyTorch, FlashInfer, npm, PyPI and Hugging Face during installation. Model licensing and access requirements apply.
+- The installer attempts CUDA setup when WSL detects an NVIDIA GPU and uses CPU dependencies otherwise. The bundled FlashInfer profile requires compute capability **12.0** on the first device. Each service falls back to CPU if its CUDA initialization fails.
+- Enough free disk space for the WSL distribution, Python/Node dependencies, model downloads, database and future session data. The download is several gigabytes. The FlashInfer profile also installs the CUDA toolkit.
+- A network connection to Ubuntu, Node.js, PyTorch, npm, PyPI and Hugging Face during installation. The GPU profile also needs NVIDIA and FlashInfer package sources. Model licensing and access requirements apply.
 
 ## Install from the ZIP
 
@@ -28,7 +28,7 @@ Adjust the WSL distribution and checkout path for your machine. The builder uses
 3. The installer downloads an Ubuntu image and checks its SHA-256 against the pinned value from Ubuntu's release manifest, creates the dedicated distribution, installs its dependencies and downloads models. Failures are printed in the installer window. Fix the issue and run `Install.cmd` again; existing database and credentials are kept.
 4. Choose **Open LiveTranslate** in Setup or **Start LiveTranslate** from the Windows Start menu. Startup can take several minutes while the models load. Enter the first administrator’s name, email and password in Setup alongside the optional LAN address. Existing administrators are preserved. If the administrator fields were left blank on a fresh install, use the code shown at the bottom of the desktop window on the app’s `/setup` page. The code is also in the app log in the WSL user's `~/.local/state/livetranslate/` directory, which is accessible only to that user inside the distribution.
 
-The local HTTPS certificate is self-signed. Your browser may show a certificate warning; this first installer does not automatically add a trusted certificate. The desktop window accepts the installed LiveTranslate certificate for its own app address. Listener devices still need a valid trust setup. Connecting phones requires suitable WSL/Windows firewall and networking settings, a reachable QR-code address, and a certificate trusted by those devices.
+When you enter a LAN address, setup asks for Windows administrator permission to forward TCP port 3000 to LiveTranslate in WSL. The firewall rule permits devices on that adapter's IPv4 subnet. Leave the address blank for local-only setup. If the WSL address changes, the desktop launcher asks for permission to refresh the forward. The local HTTPS certificate is self-signed. The desktop window accepts it for its own app address. Listener devices still need to trust the certificate.
 
 ## Database and data
 

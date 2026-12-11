@@ -1,4 +1,4 @@
-# CUDA-enabled PyTorch is installed separately (see README).
+# Install PyTorch separately for your device. See README.
 fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
 transformers==4.57.3

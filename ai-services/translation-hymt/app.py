@@ -18,9 +18,7 @@ from websocket_transport import install_websocket
 
 @asynccontextmanager
 async def lifespan(app):
-    await run_in_threadpool(translator.load)
-    if config.WARMUP:
-        await run_in_threadpool(translator.translate, "Bom dia. Bem-vindos à conferência.", "pt", ["en"])
+    await run_in_threadpool(translator.load, warmup=config.WARMUP)
     yield
 
 

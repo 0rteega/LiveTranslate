@@ -1,5 +1,4 @@
-from faster_whisper import WhisperModel
-from pathlib import Path
+from whisper_service import get_model
 import time
 
 # -------------------------------------------------------
@@ -7,12 +6,6 @@ import time
 # -------------------------------------------------------
 
 AUDIO_FILE = "/mnt/c/Users/carlo/Downloads/Mulheres sexta.mp3"
-
-MODEL = "large-v3"
-
-DEVICE = "cuda"
-
-COMPUTE_TYPE = "float16"
 
 LANGUAGE = "pt"
 
@@ -22,11 +15,7 @@ BEAM_SIZE = 8
 
 print("Loading Whisper model...")
 
-model = WhisperModel(
-    MODEL,
-    device=DEVICE,
-    compute_type=COMPUTE_TYPE,
-)
+model = get_model()
 
 print("Model loaded.\n")
 

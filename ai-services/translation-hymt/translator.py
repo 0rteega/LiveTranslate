@@ -1,10 +1,14 @@
-"""One local BF16 model, left-padded target batches, serialized GPU inference."""
+"""Local translation with serialized inference and automatic device selection."""
 import json
+import logging
 from threading import Lock
 from time import perf_counter
 
 import config
 from runtime_config import settings
+from inference_device import initialize_model
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class TranslationInputError(ValueError):
@@ -32,23 +36,20 @@ class Translator:
         self.model = self.tokenizer = self.torch = None
         self.lock = Lock()
         self.load_seconds = None
+        self.device = self.precision = None
         self.revision = None
 
     @property
     def ready(self):
         return self.model is not None and self.tokenizer is not None
 
-    def load(self):
+    def load(self, warmup=False):
         if not (config.MODEL_PATH / "provisioned.json").is_file():
             raise RuntimeError(f"Local Hy-MT2 snapshot missing at {config.MODEL_PATH}. Run download_model.py once before starting.")
         import torch
         from transformers import AutoTokenizer, AutoModelForCausalLM
-        if not torch.cuda.is_available():
-            raise RuntimeError("Hy-MT2 requires a CUDA GPU")
-        if not torch.cuda.is_bf16_supported():
-            raise RuntimeError("Hy-MT2 BF16 is not supported by this GPU")
         started = perf_counter()
-        manifest = json.loads((config.MODEL_PATH / "provisioned.json").read_text())
+        revision = json.loads((config.MODEL_PATH / "provisioned.json").read_text())["revision"]
         tokenizer = AutoTokenizer.from_pretrained(
             config.MODEL_PATH, local_files_only=True, trust_remote_code=False,
             clean_up_tokenization_spaces=False,
@@ -56,24 +57,53 @@ class Translator:
         tokenizer.padding_side = "left"
         if tokenizer.pad_token_id is None:
             tokenizer.pad_token = tokenizer.eos_token
-        model = AutoModelForCausalLM.from_pretrained(
-            config.MODEL_PATH, local_files_only=True, trust_remote_code=False,
-            dtype=torch.bfloat16, device_map={"": config.DEVICE_INDEX}, attn_implementation="sdpa",
-        ).eval()
-        model.generation_config.pad_token_id = tokenizer.pad_token_id
-        self.tokenizer, self.model, self.torch = tokenizer, model, torch
-        self.revision = manifest["revision"]
+
+        def load_on(device):
+            dtype = torch.bfloat16
+            precision = "bf16"
+            if device != "cpu":
+                with torch.cuda.device(device):
+                    bf16 = torch.cuda.is_bf16_supported(including_emulation=False)
+                dtype = torch.bfloat16 if bf16 else torch.float16
+                precision = "bf16" if bf16 else "fp16"
+            logger.info("Loading Hy-MT2 on %s (%s)", device, precision)
+            model = AutoModelForCausalLM.from_pretrained(
+                config.MODEL_PATH, local_files_only=True, trust_remote_code=False,
+                dtype=dtype, device_map={"": device}, attn_implementation="sdpa",
+            ).eval()
+            model.generation_config.pad_token_id = tokenizer.pad_token_id
+            self.revision = revision
+            self.tokenizer, self.model, self.torch = tokenizer, model, torch
+            self.device = device
+            self.precision = precision
+            if warmup:
+                try:
+                    self.translate("Bom dia. Bem-vindos à conferência.", "pt", ["en"])
+                except Exception:
+                    self.model = self.tokenizer = None
+                    self.device = self.precision = None
+                    raise
+
+        initialize_model(
+            "Hy-MT2", f"cuda:{config.DEVICE_INDEX}", torch.cuda.is_available,
+            load_on, torch.cuda.empty_cache,
+        )
         self.load_seconds = round(perf_counter() - started, 3)
 
     def reload(self):
         with self.lock:
             self.model = self.tokenizer = None
-            if self.torch is not None:
+            if self.uses_cuda:
                 self.torch.cuda.empty_cache()
+            self.device = self.precision = None
             return settings.reload(self.load)
 
+    @property
+    def uses_cuda(self):
+        return self.device is not None and self.device.startswith("cuda:")
+
     def memory(self):
-        if not self.ready:
+        if not self.ready or not self.uses_cuda:
             return {}
         cuda = self.torch.cuda
         free, total = cuda.mem_get_info(config.DEVICE_INDEX)
@@ -103,7 +133,8 @@ class Translator:
             counts = {target: 0 for target in translations}
             tokenization_ms = inference_ms = 0.0
             torch = self.torch
-            torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
+            if self.uses_cuda:
+                torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
             if batch_languages:
                 tick = perf_counter()
                 try:
@@ -119,7 +150,8 @@ class Translator:
                     raise TranslationInputError("Input exceeds context budget; send a shorter speech chunk")
                 tokenization_ms = round((perf_counter() - tick) * 1000, 2)
                 inputs = inputs.to(self.model.device)
-                torch.cuda.synchronize(config.DEVICE_INDEX)
+                if self.uses_cuda:
+                    torch.cuda.synchronize(config.DEVICE_INDEX)
                 tick = perf_counter()
                 options = dict(max_new_tokens=config.MAX_NEW_TOKENS, do_sample=config.DO_SAMPLE,
                                num_beams=1, repetition_penalty=options_overrides["repetition_penalty"], use_cache=True)
@@ -127,7 +159,8 @@ class Translator:
                     options.update(temperature=options_overrides["temperature"], top_p=options_overrides["top_p"], top_k=options_overrides["top_k"])
                 with torch.inference_mode():
                     output = self.model.generate(**inputs, **options)
-                torch.cuda.synchronize(config.DEVICE_INDEX)
+                if self.uses_cuda:
+                    torch.cuda.synchronize(config.DEVICE_INDEX)
                 inference_ms = round((perf_counter() - tick) * 1000, 2)
                 eos = self.model.generation_config.eos_token_id
                 eos = eos if isinstance(eos, list) else [eos]
@@ -148,7 +181,7 @@ class Translator:
                     "queue_ms": round((acquired - started) * 1000, 2), "batch_size": len(batch_languages),
                     "batch_inference_ms": inference_ms, "batch_tokenization_ms": tokenization_ms,
                     "provider": config.PROVIDER, "model": config.MODEL_ID, "revision": self.revision,
-                    "precision": "bf16", "device": f"cuda:{config.DEVICE_INDEX}", "workers_used": [0],
+                    "precision": self.precision, "device": self.device, "workers_used": [0],
                     "worker_assignments": {target: 0 for target in targets}, "generated_tokens": counts,
                     "language_processing_ms": {target: tokenization_ms + inference_ms if normalized[target] != source else 0 for target in targets},
                     "language_inference_ms": {target: inference_ms if normalized[target] != source else 0 for target in targets},

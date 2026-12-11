@@ -1,0 +1,4 @@
+-r requirements.txt
+flashinfer-python==0.6.16
+flashinfer-cubin==0.6.16
+flashinfer-jit-cache==0.6.16+cu130

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib.util import find_spec
 import os
 from pathlib import Path
 
@@ -140,7 +141,7 @@ NUM_STEPS = _get_int(
 
 ENABLE_FLASHINFER = _get_bool(
     "OMNIVOICE_ENABLE_FLASHINFER",
-    True,
+    find_spec("flashinfer") is not None,
 )
 
 ENABLE_CUDA_GRAPH = _get_bool(
@@ -150,7 +151,7 @@ ENABLE_CUDA_GRAPH = _get_bool(
 
 WARMUP_RUNS = _get_int(
     "OMNIVOICE_WARMUP_RUNS",
-    3 if ENABLE_CUDA_GRAPH else 1,
+    3 if ENABLE_FLASHINFER and ENABLE_CUDA_GRAPH else 1,
     minimum=0,
 )
 

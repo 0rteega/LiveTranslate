@@ -19,6 +19,18 @@ Processing is continuous at the session level but **chunk-based**: transcription
 
 ## App screenshots
 
+**Operator console** for starting a translation session and managing recent sessions.
+
+![Operator console showing New Session and recent sessions](docs/screenshots/operator-sessions.png)
+
+**Live session** for preparing the conference, monitoring the microphone, and sharing the listener QR code.
+
+![Live session showing Prepare Conference, audio capture, and translation languages](docs/screenshots/operator-live-session.png)
+
+**Listener view** for choosing a translation language after joining a session.
+
+<img src="docs/screenshots/listener-language-picker.jpg" alt="Mobile listener view with Spanish, French, German, and Italian options" width="360">
+
 **AI Control Center** for editing speech and translation settings and reloading the AI services.
 
 ![AI Control Center showing Speech, Translation, and OmniVoice settings](docs/screenshots/control-center.png)
@@ -62,11 +74,15 @@ Session records and saved transcripts are stored in PostgreSQL. Runtime and list
 
 The translation endpoint must point to a compatible service that is actually running; the app's default address does not itself start one. The repository also contains a translation service with SGLang/Ollama provider code. See [Hy-MT2 setup](ai-services/translation-hymt/README.md) for its installation, model provisioning, configuration, and tests, and [OmniVoice environment](ai-services/omnivoice/README.md) for its tested GPU environment. Model availability, language support, and latency depend on the selected service and hardware.
 
+## CPU and GPU performance
+
+LiveTranslate can run entirely on a CPU. The bundled speech, translation, and voice services try CUDA independently at startup and fall back to CPU if CUDA is unavailable or initialization fails. A compatible NVIDIA GPU is recommended for live events because it generally speeds up preparation and reduces transcription, translation, and speech synthesis latency. CPU-only performance depends on the processor, available RAM, and the number of target languages and voices.
+
 ## Installation
 
-### Windows 11
+### Windows 10 and Windows 11
 
-The Windows installer requires an x64 PC with WSL 2 support, virtualization enabled, and a compatible NVIDIA driver. The bundled GPU profile targets NVIDIA compute capability **12.0**. Allow several gigabytes of free space and internet access for the Ubuntu image, dependencies, and models.
+The installer targets x64 Windows 10 version 2004 (build 19041) or later and Windows 11. It requires WSL 2 support and virtualization enabled. It attempts to provision CUDA dependencies when it detects an NVIDIA GPU and uses CPU dependencies otherwise. The bundled FlashInfer profile targets compute capability **12.0** when the OmniVoice FlashInfer integration is present. Allow several gigabytes of free space and internet access for the Ubuntu image, dependencies, and models.
 
 1. Download `LiveTranslate-Setup.exe` from the project's releases and run it. If using the ZIP distribution, extract the entire archive and run `Install.cmd` from the extracted folder.
 2. Follow Setup. If Windows requests a restart to enable WSL 2, restart and run the installer again. Setup creates a dedicated Ubuntu 24.04 distribution named `LiveTranslate`, provisions PostgreSQL, applies database migrations, and installs the AI services and models.
@@ -79,7 +95,9 @@ For packaging, troubleshooting, and data locations, see the [Windows installer g
 
 ### Linux
 
-These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git, OpenSSL, Docker Compose, and the `libsndfile1` system package. The GPU commands use the project's CUDA 13.0 and NVIDIA compute capability 12.0 profile. Install a compatible NVIDIA driver and CUDA toolkit before starting the services. Run the commands from the repository root unless a block changes directory.
+These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git, OpenSSL, Docker Compose, and the `libsndfile1` system package. The GPU commands use the project's CUDA 13.0 and NVIDIA compute capability 12.0 profile. For a CPU-only setup, skip the speech CUDA library steps, use the `https://download.pytorch.org/whl/cpu` index for PyTorch and TorchAudio, and install OmniVoice from `requirements.txt` without the CUDA exports. Run the commands from the repository root unless a block changes directory.
+
+Set `LIVETRANSLATE_DEVICE=cpu` in the service environment to force CPU mode. The services report their active device through `/health`.
 
 1. Fetch the pinned OmniVoice fork and start PostgreSQL:
 
@@ -129,7 +147,6 @@ These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git
    cd ai-services/speech
    python3.12 -m venv .venv
    source .venv/bin/activate
-   python -m pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
    python -m pip install -r requirements.txt faster-whisper==1.2.1 ctranslate2==4.8.1
    python -m pip install --target .venv/ctranslate2-cuda12 nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'
    speech_cuda="$PWD/.venv/ctranslate2-cuda12/nvidia"
@@ -157,8 +174,8 @@ These commands target Ubuntu 24.04 with Node.js 22, Python 3.12 with `venv`, Git
    cd ai-services/omnivoice
    python3.12 -m venv .venv
    source .venv/bin/activate
-   python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu130
-   python -m pip install -r requirements.txt \
+   python -m pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
+   python -m pip install -r requirements-gpu.txt \
      --extra-index-url https://download.pytorch.org/whl/cu130 \
      --extra-index-url https://flashinfer.ai/whl \
      --extra-index-url https://flashinfer.ai/whl/cu130

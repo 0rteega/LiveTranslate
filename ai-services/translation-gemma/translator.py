@@ -1,9 +1,14 @@
-"""One GPU model, NF4 double quantization, serialized inference and bounded context."""
+"""Local translation with serialized inference and automatic device selection."""
+from pathlib import Path
+import sys
 from threading import Lock
 from time import perf_counter
 
 import config
 from translation_output import clean_translation_output
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
+from inference_device import initialize_model
 
 
 class TranslationInputError(ValueError):
@@ -44,35 +49,60 @@ class Translator:
         self.model = self.processor = self.torch = None
         self.lock = Lock()
         self.load_seconds = None
+        self.device = self.precision = None
 
     @property
     def ready(self):
         return self.model is not None and self.processor is not None
 
-    def load(self):
+    def load(self, warmup=False):
         import torch
         from transformers import AutoProcessor, Gemma3ForConditionalGeneration, BitsAndBytesConfig
-        if not torch.cuda.is_available():
-            raise RuntimeError("TranslateGemma NF4 requires a CUDA GPU; no CPU fallback is configured")
         started = perf_counter()
-        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-        quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                                        bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype)
         processor = AutoProcessor.from_pretrained(config.MODEL_PATH, local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR, use_fast=False)
-        model = Gemma3ForConditionalGeneration.from_pretrained(
-            config.MODEL_PATH, quantization_config=quantization,
-            device_map={"": config.DEVICE_INDEX}, dtype=dtype,
-            attn_implementation="sdpa", local_files_only=config.LOCAL_FILES_ONLY, cache_dir=config.CACHE_DIR,
-        ).eval()
-        configure_greedy_generation(model)
-        processor.tokenizer.padding_side = "left"
-        if processor.tokenizer.pad_token_id is None:
-            processor.tokenizer.pad_token_id = model.generation_config.pad_token_id
-        self.processor, self.model, self.torch = processor, model, torch
+
+        def load_on(device):
+            options = {}
+            dtype = torch.float32
+            if device != "cpu":
+                with torch.cuda.device(device):
+                    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+                options["quantization_config"] = BitsAndBytesConfig(
+                    load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype,
+                )
+            model = Gemma3ForConditionalGeneration.from_pretrained(
+                config.MODEL_PATH, device_map={"": device}, dtype=dtype,
+                attn_implementation="sdpa", local_files_only=config.LOCAL_FILES_ONLY,
+                cache_dir=config.CACHE_DIR, **options,
+            ).eval()
+            configure_greedy_generation(model)
+            processor.tokenizer.padding_side = "left"
+            if processor.tokenizer.pad_token_id is None:
+                processor.tokenizer.pad_token_id = model.generation_config.pad_token_id
+            self.processor, self.model, self.torch = processor, model, torch
+            self.device = device
+            self.precision = "fp32" if device == "cpu" else "nf4"
+            if warmup:
+                try:
+                    self.translate("Bom dia. Bem-vindos à conferência.", "pt", ["en"])
+                except Exception:
+                    self.model = self.processor = None
+                    self.device = self.precision = None
+                    raise
+
+        initialize_model(
+            "TranslateGemma", f"cuda:{config.DEVICE_INDEX}", torch.cuda.is_available,
+            load_on, torch.cuda.empty_cache,
+        )
         self.load_seconds = round(perf_counter() - started, 3)
 
+    @property
+    def uses_cuda(self):
+        return self.device is not None and self.device.startswith("cuda:")
+
     def memory(self):
-        if not self.ready:
+        if not self.ready or not self.uses_cuda:
             return {}
         torch = self.torch
         free, total = torch.cuda.mem_get_info(config.DEVICE_INDEX)
@@ -97,7 +127,8 @@ class Translator:
                 timings[source] = inference[source] = tokenization[source] = 0.0
                 generated_tokens[source] = 0
             torch = self.torch
-            torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
+            if self.uses_cuda:
+                torch.cuda.reset_peak_memory_stats(config.DEVICE_INDEX)
             if batch_targets:
                 token_started = perf_counter()
                 try:
@@ -114,12 +145,14 @@ class Translator:
                     raise TranslationInputError("Input exceeds the model context budget; send a shorter completed sentence")
                 tokenization_ms = round((perf_counter() - token_started) * 1000, 2)
                 inputs = inputs.to(self.model.device)
-                torch.cuda.synchronize(config.DEVICE_INDEX)
+                if self.uses_cuda:
+                    torch.cuda.synchronize(config.DEVICE_INDEX)
                 inference_started = perf_counter()
                 with torch.inference_mode():
                     output = self.model.generate(**inputs, max_new_tokens=config.MAX_NEW_TOKENS,
                                                  do_sample=False, num_beams=1, use_cache=True)
-                torch.cuda.synchronize(config.DEVICE_INDEX)
+                if self.uses_cuda:
+                    torch.cuda.synchronize(config.DEVICE_INDEX)
                 inference_ms = round((perf_counter() - inference_started) * 1000, 2)
                 eos = self.model.generation_config.eos_token_id
                 eos = eos if isinstance(eos, list) else [eos]
@@ -146,8 +179,8 @@ class Translator:
                 del output, inputs
             return {"translations": translations, "processing_ms": round((perf_counter() - started) * 1000, 2),
                     "queue_ms": round((acquired - started) * 1000, 2), "batch_size": len(batch_targets),
-                    "provider": config.PROVIDER, "model": config.MODEL_ID, "precision": "nf4",
-                    "device": f"cuda:{config.DEVICE_INDEX}", "workers_used": [0],
+                    "provider": config.PROVIDER, "model": config.MODEL_ID, "precision": self.precision,
+                    "device": self.device, "workers_used": [0],
                     "worker_assignments": {target: 0 for target in targets},
                     "language_processing_ms": timings, "language_inference_ms": inference,
                     "language_tokenization_ms": tokenization, "generated_tokens": generated_tokens,

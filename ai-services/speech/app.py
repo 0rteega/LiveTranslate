@@ -1,10 +1,21 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
+from whisper_service import get_model
 from fastapi.middleware.cors import CORSMiddleware
 
 from routes import router as speech_router
 from developer_routes import router as developer_router
 
+@asynccontextmanager
+async def lifespan(app):
+    await run_in_threadpool(get_model)
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="LiveTranslate Speech Service",
     version="1.0.0",
 )

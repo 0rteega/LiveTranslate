@@ -10,6 +10,8 @@
 - Tested GPU: NVIDIA GeForce RTX 5070 Ti Laptop GPU
 - Compute capability: SM 12.0
 
+Startup prefers CUDA and falls back to CPU with FP32 weights if CUDA initialization fails. For CPU-only installation, use the PyTorch CPU wheel index for `torch` and `torchaudio` and install `requirements.txt` from this service directory. The CUDA profile uses `requirements-gpu.txt` to include FlashInfer.
+
 ## CUDA environment
 
 ```bash

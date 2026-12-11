@@ -1,9 +1,19 @@
 param(
-    [string]$Compiler = (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'),
+    [string]$Compiler,
     [string]$OutputDirectory = (Join-Path $env:USERPROFILE 'Downloads')
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $Compiler) {
+    $Compiler = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe')
+        (Join-Path $env:ProgramFiles 'Inno Setup 7\ISCC.exe')
+        (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7\ISCC.exe')
+    ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+}
+if (-not $Compiler) {
+    throw 'Inno Setup 7 compiler not found. Install Inno Setup 7 or pass the path to ISCC.exe with -Compiler.'
+}
 if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) {
     throw "Inno Setup 7 compiler not found at $Compiler. Pass its location with -Compiler."
 }

@@ -1,6 +1,6 @@
 # LiveTranslate Hy-MT2 (local, batched)
 
-Independent `tencent/Hy-MT2-1.8B` BF16 CUDA service on **127.0.0.1:8009**. OPUS and Gemma remain independent. Each request translates one source chunk into all requested target languages with **one generation call**. Requests serialize around one model; queue wait and batch GPU timings are returned. This is static target batching, not continuous batching between requests.
+Independent `tencent/Hy-MT2-1.8B` service with CUDA and CPU support on **127.0.0.1:8009**. OPUS and Gemma remain independent. Each request translates one source chunk into all requested target languages with **one generation call**. Requests serialize around one model; queue wait and batch inference timings are returned. This is static target batching, not continuous batching between requests.
 
 ## Install once
 
@@ -25,7 +25,7 @@ Provisioning resolves the official model to a commit SHA and writes `models/Hy-M
 
 Startup enables Hugging Face offline mode, loads exclusively from `HYMT_MODEL_PATH` (default: this service's `models/Hy-MT2-1.8B`) with `local_files_only=True` and `trust_remote_code=False`. Missing/incomplete weights fail startup; they never trigger a runtime download. No Git checkout or fork is required: native Transformers includes the model architecture. The model and dependencies must be provisioned during installation, not during every launch.
 
-For an OS installer, package the complete model directory, license, provisioning manifest, and platform-specific Python environment/dependency artifacts. Do not copy a WSL virtualenv to Windows: provision platform-appropriate CUDA wheels. Retain the service's sibling `../shared/websocket_transport.py`. Dependencies and model together take substantially more disk space than model weights alone. This implementation targets CUDA with BF16; Intel graphics/CPU fallback is not enabled.
+For an OS installer, package the complete model directory, license, provisioning manifest, and platform-specific Python environment/dependency artifacts. Do not copy a WSL virtualenv to Windows: provision platform-appropriate PyTorch wheels. Retain the service's sibling `../shared/websocket_transport.py`. Dependencies and model together take substantially more disk space than model weights alone. Startup prefers CUDA with BF16 or FP16 and falls back to CPU with BF16. For a CPU-only environment, install PyTorch from the CPU wheel index and use the portable `requirements.txt`.
 
 One process only (no multiple workers or reload); another process duplicates model VRAM. Stop unused GPU translation engines before testing; Speech/TTS share GPU memory. BF16 weights alone occupy roughly 4 GB; batches also need activations and KV cache. Latency and peak VRAM must be measured on your machine.
 
