@@ -91,7 +91,7 @@ The installer targets x64 Windows 10 version 2004 (build 19041) or later and Win
 
 For packaging, troubleshooting, and data locations, see the [Windows installer guide](installer/README.md).
 
-[Download LiveTranslate-Setup.exe](../LiveTranslate-Setup.exe)
+[Download LiveTranslate-Setup.exe](./LiveTranslate-Setup.exe)
 
 ### Linux
 
