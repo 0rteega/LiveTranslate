@@ -11,4 +11,5 @@ $shortcut.TargetPath = Join-Path $PSHOME 'powershell.exe'
 $shortcut.Arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $script + '"'
 $shortcut.WorkingDirectory = $launcher
 $shortcut.Description = 'Start LiveTranslate'
+$shortcut.IconLocation = (Join-Path $launcher 'LiveTranslate.ico') + ',0'
 $shortcut.Save()

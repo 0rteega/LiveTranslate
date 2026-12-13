@@ -24,20 +24,29 @@ $localAddress = Get-IPv4 $LanIp
 $port = 3000
 $portProxyPath = 'HKLM:\SYSTEM\CurrentControlSet\Services\PortProxy\v4tov4\tcp'
 $listener = "$LanIp/$port"
-$mapping = Get-ItemPropertyValue -LiteralPath $portProxyPath -Name $listener -ErrorAction SilentlyContinue
+$proxyKey = Get-Item -LiteralPath $portProxyPath -ErrorAction SilentlyContinue
+$mapping = if ($proxyKey) { $proxyKey.GetValue($listener) }
+$ruleName = "LiveTranslate-LAN-$LanIp-$port"
 
 if (-not $Apply) {
-    $guestAddresses = ((& wsl.exe -d LiveTranslate -u livetranslate --exec hostname -I) -join ' ').Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $guestAddresses) {
+    $route = (& wsl.exe -d LiveTranslate -u livetranslate --exec /usr/sbin/ip -4 route get $LanIp) -join ' '
+    if ($LASTEXITCODE -ne 0 -or $route -notmatch '\bsrc\s+([0-9.]+)\b') {
         throw 'Could not determine the LiveTranslate WSL address for LAN forwarding.'
     }
-    $GuestIp = ($guestAddresses -split '\s+')[0]
+    $GuestIp = $Matches[1]
     $null = Get-IPv4 $GuestIp
-    if ($GuestIp -eq $LanIp -or ($RefreshOnly -and $mapping -eq "$GuestIp/$port")) { return }
+    if ($RefreshOnly) {
+        $rule = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
+        $mappingReady = $GuestIp -eq $LanIp -or (
+            $mapping -eq "$GuestIp/$port" -and (Get-Service iphlpsvc).Status -eq 'Running'
+        )
+        if ($mappingReady -and $rule.Enabled -eq 'True') { return }
+    }
     Write-Host "Configuring LAN access at https://${LanIp}:$port. Windows may request administrator permission."
     $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -LanIp $LanIp -GuestIp $GuestIp -Apply"
     $process = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "Windows LAN forwarding setup failed with exit code $($process.ExitCode)." }
+    Write-Host "LiveTranslate LAN access configured at https://${LanIp}:$port."
     return
 }
 
@@ -54,7 +63,6 @@ for ($index = 0; $index -lt $subnetBytes.Length; $index++) {
     $subnetBytes[$index] = $subnetBytes[$index] -band $mask
 }
 $subnet = ($subnetBytes -join '.') + '/' + $interface.PrefixLength
-$ruleName = "LiveTranslate-LAN-$LanIp-$port"
 $firewallRule = @{
     Direction = 'Inbound'
     Action = 'Allow'
@@ -71,8 +79,19 @@ if (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue) {
 } else {
     New-NetFirewallRule -Name $ruleName -DisplayName "LiveTranslate LAN TCP $port ($LanIp)" @firewallRule | Out-Null
 }
+if ($GuestIp -eq $LanIp) {
+    # WSL is using the host address directly. A proxy to that same address would loop.
+    return
+}
+
+Start-Service -Name iphlpsvc
 if ($mapping -ne "$GuestIp/$port") {
     $operation = if ($mapping) { 'set' } else { 'add' }
     & netsh.exe interface portproxy $operation v4tov4 "listenaddress=$LanIp" "listenport=$port" "connectaddress=$GuestIp" "connectport=$port"
     if ($LASTEXITCODE -ne 0) { throw 'Windows could not configure the LiveTranslate TCP port forward.' }
 }
+for ($attempt = 0; $attempt -lt 12; $attempt++) {
+    if (Get-NetTCPConnection -LocalAddress $LanIp -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { return }
+    Start-Sleep -Milliseconds 500
+}
+throw "Windows saved the LAN forward but is not listening at ${LanIp}:$port."

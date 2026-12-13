@@ -79,13 +79,18 @@ try {
 
     $Launcher = Join-Path $Root 'launcher'
     New-Item -ItemType Directory -Force -Path $Launcher | Out-Null
-    if ($LanIp) { Set-Content -LiteralPath (Join-Path $Launcher 'app-url.txt') -Value "https://${LanIp}:3000" -Encoding ASCII }
-    if ($LanIp) { & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $LanIp }
+    if ($LanIp) {
+        & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $LanIp
+        Set-Content -LiteralPath (Join-Path $Launcher 'app-url.txt') -Value "https://${LanIp}:3000" -Encoding ASCII
+    } else {
+        Write-Host 'No LAN address entered. Setup is leaving Windows LAN forwarding as configured.'
+    }
     Write-Host 'Preparing the LiveTranslate desktop window...'
     & (Join-Path $PSScriptRoot 'Install-WebView2.ps1') -Launcher $Launcher
     Copy-Item (Join-Path $PSScriptRoot 'Start-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Stop-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') $Launcher -Force
+    Copy-Item (Join-Path $PSScriptRoot 'LiveTranslate.ico') $Launcher -Force
     $Shell = New-Object -ComObject WScript.Shell
     $Programs = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
     $LauncherTarget = Join-Path $Launcher 'Start-LiveTranslate.cmd'
@@ -96,6 +101,7 @@ try {
         $Shortcut.Arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Launcher 'Start-LiveTranslate.ps1') + '"'
         $Shortcut.WorkingDirectory = $Launcher
         $Shortcut.Description = 'Start LiveTranslate'
+        $Shortcut.IconLocation = (Join-Path $Launcher 'LiveTranslate.ico') + ',0'
         $Shortcut.Save()
     }
 

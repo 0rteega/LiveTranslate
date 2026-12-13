@@ -25,7 +25,7 @@ if [[ ${LIVETRANSLATE_DEVICE:-auto} != cpu ]] &&
   fi
 fi
 apt-get update
-apt-get install -y ca-certificates curl xz-utils openssl python3.12 python3.12-venv python3-pip postgresql postgresql-client libsndfile1 ffmpeg build-essential
+apt-get install -y ca-certificates curl xz-utils openssl iproute2 python3.12 python3.12-venv python3-pip postgresql postgresql-client libsndfile1 ffmpeg build-essential
 
 install_cuda_toolkit() (
   temp_dir=$(mktemp -d) || exit 1

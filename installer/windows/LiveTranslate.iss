@@ -20,6 +20,7 @@ DisableProgramGroupPage=yes
 DisableWelcomePage=no
 LicenseFile=LicenseAgreement.txt
 OutputBaseFilename=LiveTranslate-Setup
+SetupIconFile=LiveTranslate.ico
 Compression=lzma2
 SolidCompression=yes
 SetupLogging=yes
@@ -29,7 +30,7 @@ Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "{#PayloadDir}\installer\linux\check-admin.sh"; Flags: dontcopy
 
 [Icons]
-Name: "{userprograms}\Start LiveTranslate"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{localappdata}\LiveTranslate\launcher\Start-LiveTranslate.ps1"""; WorkingDir: "{localappdata}\LiveTranslate\launcher"
+Name: "{userprograms}\Start LiveTranslate"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{localappdata}\LiveTranslate\launcher\Start-LiveTranslate.ps1"""; WorkingDir: "{localappdata}\LiveTranslate\launcher"; IconFilename: "{localappdata}\LiveTranslate\launcher\LiveTranslate.ico"
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\windows\Add-DesktopShortcut.ps1"""; Description: "Create a desktop shortcut"; Flags: postinstall unchecked skipifsilent runhidden waituntilterminated; Check: CanLaunch
@@ -41,7 +42,7 @@ var
   LanPage, AdminPage: TInputQueryWizardPage;
   ProgressPage: TOutputMarqueeProgressWizardPage;
   RestartRequired, Provisioned, CheckedAdmin, KeepExistingAdmin: Boolean;
-  LastDetail, ProvisioningError: String;
+  LastDetail, ProvisioningError, FinishError: String;
 
 procedure InitializeWizard;
 begin
@@ -66,6 +67,15 @@ procedure CurPageChanged(CurPageID: Integer);
 var
   ExitCode, I: Integer;
 begin
+  if CurPageID = wpFinished then
+  begin
+    if not Provisioned then
+    begin
+      WizardForm.FinishedHeadingLabel.Caption := 'LiveTranslate setup is incomplete';
+      WizardForm.FinishedLabel.Caption := FinishError;
+    end;
+    Exit;
+  end;
   if (CurPageID <> AdminPage.ID) or CheckedAdmin then Exit;
   CheckedAdmin := True;
   ExtractTemporaryFile('check-admin.sh');
@@ -205,26 +215,30 @@ begin
   ProgressPage.SetText('Preparing LiveTranslate', 'Checking the Windows installation.');
   ProgressPage.Show;
   try
-    if HasAdminInput then
-    begin
-      if not ProtectAdminInput(PowerShell, ProtectedFile) then
-        RaiseException('Could not protect the administrator details.');
-      Args := Args + ' -AdminInputFile ' + AddQuotes(ProtectedFile);
-      AdminPage.Values[2] := '';
-      AdminPage.Values[3] := '';
-    end;
-    if not ExecAndLogOutputWithNativeSysDir(PowerShell, Args, ExpandConstant('{app}'), SW_HIDE,
-      ewWaitUntilTerminated, ExitCode, @ShowProvisioningOutput) then
-      RaiseException('Could not start LiveTranslate provisioning.');
-    RestartRequired := ExitCode = 3010;
-    Provisioned := ExitCode = 0;
-    if RestartRequired then
-      MsgBox('Windows needs to restart to finish setting up WSL. Run this installer again afterward.', mbInformation, MB_OK)
-    else if not Provisioned then
-    begin
-      if ProvisioningError = '' then ProvisioningError := LastDetail;
-      RaiseException(Format('LiveTranslate setup stopped (exit code %d). %s', [ExitCode, ProvisioningError]) +
-        Chr(13) + Chr(10) + 'Setup log: ' + ExpandConstant('{log}'));
+    try
+      if HasAdminInput then
+      begin
+        if not ProtectAdminInput(PowerShell, ProtectedFile) then
+          RaiseException('Could not protect the administrator details.');
+        Args := Args + ' -AdminInputFile ' + AddQuotes(ProtectedFile);
+        AdminPage.Values[2] := '';
+        AdminPage.Values[3] := '';
+      end;
+      if not ExecAndLogOutputWithNativeSysDir(PowerShell, Args, ExpandConstant('{app}'), SW_HIDE,
+        ewWaitUntilTerminated, ExitCode, @ShowProvisioningOutput) then
+        RaiseException('Could not start LiveTranslate provisioning.');
+      RestartRequired := ExitCode = 3010;
+      Provisioned := ExitCode = 0;
+      if RestartRequired then
+        FinishError := 'Restart Windows to finish setting up WSL, then run this installer again.'
+      else if not Provisioned then
+      begin
+        if ProvisioningError = '' then ProvisioningError := LastDetail;
+        RaiseException(Format('LiveTranslate setup stopped (exit code %d). %s', [ExitCode, ProvisioningError]));
+      end;
+    except
+      FinishError := GetExceptionMessage + Chr(13) + Chr(10) + 'Setup log: ' + ExpandConstant('{log}');
+      Log(FinishError);
     end;
   finally
     DeleteFile(ProtectedFile);

@@ -9,7 +9,7 @@ This package provisions a dedicated Ubuntu 24.04 WSL 2 distribution named `LiveT
 To build the executable, install [Inno Setup 7](https://jrsoftware.org/inno-setup/downloads) on Windows. First run `python3 installer/build_package.py` from your WSL checkout to refresh the ZIP. Then run the builder directly from **Windows PowerShell**:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "\\wsl.localhost\Ubuntu-24.04\home\ortegac\livetranslate\installer\windows\Build-Setup.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "\\wsl.localhost\<Adjust the WSL distribution and checkout path for your machine>\livetranslate\installer\windows\Build-Setup.ps1"
 ```
 
 Adjust the WSL distribution and checkout path for your machine. The builder uses the per-user Inno Setup location by default. Pass `-Compiler` if yours is installed elsewhere. It builds from a Windows temporary directory and puts `LiveTranslate-Setup.exe` in Downloads only after compilation succeeds. You can override this with `-OutputDirectory`. The current build is unsigned. The executable contains the same filtered source as the ZIP. Both download WSL dependencies and models during setup. Windows uninstall removes the wizard’s installed files and shortcut. The dedicated WSL distribution and its database remain available.
