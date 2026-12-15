@@ -34,5 +34,5 @@ docker-data/
 # Coverage
 coverage/
 
-#Certificates
-certificates/*.pem
+# Local certificates and network settings
+/certificates/
