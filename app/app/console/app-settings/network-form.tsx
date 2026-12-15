@@ -10,6 +10,15 @@ export default function NetworkForm({ activeUrl, initialUrl }: { activeUrl: stri
   const [restartRequired, setRestartRequired] = useState(initialUrl !== activeUrl);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [repairHelp, setRepairHelp] = useState(false);
+
+  function repair() {
+    const desktop = (window as Window & {
+      chrome?: { webview?: { postMessage(message: string): void } };
+    }).chrome?.webview;
+    if (desktop) desktop.postMessage('repair-attendee-access');
+    else setRepairHelp(true);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,10 +59,20 @@ export default function NetworkForm({ activeUrl, initialUrl }: { activeUrl: stri
           {saving ? 'Saving…' : 'Save Network Address'}
         </button>
       </form>
+      <button type="button" onClick={repair}
+        className="mt-4 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/10">
+        Repair attendee access
+      </button>
+      {repairHelp && (
+        <p role="status" className="mt-3 text-sm text-white/65">
+          For the Windows desktop installation, open Start LiveTranslate, then use this button in the desktop window.
+          If you run from source in WSL, update Windows port forwarding and restart the app after saving a new address.
+        </p>
+      )}
       {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
       {savedUrl && restartRequired && (
         <p role="status" className="mt-4 rounded-lg bg-teal-500/10 p-3 text-sm text-teal-200">
-          Saved <span className="break-all font-mono">{savedUrl}</span>. Restart LiveTranslate to apply the address and HTTPS certificate.
+          Saved <span className="break-all font-mono">{savedUrl}</span>. In the Windows desktop app, select Repair attendee access to apply it. If you run from source, restart LiveTranslate.
         </p>
       )}
     </section>

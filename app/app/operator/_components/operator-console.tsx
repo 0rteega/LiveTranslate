@@ -782,7 +782,7 @@ export function OperatorConsole() {
               <span className="hidden sm:inline">Password</span>
             </button>
             <button
-              onClick={() => signOut({ callbackUrl: '/login' })}
+              onClick={() => signOut({ callbackUrl: new URL('/login', window.location.origin).href })}
               className="flex items-center gap-1.5 text-xs sm:text-sm text-white/50 hover:text-white transition-colors"
               title="Logout"
             >

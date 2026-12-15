@@ -35,6 +35,21 @@ export const authOptions: NextAuthOptions = {
     signIn: '/login',
   },
   callbacks: {
+    async redirect({ url, baseUrl }) {
+      // The installed operator opens on localhost even when the attendee address changes.
+      const base = new URL(baseUrl);
+      const local = new URL(base);
+      local.hostname = 'localhost';
+      try {
+        const destination = new URL(url, base);
+        if (destination.origin === base.origin || destination.origin === local.origin) {
+          return destination.href;
+        }
+      } catch {
+        // Use the configured origin if the callback URL is invalid.
+      }
+      return baseUrl;
+    },
     async jwt({ token, user }) {
       if (user) token.id = user.id;
       // JWTs remain valid cryptographically after an account is deleted.

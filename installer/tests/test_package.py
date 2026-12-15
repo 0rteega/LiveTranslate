@@ -21,6 +21,8 @@ class PackageTest(unittest.TestCase):
                              'LiveTranslate/installer/windows/Protect-AdminInput.ps1',
                              'LiveTranslate/installer/windows/Install-WebView2.ps1',
                              'LiveTranslate/installer/windows/Start-LiveTranslate.ps1',
+                             'LiveTranslate/installer/windows/Desktop-Network.ps1',
+                             'LiveTranslate/app/scripts/set-network-profile.ts',
                              'LiveTranslate/installer/linux/desktop-start.sh',
                              'LiveTranslate/installer/linux/desktop-admin.sh',
                              'LiveTranslate/app/scripts/provision-first-admin.ts',

@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$LanIp,
     [string]$GuestIp,
     [switch]$Apply,
-    [switch]$RefreshOnly
+    [switch]$RefreshOnly,
+    [string]$ApprovalMessage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,6 +42,13 @@ if (-not $Apply) {
             $mapping -eq "$GuestIp/$port" -and (Get-Service iphlpsvc).Status -eq 'Running'
         )
         if ($mappingReady -and $rule.Enabled -eq 'True') { return }
+    }
+    if ($ApprovalMessage) {
+        Add-Type -AssemblyName System.Windows.Forms
+        $message = "$ApprovalMessage`r`n`r`nPlease approve the Windows administrator prompt so LiveTranslate can update port forwarding and the firewall for attendee access. Choose Cancel to continue locally."
+        $choice = [Windows.Forms.MessageBox]::Show($message, 'Update LiveTranslate attendee access',
+            [Windows.Forms.MessageBoxButtons]::OKCancel, [Windows.Forms.MessageBoxIcon]::Information)
+        if ($choice -ne [Windows.Forms.DialogResult]::OK) { throw 'Windows network repair was canceled.' }
     }
     Write-Host "Configuring LAN access at https://${LanIp}:$port. Windows may request administrator permission."
     $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -LanIp $LanIp -GuestIp $GuestIp -Apply"

@@ -22,23 +22,18 @@ try {
     Add-Type -Path (Join-Path $sdk 'Microsoft.Web.WebView2.WinForms.dll')
     $null = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::GetAvailableBrowserVersionString($null)
 
+    . (Join-Path $PSScriptRoot 'Desktop-Network.ps1')
     $url = [uri]'https://localhost:3000'
-    $urlFile = Join-Path $PSScriptRoot 'app-url.txt'
-    if (Test-Path -LiteralPath $urlFile) { $url = [uri](Get-Content -LiteralPath $urlFile -Raw).Trim() }
-    $certDirectory = '/opt/livetranslate/source/app/certificates'
-    $certificatePath = "$certDirectory/livetranslate-cert.pem"
-    $profileJson = & wsl.exe -d LiveTranslate -u livetranslate --exec /bin/sh -c 'test ! -f /opt/livetranslate/source/app/certificates/network-profile.json || cat /opt/livetranslate/source/app/certificates/network-profile.json'
-    if ($LASTEXITCODE -eq 0 -and $profileJson) {
-        $profile = ($profileJson -join "`n") | ConvertFrom-Json
-        if ($profile.id -cnotmatch '^[a-f0-9]{32}$' -or $profile.address -notmatch '^[0-9]{1,3}(\.[0-9]{1,3}){3}$') {
-            throw 'Invalid LiveTranslate network profile.'
-        }
-        $url = [uri]("https://{0}:3000" -f $profile.address)
-        $certificatePath = "$certDirectory/network-$($profile.id)/cert.pem"
-    }
     $origin = $url.GetLeftPart([UriPartial]::Authority)
-    if (-not $url.IsLoopback) {
-        & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $url.Host -RefreshOnly
+    $script:networkProfile = Get-DesktopNetworkProfile
+    $script:networkError = $null
+    $script:restartForNetwork = $false
+    try {
+        $script:networkProfile = Repair-DesktopNetwork $script:networkProfile
+    } catch {
+        # The operator can still sign in over localhost and retry the repair.
+        $script:networkError = $_.Exception.Message
+        $script:networkProfile = Get-DesktopNetworkProfile
     }
 
     New-Item -ItemType Directory -Path $work | Out-Null
@@ -56,6 +51,27 @@ try {
     $status.Dock = 'Fill'
     $status.Text = 'Starting LiveTranslate and warming the AI services...'
     $form.Controls.Add($status)
+
+    $networkStatus = New-Object Windows.Forms.Label
+    $networkStatus.Dock = 'Top'
+    $networkStatus.Height = 40
+    $networkStatus.Padding = New-Object Windows.Forms.Padding(12, 4, 12, 4)
+    $networkStatus.TextAlign = [Drawing.ContentAlignment]::MiddleLeft
+    $networkStatus.Visible = $false
+    $form.Controls.Add($networkStatus)
+
+    function Update-AttendeeStatus {
+        $networkStatus.Visible = $true
+        if ($script:networkError) {
+            $networkStatus.Text = "Attendee access needs repair. $script:networkError"
+        } elseif (-not $script:networkProfile.Address) {
+            $networkStatus.Text = 'Attendee access is off. To enable it, open App Settings and select Repair attendee access.'
+        } elseif (Test-DesktopAttendeeUrl $script:networkProfile.Address $script:localCertificate) {
+            $networkStatus.Text = "Attendee access ready at https://$($script:networkProfile.Address):3000"
+        } else {
+            $networkStatus.Text = 'Attendee access needs repair. Open App Settings and select Repair attendee access.'
+        }
+    }
 
     $form.Add_Shown({
         try {
@@ -91,9 +107,35 @@ try {
                     $destination = [uri]$eventArgs.Uri
                     if ($destination.GetLeftPart([UriPartial]::Authority) -ne $origin) { $eventArgs.Cancel = $true }
                 })
+                $core.add_WebMessageReceived({
+                    param($sender, $eventArgs)
+                    $source = [uri]$eventArgs.Source
+                    if ($source.GetLeftPart([UriPartial]::Authority) -ne $origin -or
+                        $source.AbsolutePath.TrimEnd('/') -ne '/console/app-settings') { return }
+                    try { $message = $eventArgs.TryGetWebMessageAsString() } catch { return }
+                    if ($message -cne 'repair-attendee-access') { return }
+
+                    $choice = [Windows.Forms.MessageBox]::Show($form,
+                        'LiveTranslate will check your network and may restart to apply a new address. Finish any live session before continuing.',
+                        'Repair attendee access', [Windows.Forms.MessageBoxButtons]::OKCancel)
+                    if ($choice -ne [Windows.Forms.DialogResult]::OK) { return }
+                    try {
+                        $savedProfile = Get-DesktopNetworkProfile
+                        $repaired = Repair-DesktopNetwork $savedProfile -Manual -UseSavedAddress:($savedProfile.Certificate -ne $script:networkProfile.Certificate)
+                        if ($repaired.Certificate -ne $script:networkProfile.Certificate) {
+                            $script:restartForNetwork = $true
+                            $form.Close()
+                            return
+                        }
+                        $script:networkProfile = $repaired
+                        $script:networkError = $null
+                    } catch { $script:networkError = $_.Exception.Message }
+                    Update-AttendeeStatus
+                })
                 $core.add_NewWindowRequested({ param($sender, $eventArgs) $eventArgs.Handled = $true })
                 $script:web.BringToFront()
                 $core.Navigate($url.AbsoluteUri)
+                Update-AttendeeStatus
                 return
             }
             $output = (Get-Content -LiteralPath $out -Tail 100 -ErrorAction SilentlyContinue) -join "`r`n"
@@ -109,7 +151,7 @@ try {
                 return
             }
             $setupCode = Get-Content -LiteralPath $out | Where-Object { $_ -like '*First-time setup:*' } | Select-Object -Last 1
-            $pem = & wsl.exe -d LiveTranslate -u livetranslate --exec /bin/cat $certificatePath
+            $pem = & wsl.exe -d LiveTranslate -u livetranslate --exec /bin/cat $script:networkProfile.Certificate
             if ($LASTEXITCODE -ne 0) { throw 'Could not read the installed LiveTranslate certificate.' }
             $script:localCertificate = ($pem -join '') -replace '\s', ''
             $script:web = New-Object Microsoft.Web.WebView2.WinForms.WebView2
@@ -145,12 +187,19 @@ try {
             try { $script:worker.Kill() } catch [InvalidOperationException] { }
         }
         & wsl.exe -d LiveTranslate -u root --exec /bin/bash /opt/livetranslate/source/installer/linux/desktop-stop.sh
-        & wsl.exe --terminate LiveTranslate
-        if ($LASTEXITCODE -ne 0) {
-            [void][Windows.Forms.MessageBox]::Show('Windows could not confirm shutdown of the LiveTranslate WSL distribution.', 'LiveTranslate')
+        if (-not $script:restartForNetwork) {
+            & wsl.exe --terminate LiveTranslate
+            if ($LASTEXITCODE -ne 0) {
+                [void][Windows.Forms.MessageBox]::Show('Windows could not confirm shutdown of the LiveTranslate WSL distribution.', 'LiveTranslate')
+            }
         }
     }
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
     $mutex.ReleaseMutex()
     $mutex.Dispose()
+}
+
+if ($script:restartForNetwork) {
+    $arguments = '-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+    Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WindowStyle Hidden
 }

@@ -29,7 +29,7 @@ export default function LoginPage() {
         email: email.toLowerCase().trim(),
         password,
         redirect: false,
-        callbackUrl: '/operator',
+        callbackUrl: new URL('/operator', window.location.origin).href,
       });
       if (res?.error) {
         if (res.error.includes('PENDING_APPROVAL')) {
@@ -73,7 +73,7 @@ export default function LoginPage() {
         email: email.toLowerCase().trim(),
         password,
         redirect: true,
-        callbackUrl: '/operator',
+        callbackUrl: new URL('/operator', window.location.origin).href,
       });
     } catch {
       setError('Something went wrong. Please try again.');

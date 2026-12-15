@@ -80,7 +80,11 @@ try {
     $Launcher = Join-Path $Root 'launcher'
     New-Item -ItemType Directory -Force -Path $Launcher | Out-Null
     if ($LanIp) {
-        & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $LanIp
+        try {
+            & (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') -LanIp $LanIp
+        } catch {
+            Write-Warning "LiveTranslate can start locally. Attendee access needs repair. $($_.Exception.Message)"
+        }
         Set-Content -LiteralPath (Join-Path $Launcher 'app-url.txt') -Value "https://${LanIp}:3000" -Encoding ASCII
     } else {
         Write-Host 'No LAN address entered. Setup is leaving Windows LAN forwarding as configured.'
@@ -90,6 +94,7 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'Start-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Stop-LiveTranslate.*') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'Set-LanForwarding.ps1') $Launcher -Force
+    Copy-Item (Join-Path $PSScriptRoot 'Desktop-Network.ps1') $Launcher -Force
     Copy-Item (Join-Path $PSScriptRoot 'LiveTranslate.ico') $Launcher -Force
     $Shell = New-Object -ComObject WScript.Shell
     $Programs = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'
